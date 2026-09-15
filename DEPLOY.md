@@ -8,14 +8,14 @@
 
 ## Arsitektur Singkat
 
-- **`gemas_demo_db`**: container Postgres 16, data persisten di volume
-  `gemas_demo_postgres_data`.
-- **`gemas_demo`**: container aplikasi (image `ghcr.io/pipi2303/gemas-demo`),
+- **`gemas_bk_db`**: container Postgres 16, data persisten di volume
+  `gemas_bk_postgres_data`.
+- **`gemas_bk`**: container aplikasi (image `ghcr.io/pipi2303/gemas-bk`),
   satu proses Express yang serve API (`/api/*`) dan frontend statis (hasil
   `vite build`) sekaligus -- lihat `server/index.ts`. Terekspos di port host
   `8093` (mapped ke port 3000 di container).
 - Backup harian otomatis (terenkripsi AES-256-GCM) ditulis ke volume
-  `gemas_demo_backups` (lihat `runBackup()` di `server/index.ts`).
+  `gemas_bk_backups` (lihat `runBackup()` di `server/index.ts`).
 
 ## Setup Awal (sekali saja)
 
@@ -53,7 +53,7 @@ Setiap push ke branch `main`, GitHub Actions (`deploy.yml`) berjalan:
 1. **Job `test`**: jalankan seluruh suite `npm test` terhadap Postgres asli
    (service container di CI) -- deploy dibatalkan kalau ada test yang gagal.
 2. **Job `build`**: build image Docker, push ke
-   `ghcr.io/pipi2303/gemas-demo:<commit-sha>`.
+   `ghcr.io/pipi2303/gemas-bk:<commit-sha>`.
 3. **Job `deploy`**: trigger redeploy stack di Portainer (`pullImage: true`),
    lalu **poll `${STACK_CLIENT_ORIGIN}/api/health` sampai HTTP 200 atau
    timeout 5 menit** -- kalau container baru gagal naik/sehat, job ini gagal
@@ -63,7 +63,7 @@ Tidak ada langkah manual di VPS untuk deploy rutin.
 
 ## Rollback Manual (kalau health check gagal)
 
-1. Buka Portainer -> stack -> lihat log container `gemas_demo` untuk cari
+1. Buka Portainer -> stack -> lihat log container `gemas_bk` untuk cari
    penyebab (env var salah, migrasi gagal, dst).
 2. Redeploy manual ke image commit SHA sebelumnya yang diketahui sehat
    (Portainer -> stack -> edit image tag ke SHA lama, images selalu di-pin ke
@@ -73,8 +73,8 @@ Tidak ada langkah manual di VPS untuk deploy rutin.
 ## Monitoring
 
 ```bash
-docker logs -f gemas_demo        # log aplikasi real-time
-docker logs -f gemas_demo_db     # log Postgres
+docker logs -f gemas_bk           # log aplikasi real-time
+docker logs -f gemas_bk_db        # log Postgres
 docker ps                        # status & healthcheck container
 curl -sk https://<domain>/api/health   # cek manual endpoint health
 ```
@@ -82,7 +82,7 @@ curl -sk https://<domain>/api/health   # cek manual endpoint health
 ## Backup & Restore
 
 - Backup otomatis harian (terenkripsi, 7 hari retensi) ada di volume
-  `gemas_demo_backups` di dalam container -- salin keluar volume secara
+  `gemas_bk_backups` di dalam container -- salin keluar volume secara
   berkala ke storage lain (belum ada offsite backup otomatis, lihat catatan
   audit production-readiness).
 - Backup/restore manual (juga terenkripsi) tersedia lewat menu Admin Sistem ->

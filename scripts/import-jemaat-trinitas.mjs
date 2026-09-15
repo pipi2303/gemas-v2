@@ -1,7 +1,7 @@
 /**
  * import-jemaat-trinitas.mjs — Import data jemaat dari
  * "Data_Jemaat_Merged_Sektor_3_4.xlsx" (format kolom GPIB: No_induk, Nama_Lengkap_Jemaat,
- * Sektor_Pelayanan, dst) ke aplikasi gemas-demo lewat REST API-nya.
+ * Sektor_Pelayanan, dst) ke aplikasi gemas-bk lewat REST API-nya.
  *
  * Jalankan:
  *   GEMAS_BASE_URL=http://localhost:3000 \

@@ -1,17 +1,17 @@
 services:
 
-  gemas_demo_db:
+  gemas_bk_db:
     image: postgres:16-alpine
-    container_name: gemas_demo_db
+    container_name: gemas_bk_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
-      - gemas_demo_postgres_data:/var/lib/postgresql/data
+      - gemas_bk_postgres_data:/var/lib/postgresql/data
     networks:
-      - gemas_demo_net
+      - gemas_bk_net
     deploy:
       resources:
         limits:
@@ -23,23 +23,23 @@ services:
       timeout: 5s
       retries: 5
 
-  gemas_demo:
-    image: ghcr.io/pipi2303/gemas-demo:${IMAGE_TAG:-latest}
-    container_name: gemas_demo
+  gemas_bk:
+    image: ghcr.io/pipi2303/gemas-bk:${IMAGE_TAG:-latest}
+    container_name: gemas_bk
     ports:
       - "8093:3000"
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@gemas_demo_db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@gemas_bk_db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (min 32 chars)}
-      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://123.176.120.78:8093}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?CLIENT_ORIGIN is required, e.g. http://<ip-vps-baru>:8093 (belum ada domain)}
       NODE_ENV: production
     volumes:
-      - gemas_demo_backups:/app/backups
+      - gemas_bk_backups:/app/backups
     networks:
-      - gemas_demo_net
+      - gemas_bk_net
     depends_on:
-      gemas_demo_db:
+      gemas_bk_db:
         condition: service_healthy
     deploy:
       resources:
@@ -48,9 +48,9 @@ services:
           memory: 512M
 
 networks:
-  gemas_demo_net:
+  gemas_bk_net:
     driver: bridge
 
 volumes:
-  gemas_demo_postgres_data:
-  gemas_demo_backups:
+  gemas_bk_postgres_data:
+  gemas_bk_backups:
