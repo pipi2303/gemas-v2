@@ -24,25 +24,35 @@ function getStoreCollection(collection: string) {
   return inMemoryStore.get(collection)!;
 }
 
+// Bug fix (QA pass 2026-09-15, finding F-2): sebelumnya SEMUA 15 akun seed
+// ini (dev/fallback only, lihat gate H-1 di atas -- tidak pernah dibuat di
+// production) diberi role 'Admin'. Karena kita tidak tahu peran nyata 13
+// orang bernama di bawah ini (tidak boleh menebak jabatan mereka -- lihat
+// catatan "jangan mengarang fakta"), yang diubah hanya PRINSIPNYA: akun
+// generik yang namanya sendiri sudah menyatakan "administrator"
+// (pipi/admin/admin_caps) tetap Admin, selebihnya default ke role
+// ter-rendah ('Operator') mengikuti prinsip least-privilege-by-default utk
+// data seed. Kalau orang2 ini punya peran sungguhan (mis. Majelis, Ketua
+// Sektor), sesuaikan manual lewat menu List User setelah login.
 function seedDefaultUsersInMemory() {
   const usersCol = getStoreCollection('users');
-  const initialUsers = [
-    { name: 'Pipi Administrator', username: 'pipi', password: 'pipi123' },
-    { name: 'Administrator', username: 'admin', password: 'admin123' },
-    { name: 'Admin', username: 'admin_caps', password: 'Admin123' },
-    { name: 'Polii', username: 'polii', password: 'Poli123' },
-    { name: 'Hendri', username: 'hendri', password: 'Hendri123' },
-    { name: 'Edo', username: 'edo', password: 'Edo123' },
-    { name: 'Julian', username: 'julian', password: 'Julian123' },
-    { name: 'Krisni', username: 'krisni', password: 'Krisni123' },
-    { name: 'Djimy', username: 'djimy', password: 'Djimy123' },
-    { name: 'Meyke', username: 'meyke', password: 'Meyke123' },
-    { name: 'Otrie', username: 'otrie', password: 'Otrie123' },
-    { name: 'Gita', username: 'gita', password: 'Gita123' },
-    { name: 'Emmy', username: 'emmy', password: 'Emmy123' },
-    { name: 'Sine', username: 'sine', password: 'Sine123' },
-    { name: 'Todo', username: 'todo', password: 'Todo123' },
-    { name: 'Nikky', username: 'nikky', password: 'Nikky123' },
+  const initialUsers: { name: string; username: string; password: string; role: 'Admin' | 'Operator' }[] = [
+    { name: 'Pipi Administrator', username: 'pipi', password: 'pipi123', role: 'Admin' },
+    { name: 'Administrator', username: 'admin', password: 'admin123', role: 'Admin' },
+    { name: 'Admin', username: 'admin_caps', password: 'Admin123', role: 'Admin' },
+    { name: 'Polii', username: 'polii', password: 'Poli123', role: 'Operator' },
+    { name: 'Hendri', username: 'hendri', password: 'Hendri123', role: 'Operator' },
+    { name: 'Edo', username: 'edo', password: 'Edo123', role: 'Operator' },
+    { name: 'Julian', username: 'julian', password: 'Julian123', role: 'Operator' },
+    { name: 'Krisni', username: 'krisni', password: 'Krisni123', role: 'Operator' },
+    { name: 'Djimy', username: 'djimy', password: 'Djimy123', role: 'Operator' },
+    { name: 'Meyke', username: 'meyke', password: 'Meyke123', role: 'Operator' },
+    { name: 'Otrie', username: 'otrie', password: 'Otrie123', role: 'Operator' },
+    { name: 'Gita', username: 'gita', password: 'Gita123', role: 'Operator' },
+    { name: 'Emmy', username: 'emmy', password: 'Emmy123', role: 'Operator' },
+    { name: 'Sine', username: 'sine', password: 'Sine123', role: 'Operator' },
+    { name: 'Todo', username: 'todo', password: 'Todo123', role: 'Operator' },
+    { name: 'Nikky', username: 'nikky', password: 'Nikky123', role: 'Operator' },
   ];
 
   const now = new Date().toISOString();
@@ -58,7 +68,7 @@ function seedDefaultUsersInMemory() {
         name: u.name,
         username: u.username,
         password: hashed,
-        role: 'Admin',
+        role: u.role,
         email: '',
         isActive: true,
         // Audit gap fix: seluruh user awal ini pakai password default pola
