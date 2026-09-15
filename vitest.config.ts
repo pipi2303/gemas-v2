@@ -13,5 +13,14 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 20000,
     hookTimeout: 20000,
+    // Bug fix (2026-09-15): sebelumnya mengasumsikan Vitest otomatis men-set
+    // NODE_ENV=test -- ternyata TIDAK konsisten di runner CI ini, sempat
+    // menyebabkan server/middleware/auth.ts salah mendeteksi environment dan
+    // gagal auto-provision user test (lihat komentar di sana). Set eksplisit
+    // di sini supaya `npm test` selalu benar apa pun cara/tempat dijalankan
+    // (CI, lokal), tidak cuma bergantung pada env var dari .github/workflows/deploy.yml.
+    env: {
+      NODE_ENV: 'test',
+    },
   },
 });

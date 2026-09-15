@@ -44,6 +44,7 @@ jobs:
       - name: Run finance module test suite (against real PostgreSQL)
         run: npm test
         env:
+          NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gemas_test
           JWT_SECRET: ci-test-secret-minimal-32-karakter-xxxxxxx
 
