@@ -146,6 +146,13 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
   const [saved, setSaved] = useState<MemberNumberingSettings | null>(null);
   const [churchCode, setChurchCode] = useState('');
   const [editing, setEditing] = useState(false);
+  // Bug fix (QA pass 2026-09-15, finding F-4): dua setting "kode gereja"
+  // (ini vs OrgLetterhead.churchCode di Pengaturan Surat Menyurat) SENGAJA
+  // dibuat sebagai record terpisah (lihat komentar di atas), jadi TIDAK
+  // disatukan di sini. Yang ditambahkan cuma peringatan lunak kalau
+  // keduanya terisi tapi nilainya beda -- supaya tidak diam-diam berbeda
+  // tanpa disadari, tapi tetap boleh berbeda kalau memang disengaja.
+  const [letterheadCode, setLetterheadCode] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,8 +165,17 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
       })
       .catch(() => { if (!cancelled) { setSaved(null); setChurchCode(''); } })
       .finally(() => { if (!cancelled) setLoading(false); });
+    api.get<{ id: string; churchCode?: string }[]>('/api/data/orgLetterhead')
+      .then(rows => {
+        if (cancelled) return;
+        const row = rows.find(r => r.id === 'default');
+        setLetterheadCode(row?.churchCode || null);
+      })
+      .catch(() => { if (!cancelled) setLetterheadCode(null); });
     return () => { cancelled = true; };
   }, []);
+
+  const codesDiverge = !!(saved?.churchCode && letterheadCode && saved.churchCode !== letterheadCode);
 
   const handleSave = async () => {
     const code = churchCode.trim().toUpperCase();
@@ -236,6 +252,15 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
           </div>
         )}
       </div>
+      {codesDiverge && (
+        <div
+          className="mt-3 px-3 py-2 rounded-lg text-[11px] font-medium"
+          style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}
+        >
+          Kode gereja untuk No. Induk/No. KK ("{saved?.churchCode}") berbeda dari kode gereja di Pengaturan Surat Menyurat ("{letterheadCode}").
+          Ini memang boleh berbeda kalau disengaja — kalau tidak, samakan salah satunya.
+        </div>
+      )}
     </div>
   );
 }

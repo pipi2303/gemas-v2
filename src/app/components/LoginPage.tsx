@@ -20,9 +20,17 @@ export function LoginPage() {
       return;
     }
     setLoading(true);
-    const success = await login(username.trim(), password);
-    setLoading(false);
-    if (!success) setError('Username atau password tidak valid.');
+    try {
+      await login(username.trim(), password);
+    } catch (err: any) {
+      // Security fix (QA pass 2026-09-15): login() sekarang melempar error
+      // asli dari server (mis. "Username atau password salah" vs "Gagal
+      // terhubung ke server") daripada diam-diam fallback ke kredensial
+      // hardcoded di client -- lihat perbaikan di AppContext.tsx.
+      setError(err?.message || 'Username atau password tidak valid.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

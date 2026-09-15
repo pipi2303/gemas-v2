@@ -28,7 +28,7 @@ interface AppContextType {
   dbReady: boolean;
   // Auth
   currentUser: User | null;
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   
   // Existing Data
@@ -1124,24 +1124,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, reminderSettings.length, worshipSchedules.length, notifications.length, notificationsLoaded]);
 
-  // ── Local demo user (hanya untuk preview lokal tanpa server) ────────────────
-  const LOCAL_USERS: Record<string, User> = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('gemas_local_users') || '{}');
-    } catch {
-      return {};
-    }
-  })();
-  if (!LOCAL_USERS['pipi']) {
-    LOCAL_USERS['pipi'] = { id:'local-pipi', name:'Pipi Administrator', email:'pipi@local', username:'pipi', password:'pipi123', role:'Admin', isActive:true };
-    localStorage.setItem('gemas_local_users', JSON.stringify(LOCAL_USERS));
-  }
-  if (!LOCAL_USERS['admin']) {
-    LOCAL_USERS['admin'] = { id:'local-admin', name:'Admin Lokal', email:'admin@local', username:'admin', password:'admin123', role:'Admin', isActive:true };
-    localStorage.setItem('gemas_local_users', JSON.stringify(LOCAL_USERS));
-  }
-
-  const login = async (username: string, password: string): Promise<boolean> => {
+  // Security fix (QA pass 2026-09-15, gap ditemukan saat perbaikan H-1):
+  // sebelumnya ada "local demo user" fallback di sini dengan kredensial
+  // hardcoded (pipi/pipi123, admin/admin123, role Admin) yang otomatis
+  // dipakai setiap kali POST /api/auth/login GAGAL -- termasuk saat server
+  // hidup dan MEMANG BENAR menolak password salah (401), bukan cuma saat
+  // server benar-benar unreachable. Karena app ini sekarang menyimpan data
+  // jemaat sungguhan (bukan sekadar demo), ini adalah backdoor login
+  // client-side yang berjalan independen dari fix H-1 (server-side) --
+  // siapa pun yang tahu kredensial di atas (terlihat jelas di bundle JS)
+  // bisa "login" sebagai Admin tanpa pernah tersentuh backend auth.
+  // Dihapus total; login sekarang murni bergantung pada /api/auth/login.
+  const login = async (username: string, password: string): Promise<void> => {
     try {
       const { token, user } = await api.post<{ token: string; user: User }>(
         '/api/auth/login',
@@ -1157,18 +1151,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(matrix) && matrix.length > 0) setPermMatrix(matrix);
       } catch { /* use defaults */ }
       await loadAllData();
-      return true;
-    } catch {
-      // Fallback: cek local user jika server tidak tersedia
-      const localUser = Object.values(LOCAL_USERS).find(
-        u => u.username === username && u.password === password
-      );
-      if (localUser) {
-        setCurrentUser(localUser);
-        localStorage.setItem('currentUser', JSON.stringify(localUser));
-        return true;
-      }
-      return false;
+    } catch (err: any) {
+      // Rethrow supaya pemanggil (form login) bisa menampilkan pesan error
+      // yang jelas -- mis. "Gagal terhubung ke server" vs "Username atau
+      // password salah" -- daripada diam-diam gagal dengan return false.
+      throw err;
     }
   };
 
