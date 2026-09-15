@@ -179,7 +179,7 @@ export function LivestreamReminder() {
   };
 
   // Unduh daftar link livestream & pengaturan pengingat sebagai PDF (jsPDF + autoTable,
-  // berkop surat navy/gold GPIB Trinitas -- konsisten dengan ekspor menu lain).
+  // berkop surat navy/gold GPIB Bahtera Kasih -- konsisten dengan ekspor menu lain).
   const handleExportPDF = () => {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -199,7 +199,7 @@ export function LivestreamReminder() {
       doc.text(title, pageWidth / 2, 9, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text('GPIB Trinitas', pageWidth / 2, 15, { align: 'center' });
+      doc.text('GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
       doc.setFontSize(7.5);
       doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
     };
@@ -250,13 +250,13 @@ export function LivestreamReminder() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text('Dokumen Internal GPIB Trinitas', 12, pageHeight - 6);
+      doc.text('Dokumen Internal GPIB Bahtera Kasih', 12, pageHeight - 6);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
     }
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    doc.save(`Livestream-Reminder-GPIB-Trinitas-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+    doc.save(`Livestream-Reminder-GPIB-Bahtera-Kasih-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
   };
 
   // ── Derived ─────────────────────────────────────────────────────────────────

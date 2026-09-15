@@ -575,7 +575,7 @@ export function SectorDatabase() {
             </div>
             Sektor Pelayanan
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Trinitas · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
         </div>
         <div className="flex gap-2">
           {canEdit && (

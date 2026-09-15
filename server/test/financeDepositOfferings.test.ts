@@ -29,7 +29,7 @@ async function getOffering(id: string): Promise<any | null> {
 }
 
 async function getAccountIdByCode(code: string): Promise<string> {
-  const r = await getPool().query(`SELECT id FROM finance.accounts WHERE organization_id = 'gpib-trinitas' AND code = $1`, [code]);
+  const r = await getPool().query(`SELECT id FROM finance.accounts WHERE organization_id = 'gpib-bahtera-kasih' AND code = $1`, [code]);
   if (!r.rows[0]) throw new Error(`Akun dengan kode ${code} tidak ditemukan di seed default — cek FINANCE_SEED_SQL`);
   return r.rows[0].id;
 }

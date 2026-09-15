@@ -23,7 +23,7 @@ npm test
 
 Test dijalankan SATU FILE PADA SATU WAKTU (`vitest.config.ts` set
 `fileParallelism: false`) karena semua file berbagi satu skema finance yang
-sama (organization_id konstan `gpib-trinitas`) — menjalankan paralel bisa
+sama (organization_id konstan `gpib-bahtera-kasih`) — menjalankan paralel bisa
 membuat test saling menimpa data (mis. RKA "aktif" satu test dianggap
 "revised" oleh test lain di tahun fiskal yang sama).
 

@@ -126,7 +126,7 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', type:initial?.type||'Anak',
-    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'GPIB Trinitas',
+    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'GPIB Bahtera Kasih',
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     fatherName:initial?.parents?.fatherName||'', motherName:initial?.parents?.motherName||'',
@@ -280,7 +280,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', sidiDate:initial?.sidiDate||'',
-    sidiPlace:initial?.sidiPlace||'GPIB Trinitas',
+    sidiPlace:initial?.sidiPlace||'GPIB Bahtera Kasih',
     minister:initial?.minister||'',
     baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'',
     certificateNumber:initial?.certificateNumber||'', status:initial?.status||'Terjadwal', notes:initial?.notes||''
@@ -388,7 +388,7 @@ function MarriageForm({ initial, onSave, onClose }: { initial?: Partial<Marriage
   const [f, setF] = useState({
     groomName:initial?.groomName||'', groomMemberId:initial?.groomMemberId||'', groomBirthDate:initial?.groomBirthDate||'', groomBaptismDate:initial?.groomBaptismDate||'',
     brideName:initial?.brideName||'', brideMemberId:initial?.brideMemberId||'', brideBirthDate:initial?.brideBirthDate||'', brideBaptismDate:initial?.brideBaptismDate||'',
-    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||'GPIB Trinitas',
+    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||'GPIB Bahtera Kasih',
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     civilRegistrationNumber:initial?.civilRegistrationNumber||'', civilRegistrationDate:initial?.civilRegistrationDate||'',
@@ -795,7 +795,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
     const TITLE = tab==='baptism'?'CATATAN BAPTISAN':tab==='sidi'?'CATATAN SIDI':'CATATAN PERNIKAHAN';
     doc.setFillColor(13,40,24);doc.rect(0,0,W,20,'F');
     doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');
-    doc.text(`${TITLE} — GPIB TRINITAS`,W/2,13,{align:'center'});
+    doc.text(`${TITLE} — GPIB BAHTERA KASIH`,W/2,13,{align:'center'});
     if(tab==='baptism'){
       autoTable(doc,{startY:25,head:[['No','Nama','Tipe','Tanggal','Tempat','Pendeta','No. Surat','Status']],
         body:filteredBaptisms.map((b,i)=>[i+1,b.memberName,b.type,fmtDate(b.baptismDate),b.baptismPlace,b.minister,b.certificateNumber||'',b.status]),
@@ -809,7 +809,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
         body:filteredMarriages.map((m,i)=>[i+1,m.groomName,m.brideName,fmtDate(m.marriageDate),m.marriagePlace,m.minister,m.certificateNumber||'',m.status]),
         headStyles:{fillColor:[190,24,93],textColor:255,fontSize:8},bodyStyles:{fontSize:7.5},margin:{left:10,right:10}});
     }
-    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-GPIB-Trinitas.pdf`);
+    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-GPIB-Bahtera-Kasih.pdf`);
   };
 
   const TAB_CFG = {
@@ -830,7 +830,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
             </div>
             Catatan Sakramen
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Trinitas · Baptisan · Sidi · Pernikahan</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · Baptisan · Sidi · Pernikahan</p>
         </div>
         <div className="flex gap-2">
           {canCreate && (

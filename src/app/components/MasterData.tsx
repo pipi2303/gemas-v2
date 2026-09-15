@@ -1,11 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../../lib/apiClient';
+import { toast } from 'sonner';
 import { useDraggable } from '../../lib/useDraggable';
-import { MasterDataCategory, MasterDataItem } from '../types';
+import { MasterDataCategory, MasterDataItem, MemberNumberingSettings } from '../types';
 import {
   Layers, Plus, Pencil, Trash2, Check, X, ToggleLeft, ToggleRight,
   Users, Church, Package, Calendar, BookOpen, Search, Mail, AlertTriangle,
+  Hash, Save, Loader2,
 } from 'lucide-react';
 
 // ── Grup kategori per modul ───────────────────────────────────────────────────
@@ -129,10 +131,120 @@ function ItemChip({
   );
 }
 
+// ── Kartu pengaturan: Kode Gereja untuk No. Induk Anggota & No. KK ───────────
+// Record singleton terpisah dari kategori chip di atas (bentuk datanya beda:
+// satu nilai teks, bukan daftar item) dan SENGAJA terpisah dari
+// OrgLetterhead.churchCode yang dipakai untuk format nomor Surat Keluar/Masuk
+// (lihat src/app/components/LetterSettings.tsx) -- atas keputusan eksplisit
+// supaya dua penomoran ini boleh punya kode berbeda. Dipakai oleh
+// src/app/lib/attestationNumbering.ts lewat AttestationDatabase.tsx.
+const CHURCH_CODE_PATTERN = /^[A-Z]{2,6}$/;
+
+function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<MemberNumberingSettings | null>(null);
+  const [churchCode, setChurchCode] = useState('');
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MemberNumberingSettings[]>('/api/data/memberNumberingSettings')
+      .then(rows => {
+        if (cancelled) return;
+        const row = rows.find(r => r.id === 'default') || null;
+        setSaved(row);
+        setChurchCode(row?.churchCode || '');
+      })
+      .catch(() => { if (!cancelled) { setSaved(null); setChurchCode(''); } })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleSave = async () => {
+    const code = churchCode.trim().toUpperCase();
+    if (code && !CHURCH_CODE_PATTERN.test(code)) {
+      toast.error('Kode gereja harus 2-6 huruf besar (A-Z), tanpa spasi/angka/simbol, mis. "BK"');
+      return;
+    }
+    setSaving(true);
+    try {
+      const data: MemberNumberingSettings = { id: 'default', churchCode: code };
+      await api.put('/api/data/memberNumberingSettings/default', data);
+      setSaved(data);
+      setChurchCode(code);
+      setEditing(false);
+      toast.success('Kode gereja untuk No. Induk & No. KK disimpan');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menyimpan kode gereja');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border bg-white p-5" style={{ borderColor: '#e2e8f0' }}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#144f6b15' }}>
+            <Hash className="w-4.5 h-4.5" style={{ color: '#144f6b' }} />
+          </div>
+          <div>
+            <p style={{ fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>Kode Gereja — No. Induk Anggota & No. KK</p>
+            <p style={{ fontSize: '12px', color: '#64748b', marginTop: 2, maxWidth: 520 }}>
+              Dipakai sebagai prefix format nomor, mis. kode "BK" → No. Induk <code>BK-S4-00740</code>, No. KK <code>FAM_KK_BK_S4_227</code>.
+              Terpisah dari Kode Gereja di Pengaturan Surat Menyurat (itu untuk nomor Surat Keluar/Masuk).
+              Ganti kode ini <strong>sebelum</strong> ada anggota yang di-input — nomor yang sudah terpakai tidak otomatis menyesuaikan kalau kode diubah belakangan.
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <Loader2 className="w-4 h-4 animate-spin text-gray-400 flex-shrink-0" />
+        ) : !editing ? (
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <span
+              className="px-3 py-1.5 rounded-xl text-sm font-mono font-semibold"
+              style={{ background: saved?.churchCode ? '#144f6b12' : '#fffbeb', color: saved?.churchCode ? '#144f6b' : '#b45309' }}
+            >
+              {saved?.churchCode || 'Belum diisi (pakai fallback "TRIN")'}
+            </span>
+            {canEdit && (
+              <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg hover:bg-gray-50" title="Ubah">
+                <Pencil className="w-3.5 h-3.5" style={{ color: '#144f6b' }} />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <input
+              value={churchCode}
+              onChange={e => setChurchCode(e.target.value.toUpperCase())}
+              onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setChurchCode(saved?.churchCode || ''); setEditing(false); } }}
+              placeholder="mis. BK"
+              maxLength={6}
+              autoFocus
+              className="px-3 py-1.5 rounded-xl border text-sm font-mono font-semibold w-28 focus:outline-none focus:ring-2 focus:ring-[#144f6b]"
+              style={{ borderColor: '#e2e8f0' }}
+            />
+            <button onClick={handleSave} disabled={saving} className="p-1.5 rounded-lg hover:opacity-90 disabled:opacity-50" style={{ background: '#144f6b' }} title="Simpan">
+              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Save className="w-3.5 h-3.5 text-white" />}
+            </button>
+            <button onClick={() => { setChurchCode(saved?.churchCode || ''); setEditing(false); }} className="p-1.5 rounded-lg hover:bg-gray-50" title="Batal">
+              <X className="w-3.5 h-3.5 text-gray-400" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Komponen Utama ────────────────────────────────────────────────────────────
 export function MasterData() {
   const appCtx = useApp();
-  const { masterDataItems, addMasterDataItem, updateMasterDataItem, deleteMasterDataItem } = appCtx;
+  const { masterDataItems, addMasterDataItem, updateMasterDataItem, deleteMasterDataItem, can } = appCtx;
+  const canEditNumbering = can ? can('master-data', 'edit') : true;
   const { offset, onMouseDown } = useDraggable();
 
   const [activeCategory, setActiveCategory] = useState<MasterDataCategory>('jabatan_pelayanan');
@@ -262,6 +374,8 @@ export function MasterData() {
           )}
         </div>
       </div>
+
+      <MemberNumberingSettingsCard canEdit={canEditNumbering} />
 
       {globalSearch ? (
         /* ── Mode pencarian global ── */

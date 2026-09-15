@@ -183,7 +183,7 @@ export function MinistryManagement() {
   const openDetail = (m: Ministry) => { setSelectedMinistry(m); setShowDetail(true); };
 
   // Ekspor daftar/roster anggota satu komisi sebagai PDF berkop surat navy/emas
-  // GPIB Trinitas (gaya sama seperti Arsip Khotbah & Tata Ibadah).
+  // GPIB Bahtera Kasih (gaya sama seperti Arsip Khotbah & Tata Ibadah).
   const handleExportRoster = (ministry: Ministry) => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -202,7 +202,7 @@ export function MinistryManagement() {
     doc.text('DAFTAR ANGGOTA KOMISI / UNIT PELAYANAN', pageWidth / 2, 10, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text('GPIB Trinitas', pageWidth / 2, 16, { align: 'center' });
+    doc.text('GPIB Bahtera Kasih', pageWidth / 2, 16, { align: 'center' });
     doc.setFontSize(8);
     doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 21, { align: 'center' });
 
@@ -247,7 +247,7 @@ export function MinistryManagement() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text('Dokumen Internal GPIB Trinitas', 14, pageHeight - 7.5);
+      doc.text('Dokumen Internal GPIB Bahtera Kasih', 14, pageHeight - 7.5);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
     }
 
@@ -330,7 +330,7 @@ export function MinistryManagement() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">Unit Pelayanan</h1>
-            <p className="text-sm text-gray-500">Komisi & unit pelayanan aktif GPIB Trinitas</p>
+            <p className="text-sm text-gray-500">Komisi & unit pelayanan aktif GPIB Bahtera Kasih</p>
           </div>
         </div>
         {canCreate && (
@@ -801,7 +801,7 @@ export function MinistryManagement() {
             <div className="px-6 py-5 flex items-center justify-between flex-shrink-0" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDownForm}>
               <div>
                 <h2 className="text-xl font-bold text-white">{editingId ? 'Edit Komisi' : 'Tambah Komisi Baru'}</h2>
-                <p className="text-[#f0ede5] text-sm mt-0.5">Unit Pelayanan GPIB Trinitas</p>
+                <p className="text-[#f0ede5] text-sm mt-0.5">Unit Pelayanan GPIB Bahtera Kasih</p>
               </div>
               <button onClick={() => setShowForm(false)} data-tooltip="Tutup" className="p-2 hover:bg-white/20 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-white" />

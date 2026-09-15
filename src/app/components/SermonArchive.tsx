@@ -153,7 +153,7 @@ export function SermonArchive() {
     doc.text('ARSIP KHOTBAH & RENUNGAN', pageWidth / 2, 11, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text('GPIB Trinitas', pageWidth / 2, 17, { align: 'center' });
+    doc.text('GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
     doc.setFontSize(8);
     doc.text(formatDate(selected.publishedDate), pageWidth / 2, 22.5, { align: 'center' });
 
@@ -192,7 +192,7 @@ export function SermonArchive() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text('Dokumen Internal GPIB Trinitas', 14, pageHeight - 7.5);
+      doc.text('Dokumen Internal GPIB Bahtera Kasih', 14, pageHeight - 7.5);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
     }
 

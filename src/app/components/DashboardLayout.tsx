@@ -733,7 +733,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t mt-auto"
             style={{ borderColor: '#e2d8c4', background: '#faf7f0' }}
           >
-            <p>© {new Date().getFullYear()} GPIB Trinitas — Gereja Manajemen Sistem (GEMAS)</p>
+            <p>© {new Date().getFullYear()} GPIB Bahtera Kasih — Gereja Manajemen Sistem (GEMAS)</p>
           </footer>
         </main>
       </div>

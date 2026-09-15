@@ -24,7 +24,7 @@ import { requireFinancePermission as requireFinancePermissionBase } from '../mid
 const requireFinancePermission = (action?: string) => requireFinancePermissionBase(action, 'finance-master-data');
 import { logger } from './logger.js';
 
-export const FINANCE_ORG = 'gpib-trinitas';
+export const FINANCE_ORG = 'gpib-bahtera-kasih';
 
 export function requireRealDb(req: AuthRequest, res: Response, next: NextFunction) {
   // Dual-mode: Berjalan baik di PostgreSQL asli maupun fallback In-Memory engine

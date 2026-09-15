@@ -294,7 +294,7 @@ function buildConfigs(lk: Lookups): EntityConfig[] {
         { key: 'bank_name', label: 'Nama Bank', type: 'text', required: true, placeholder: 'BCA' },
         { key: 'bank_code', label: 'Kode Bank', type: 'text' },
         { key: 'account_number', label: 'Nomor Rekening', type: 'text', required: true },
-        { key: 'account_name', label: 'Atas Nama', type: 'text', required: true, placeholder: 'GPIB Trinitas' },
+        { key: 'account_name', label: 'Atas Nama', type: 'text', required: true, placeholder: 'GPIB Bahtera Kasih' },
         { key: 'currency', label: 'Mata Uang', type: 'text', defaultValue: 'IDR', placeholder: 'IDR' },
         { key: 'opening_balance', label: 'Saldo Awal', type: 'number', defaultValue: 0 },
       ],

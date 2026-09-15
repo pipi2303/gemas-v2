@@ -166,7 +166,7 @@ export function FinancePageHeader({
           </div>
 
           <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-slate-700">GPIB Jemaat Trinitas Jakarta</span>
+            <span className="font-medium text-slate-700">GPIB Jemaat Bahtera Kasih Jakarta</span>
             {subtitle ? (
               <>
                 <span className="text-slate-300">&bull;</span>

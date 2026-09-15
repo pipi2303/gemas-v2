@@ -5,6 +5,7 @@ import { roleStyle } from '../../lib/familyRole';
 import { Member, Attestation } from '../types';
 import { ChurchAsset } from './AssetManagement';
 import { AttestationForm } from './AttestationDatabase';
+import { suggestNextMemberNumber, suggestNextFamilyNumber } from '../lib/attestationNumbering';
 import { FamilyCardModal } from './FamilyDatabase';
 import { SearchDropdown } from './ui/SearchDropdown';
 import { useDraggable } from '../../lib/useDraggable';
@@ -958,6 +959,39 @@ function MemberForm({ mode, initial, sectors, families, attestations, members, o
   const h = (k:string,v:any)=>{ setForm(p=>({...p,[k]:v})); setIsDirty(true); };
   useUnsavedChanges(isDirty);
 
+  // Auto-saran No. Induk & No. KK saat tambah anggota baru lewat form ini juga
+  // (sebelumnya HANYA tersambung di alur Atestasi/Pindah Masuk -- lihat
+  // AttestationDatabase.tsx -- sehingga anggota yang ditambah langsung dari
+  // Database Warga tidak pernah dapat nomor otomatis). Kode gereja sumbernya
+  // sama: Master Data > MemberNumberingSettings. HANYA aktif utk mode 'add' --
+  // di mode 'edit' TIDAK PERNAH menimpa No. Induk/KK anggota yang sudah ada.
+  const [churchCode, setChurchCode] = useState('');
+  useEffect(() => {
+    if (mode !== 'add') return;
+    let cancelled = false;
+    api.get<{ id: string; churchCode?: string }[]>('/api/data/memberNumberingSettings')
+      .then(rows => { if (!cancelled) setChurchCode(rows.find(r => r.id === 'default')?.churchCode || ''); })
+      .catch(() => { if (!cancelled) setChurchCode(''); });
+    return () => { cancelled = true; };
+  }, [mode]);
+  const [lastSuggestedNumbering, setLastSuggestedNumbering] = useState<{memberNumber:string;familyCode:string}>({memberNumber:'',familyCode:''});
+  const handleSectorChange = (sectorId: string) => {
+    h('sectorId', sectorId);
+    if (mode !== 'add') return; // jangan pernah timpa nomor anggota yang sudah ada (mode edit)
+    const sector = sectors.find((s: any) => s.id === sectorId);
+    if (!sector) return;
+    const suggestedMemberNumber = suggestNextMemberNumber(members, sector, churchCode);
+    const suggestedFamilyCode = suggestNextFamilyNumber(members, sector, churchCode);
+    setForm(p => ({
+      ...p,
+      // Jangan timpa kalau admin sudah edit manual dari saran sebelumnya --
+      // pola sama persis dengan handleSector() di AttestationDatabase.tsx.
+      memberNumber: (!p.memberNumber || p.memberNumber === lastSuggestedNumbering.memberNumber) ? suggestedMemberNumber : p.memberNumber,
+      familyCode: (!p.familyCode || p.familyCode === lastSuggestedNumbering.familyCode) ? suggestedFamilyCode : p.familyCode,
+    }));
+    setLastSuggestedNumbering({ memberNumber: suggestedMemberNumber, familyCode: suggestedFamilyCode });
+  };
+
   // ── Atestasi / Aset / Dokumentasi (mode edit) — sama seperti MemberDetail agar tampilan konsisten ──
   const memberAttestations = useMemo(() =>
     editMember ? (attestations || []).filter(a =>
@@ -1268,7 +1302,7 @@ function MemberForm({ mode, initial, sectors, families, attestations, members, o
               <MemberField label="Kode Keluarga" value={form.familyCode} onChange={v=>h('familyCode',v)}/>
               <div>
                 <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Sektor<span className="text-red-400 ml-0.5">*</span></label>
-                <select value={form.sectorId} onChange={e=>h('sectorId',e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" style={{borderColor:'#e2e8f0'}}>
+                <select value={form.sectorId} onChange={e=>handleSectorChange(e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" style={{borderColor:'#e2e8f0'}}>
                   <option value="">— Pilih Sektor —</option>
                   {[...sectors].sort((a,b)=>a.name.localeCompare(b.name,'id',{numeric:true})).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -2275,7 +2309,7 @@ export function MemberDatabase() {
             </div>
             Database Warga Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Trinitas · {stats.total} total anggota terdaftar</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · {stats.total} total anggota terdaftar</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canCreate && (

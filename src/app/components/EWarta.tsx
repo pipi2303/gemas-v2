@@ -59,7 +59,7 @@ const EMPTY_FORM = {
 // maupun di export PDF di bawah, supaya E-Warta cetak/unduh konsisten dengan versi digital.
 interface EWartaQrisCode { id: string; label: string; image_data: string; mime_type: string; is_displayed: boolean; }
 
-// Unduh E-Warta sebagai PDF berkop surat navy GPIB Trinitas (jsPDF + autoTable).
+// Unduh E-Warta sebagai PDF berkop surat navy GPIB Bahtera Kasih (jsPDF + autoTable).
 function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -78,7 +78,7 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
   doc.text('WARTA JEMAAT', pageWidth / 2, 11, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text('GPIB Trinitas', pageWidth / 2, 17, { align: 'center' });
+  doc.text('GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
   doc.setFontSize(8);
   doc.text(`Minggu ke-${warta.week} · ${MONTHS_ID[warta.month - 1]} ${warta.year}`, pageWidth / 2, 22.5, { align: 'center' });
 
@@ -186,11 +186,11 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Dokumen Warta Jemaat GPIB Trinitas', 14, pageHeight - 7.5);
+    doc.text('Dokumen Warta Jemaat GPIB Bahtera Kasih', 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 
-  doc.save(`Warta-GPIB-Trinitas-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
+  doc.save(`Warta-GPIB-Bahtera-Kasih-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────

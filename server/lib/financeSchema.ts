@@ -11,7 +11,7 @@
 //   • Kolom referensi user Admin System (created_by/updated_by/verified_by/
 //     approved_by/posted_by/dst) dan organization_id diubah dari UUID → TEXT,
 //     karena GEMAS menyimpan id user sebagai string (mis. "u_pipi"), bukan UUID.
-//   • organization_id memakai konstanta single-tenant 'gpib-trinitas' karena
+//   • organization_id memakai konstanta single-tenant 'gpib-bahtera-kasih' karena
 //     GEMAS belum punya konsep multi-organisasi.
 //   • Entity milik Finance sendiri (accounts, budgets, transactions, journals,
 //     dst.) tetap UUID sesuai spesifikasi asli — relasi antar tabel finance
@@ -107,7 +107,7 @@ $f$;
 -- ── ACCOUNT GROUPS ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.account_groups (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   code              VARCHAR(20) NOT NULL,
   name              VARCHAR(100) NOT NULL,
   account_type      finance.account_type NOT NULL,
@@ -127,7 +127,7 @@ CREATE INDEX IF NOT EXISTS idx_account_groups_org_type
 -- ── CHART OF ACCOUNTS ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.accounts (
   id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id      TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id      TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   group_id             UUID NOT NULL REFERENCES finance.account_groups(id) ON DELETE RESTRICT,
   parent_id            UUID REFERENCES finance.accounts(id) ON DELETE RESTRICT,
   code                 VARCHAR(30) NOT NULL,
@@ -156,7 +156,7 @@ CREATE INDEX IF NOT EXISTS idx_accounts_org_postable ON finance.accounts (organi
 -- ── FIELDS (Bidang/Unit) ──────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.fields (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   parent_id         UUID REFERENCES finance.fields(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(150) NOT NULL,
@@ -177,7 +177,7 @@ CREATE INDEX IF NOT EXISTS idx_fields_manager ON finance.fields (manager_user_id
 -- ── PROGRAMS ──────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.programs (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   field_id          UUID NOT NULL REFERENCES finance.fields(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(200) NOT NULL,
@@ -195,7 +195,7 @@ CREATE INDEX IF NOT EXISTS idx_programs_field ON finance.programs (field_id);
 -- ── ACTIVITIES (Kegiatan) ─────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.activities (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   program_id        UUID NOT NULL REFERENCES finance.programs(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(200) NOT NULL,
@@ -213,7 +213,7 @@ CREATE INDEX IF NOT EXISTS idx_activities_program ON finance.activities (program
 -- ── FUNDS ─────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.funds (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   parent_id         UUID REFERENCES finance.funds(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(150) NOT NULL,
@@ -235,7 +235,7 @@ CREATE INDEX IF NOT EXISTS idx_funds_org_type ON finance.funds (organization_id,
 -- ── VENDORS (Pemasok) ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.vendors (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id     TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id     TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   code                VARCHAR(30) NOT NULL,
   name                VARCHAR(200) NOT NULL,
   contact_person      VARCHAR(150),
@@ -259,7 +259,7 @@ CREATE INDEX IF NOT EXISTS idx_vendors_org ON finance.vendors (organization_id);
 -- ── DONORS (Donatur) ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.donors (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(200) NOT NULL,
   donor_type        finance.donor_type NOT NULL DEFAULT 'INDIVIDUAL',
@@ -281,7 +281,7 @@ CREATE INDEX IF NOT EXISTS idx_donors_org ON finance.donors (organization_id);
 -- ── COST CENTERS (Pusat Biaya) ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.cost_centers (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   parent_id         UUID REFERENCES finance.cost_centers(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(150) NOT NULL,
@@ -301,7 +301,7 @@ CREATE INDEX IF NOT EXISTS idx_cost_centers_org_parent ON finance.cost_centers (
 -- ── FISCAL YEARS ──────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.fiscal_years (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   code              VARCHAR(20) NOT NULL,
   name              VARCHAR(100) NOT NULL,
   start_date        DATE NOT NULL,
@@ -342,7 +342,7 @@ CREATE INDEX IF NOT EXISTS idx_periods_status ON finance.periods (status);
 -- ── CASH ACCOUNTS ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.cash_accounts (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   account_id        UUID NOT NULL REFERENCES finance.accounts(id) ON DELETE RESTRICT,
   code              VARCHAR(30) NOT NULL,
   name              VARCHAR(150) NOT NULL,
@@ -362,7 +362,7 @@ CREATE INDEX IF NOT EXISTS idx_cash_accounts_gl ON finance.cash_accounts (accoun
 -- ── BANK ACCOUNTS ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.bank_accounts (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   account_id        UUID NOT NULL REFERENCES finance.accounts(id) ON DELETE RESTRICT,
   bank_name         VARCHAR(100) NOT NULL,
   bank_code         VARCHAR(20),
@@ -386,7 +386,7 @@ CREATE INDEX IF NOT EXISTS idx_bank_accounts_bank ON finance.bank_accounts (orga
 -- ── VOUCHER TYPES ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.voucher_types (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   code               VARCHAR(20) NOT NULL,
   name               VARCHAR(100) NOT NULL,
   transaction_type   finance.transaction_type NOT NULL,
@@ -403,7 +403,7 @@ CREATE TABLE IF NOT EXISTS finance.voucher_types (
 -- ── VOUCHER SEQUENCES ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.voucher_sequences (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   fiscal_year_id    UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
   voucher_type_id   UUID NOT NULL REFERENCES finance.voucher_types(id) ON DELETE RESTRICT,
   current_number    BIGINT NOT NULL DEFAULT 0,
@@ -414,7 +414,7 @@ CREATE TABLE IF NOT EXISTS finance.voucher_sequences (
 -- ── JOURNAL SEQUENCES ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.journal_sequences (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   fiscal_year_id    UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
   current_number    BIGINT NOT NULL DEFAULT 0,
   CONSTRAINT uq_journal_sequence UNIQUE (organization_id, fiscal_year_id),
@@ -424,7 +424,7 @@ CREATE TABLE IF NOT EXISTS finance.journal_sequences (
 -- ── BUDGETS / RKA ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.budgets (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   fiscal_year_id     UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
   version            INTEGER NOT NULL DEFAULT 1,
   code               VARCHAR(50) NOT NULL,
@@ -482,7 +482,7 @@ CREATE INDEX IF NOT EXISTS idx_budget_lines_fund ON finance.budget_lines (fund_i
 -- ── VOUCHERS ──────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.vouchers (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   fiscal_year_id     UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
   period_id          UUID NOT NULL REFERENCES finance.periods(id) ON DELETE RESTRICT,
   voucher_type_id    UUID NOT NULL REFERENCES finance.voucher_types(id) ON DELETE RESTRICT,
@@ -502,7 +502,7 @@ CREATE INDEX IF NOT EXISTS idx_vouchers_period_date ON finance.vouchers (period_
 -- ── TRANSACTIONS ──────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.transactions (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   voucher_id         UUID NOT NULL UNIQUE REFERENCES finance.vouchers(id) ON DELETE RESTRICT,
   fiscal_year_id     UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
   period_id          UUID NOT NULL REFERENCES finance.periods(id) ON DELETE RESTRICT,
@@ -565,7 +565,7 @@ CREATE INDEX IF NOT EXISTS idx_transaction_lines_budget ON finance.transaction_l
 -- ── JOURNALS ──────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.journals (
   id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id          TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id          TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   transaction_id           UUID NOT NULL REFERENCES finance.transactions(id) ON DELETE RESTRICT,
   voucher_id               UUID NOT NULL REFERENCES finance.vouchers(id) ON DELETE RESTRICT,
   fiscal_year_id           UUID NOT NULL REFERENCES finance.fiscal_years(id) ON DELETE RESTRICT,
@@ -656,7 +656,7 @@ CREATE INDEX IF NOT EXISTS idx_journal_lines_cost_center ON finance.journal_line
 -- ── BANK STATEMENTS ───────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.bank_statements (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   bank_account_id    UUID NOT NULL REFERENCES finance.bank_accounts(id) ON DELETE RESTRICT,
   statement_number   VARCHAR(100),
   statement_date     DATE NOT NULL,
@@ -697,7 +697,7 @@ CREATE INDEX IF NOT EXISTS idx_bank_statement_lines_matching ON finance.bank_sta
 -- ── RECONCILIATION ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.reconciliations (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id    TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   bank_account_id    UUID NOT NULL REFERENCES finance.bank_accounts(id) ON DELETE RESTRICT,
   period_id          UUID NOT NULL REFERENCES finance.periods(id) ON DELETE RESTRICT,
   statement_id       UUID REFERENCES finance.bank_statements(id) ON DELETE RESTRICT,
@@ -851,7 +851,7 @@ JOIN finance.accounts a ON a.id = bl.account_id;
 -- database pertama kali disiapkan; sesudah itu yang dipakai selalu ID-nya.
 CREATE TABLE IF NOT EXISTS finance.offering_deposit_map (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   map_key           VARCHAR(40) NOT NULL,
   account_id        UUID REFERENCES finance.accounts(id) ON DELETE SET NULL,
   fund_id           UUID REFERENCES finance.funds(id) ON DELETE SET NULL,
@@ -884,7 +884,7 @@ CREATE TABLE IF NOT EXISTS finance.offering_deposit_map (
 -- pencatatan internal, atau sebaliknya.
 CREATE TABLE IF NOT EXISTS finance.qris_codes (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id   TEXT NOT NULL DEFAULT 'gpib-trinitas',
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
   label             VARCHAR(120) NOT NULL,
   image_data        TEXT NOT NULL,
   mime_type         VARCHAR(40) NOT NULL,
@@ -926,22 +926,22 @@ COMMIT;
 export const FINANCE_SEED_SQL = `
 INSERT INTO finance.account_groups (organization_id, code, name, account_type, normal_balance, sort_order, created_by)
 VALUES
-  ('gpib-trinitas', 'AST', 'Aset',              'ASSET',        'DEBIT',  1, 'system'),
-  ('gpib-trinitas', 'LIB', 'Kewajiban',         'LIABILITY',    'CREDIT', 2, 'system'),
-  ('gpib-trinitas', 'FBL', 'Saldo Dana',        'FUND_BALANCE', 'CREDIT', 3, 'system'),
-  ('gpib-trinitas', 'REV', 'Penerimaan',        'REVENUE',      'CREDIT', 4, 'system'),
-  ('gpib-trinitas', 'EXP', 'Pengeluaran',       'EXPENSE',      'DEBIT',  5, 'system'),
-  ('gpib-trinitas', 'TRF', 'Mutasi/Transfer',   'TRANSFER',     'DEBIT',  6, 'system')
+  ('gpib-bahtera-kasih', 'AST', 'Aset',              'ASSET',        'DEBIT',  1, 'system'),
+  ('gpib-bahtera-kasih', 'LIB', 'Kewajiban',         'LIABILITY',    'CREDIT', 2, 'system'),
+  ('gpib-bahtera-kasih', 'FBL', 'Saldo Dana',        'FUND_BALANCE', 'CREDIT', 3, 'system'),
+  ('gpib-bahtera-kasih', 'REV', 'Penerimaan',        'REVENUE',      'CREDIT', 4, 'system'),
+  ('gpib-bahtera-kasih', 'EXP', 'Pengeluaran',       'EXPENSE',      'DEBIT',  5, 'system'),
+  ('gpib-bahtera-kasih', 'TRF', 'Mutasi/Transfer',   'TRANSFER',     'DEBIT',  6, 'system')
 ON CONFLICT (organization_id, code) DO NOTHING;
 
 INSERT INTO finance.voucher_types (organization_id, code, name, transaction_type, prefix, created_by)
 VALUES
-  ('gpib-trinitas', 'BKM', 'Bukti Kas Masuk',   'CASH_IN',   'BKM', 'system'),
-  ('gpib-trinitas', 'BKK', 'Bukti Kas Keluar',  'CASH_OUT',  'BKK', 'system'),
-  ('gpib-trinitas', 'BBM', 'Bukti Bank Masuk',  'BANK_IN',   'BBM', 'system'),
-  ('gpib-trinitas', 'BBK', 'Bukti Bank Keluar', 'BANK_OUT',  'BBK', 'system'),
-  ('gpib-trinitas', 'BM',  'Bukti Memorial',    'MEMORIAL',  'BM',  'system'),
-  ('gpib-trinitas', 'BT',  'Bukti Transfer',    'TRANSFER',  'BT',  'system')
+  ('gpib-bahtera-kasih', 'BKM', 'Bukti Kas Masuk',   'CASH_IN',   'BKM', 'system'),
+  ('gpib-bahtera-kasih', 'BKK', 'Bukti Kas Keluar',  'CASH_OUT',  'BKK', 'system'),
+  ('gpib-bahtera-kasih', 'BBM', 'Bukti Bank Masuk',  'BANK_IN',   'BBM', 'system'),
+  ('gpib-bahtera-kasih', 'BBK', 'Bukti Bank Keluar', 'BANK_OUT',  'BBK', 'system'),
+  ('gpib-bahtera-kasih', 'BM',  'Bukti Memorial',    'MEMORIAL',  'BM',  'system'),
+  ('gpib-bahtera-kasih', 'BT',  'Bukti Transfer',    'TRANSFER',  'BT',  'system')
 ON CONFLICT (organization_id, code) DO NOTHING;
 
 -- Chart of Accounts default: 2 akun ASET (kas tunai + bank jemaat) dan 6 akun
@@ -949,7 +949,7 @@ ON CONFLICT (organization_id, code) DO NOTHING;
 -- Persembahan/QRIS), supaya modul Finance Add-on punya akun rujukan siap
 -- pakai sejak awal, termasuk untuk fitur "Setor ke Buku Besar" berikutnya.
 INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
-SELECT 'gpib-trinitas', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-trinitas' AND code = 'AST'),
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'AST'),
        x.code, x.name, 'ASSET', 'DEBIT', 1, TRUE, 'system'
 FROM (VALUES
   ('1101', 'Kas Tunai Jemaat'),
@@ -958,7 +958,7 @@ FROM (VALUES
 ON CONFLICT (organization_id, code) DO NOTHING;
 
 INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
-SELECT 'gpib-trinitas', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-trinitas' AND code = 'REV'),
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'REV'),
        x.code, x.name, 'REVENUE', 'CREDIT', 1, TRUE, 'system'
 FROM (VALUES
   ('4101', 'Persembahan Mingguan'),
@@ -973,18 +973,18 @@ ON CONFLICT (organization_id, code) DO NOTHING;
 -- Kelompok dana (fund accounting) default, selaras dengan kategori persembahan di atas.
 INSERT INTO finance.funds (organization_id, code, name, fund_type, restriction_type, created_by)
 VALUES
-  ('gpib-trinitas', 'DU', 'Dana Umum',        'GENERAL',  'UNRESTRICTED',           'system'),
-  ('gpib-trinitas', 'DP', 'Dana Pembangunan', 'BUILDING', 'TEMPORARILY_RESTRICTED', 'system'),
-  ('gpib-trinitas', 'DD', 'Dana Diakonia',    'DIAKONIA', 'TEMPORARILY_RESTRICTED', 'system')
+  ('gpib-bahtera-kasih', 'DU', 'Dana Umum',        'GENERAL',  'UNRESTRICTED',           'system'),
+  ('gpib-bahtera-kasih', 'DP', 'Dana Pembangunan', 'BUILDING', 'TEMPORARILY_RESTRICTED', 'system'),
+  ('gpib-bahtera-kasih', 'DD', 'Dana Diakonia',    'DIAKONIA', 'TEMPORARILY_RESTRICTED', 'system')
 ON CONFLICT (organization_id, code) DO NOTHING;
 
 -- Kas tunai jemaat, ditautkan ke akun GL 1101 di atas. Rekening bank sengaja
 -- TIDAK di-seed di sini karena nomor rekening riil jemaat harus diisi manual
 -- oleh bendahara lewat Master Data > Rekening Bank (akun GL 1102 sudah tersedia).
 INSERT INTO finance.cash_accounts (organization_id, account_id, code, name, opening_balance, current_balance, created_by)
-SELECT 'gpib-trinitas', a.id, 'KAS-01', 'Kas Tunai Jemaat', 0, 0, 'system'
+SELECT 'gpib-bahtera-kasih', a.id, 'KAS-01', 'Kas Tunai Jemaat', 0, 0, 'system'
 FROM finance.accounts a
-WHERE a.organization_id = 'gpib-trinitas' AND a.code = '1101'
+WHERE a.organization_id = 'gpib-bahtera-kasih' AND a.code = '1101'
 ON CONFLICT (organization_id, code) DO NOTHING;
 
 -- Tahun Anggaran berjalan + 12 periode bulanan. is_current hanya diset TRUE
@@ -992,9 +992,9 @@ ON CONFLICT (organization_id, code) DO NOTHING;
 -- dijalankan ulang di database yang sudah punya data (menjaga partial unique
 -- index uq_fiscal_year_current agar startup tidak pernah gagal).
 INSERT INTO finance.fiscal_years (organization_id, code, name, start_date, end_date, status, is_current, created_by)
-SELECT 'gpib-trinitas', '2026', 'Tahun Anggaran 2026', '2026-01-01', '2026-12-31', 'OPEN',
+SELECT 'gpib-bahtera-kasih', '2026', 'Tahun Anggaran 2026', '2026-01-01', '2026-12-31', 'OPEN',
        NOT EXISTS (
-         SELECT 1 FROM finance.fiscal_years WHERE organization_id = 'gpib-trinitas' AND is_current = TRUE
+         SELECT 1 FROM finance.fiscal_years WHERE organization_id = 'gpib-bahtera-kasih' AND is_current = TRUE
        ),
        'system'
 ON CONFLICT (organization_id, code) DO NOTHING;
@@ -1012,7 +1012,7 @@ SELECT
   'OPEN'
 FROM finance.fiscal_years fy
 CROSS JOIN generate_series(0, 11) AS gs(m)
-WHERE fy.organization_id = 'gpib-trinitas' AND fy.code = '2026'
+WHERE fy.organization_id = 'gpib-bahtera-kasih' AND fy.code = '2026'
 ON CONFLICT (fiscal_year_id, period_number) DO NOTHING;
 
 -- Peta setoran persembahan default -- resolve KODE -> ID sekali di sini
@@ -1020,26 +1020,26 @@ ON CONFLICT (fiscal_year_id, period_number) DO NOTHING;
 -- baris ini ada, fitur "Setor ke Buku Besar" selalu memakai ID-nya, bukan
 -- kode, jadi aman kalau kode/nama akunnya diubah belakangan lewat Master Data).
 INSERT INTO finance.offering_deposit_map (organization_id, map_key, account_id, cash_account_id, created_by)
-SELECT 'gpib-trinitas', 'CASH_DEBIT', a.id, ca.id, 'system'
+SELECT 'gpib-bahtera-kasih', 'CASH_DEBIT', a.id, ca.id, 'system'
 FROM finance.accounts a
-JOIN finance.cash_accounts ca ON ca.organization_id = 'gpib-trinitas' AND ca.code = 'KAS-01'
-WHERE a.organization_id = 'gpib-trinitas' AND a.code = '1101'
+JOIN finance.cash_accounts ca ON ca.organization_id = 'gpib-bahtera-kasih' AND ca.code = 'KAS-01'
+WHERE a.organization_id = 'gpib-bahtera-kasih' AND a.code = '1101'
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 
 INSERT INTO finance.offering_deposit_map (organization_id, map_key, account_id, created_by)
-SELECT 'gpib-trinitas', 'BANK_DEBIT', a.id, 'system'
+SELECT 'gpib-bahtera-kasih', 'BANK_DEBIT', a.id, 'system'
 FROM finance.accounts a
-WHERE a.organization_id = 'gpib-trinitas' AND a.code = '1102'
+WHERE a.organization_id = 'gpib-bahtera-kasih' AND a.code = '1102'
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 
 INSERT INTO finance.offering_deposit_map (organization_id, map_key, account_id, fund_id, created_by)
-SELECT 'gpib-trinitas', x.category, a.id, f.id, 'system'
+SELECT 'gpib-bahtera-kasih', x.category, a.id, f.id, 'system'
 FROM (VALUES
   ('Mingguan', '4101', 'DU'), ('Syukur', '4102', 'DU'), ('Persepuluhan', '4103', 'DU'),
   ('Pembangunan', '4104', 'DP'), ('Diakonia', '4105', 'DD'), ('Lainnya', '4106', 'DU')
 ) AS x(category, account_code, fund_code)
-JOIN finance.accounts a ON a.organization_id = 'gpib-trinitas' AND a.code = x.account_code
-JOIN finance.funds f ON f.organization_id = 'gpib-trinitas' AND f.code = x.fund_code
+JOIN finance.accounts a ON a.organization_id = 'gpib-bahtera-kasih' AND a.code = x.account_code
+JOIN finance.funds f ON f.organization_id = 'gpib-bahtera-kasih' AND f.code = x.fund_code
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 `;
 

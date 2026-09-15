@@ -1125,7 +1125,7 @@ export function OfferingsQRIS() {
           <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
             <div>
               <p style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: '18px', color: 'white' }}>Kode QRIS Persembahan</p>
-              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · GPIB Trinitas</p>
+              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · GPIB Bahtera Kasih</p>
             </div>
             <button onClick={() => setShowKiosk(false)} className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors" data-tooltip="Tutup (Esc)">
               <X className="w-5 h-5 text-white" />

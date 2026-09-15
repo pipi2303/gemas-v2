@@ -132,6 +132,7 @@ const AUDITED_COLLECTIONS: Record<string, { domain: 'Member' | 'Financial' | 'As
   // (Fase 1 & 2) supaya semuanya konsisten difilter satu kategori di Log Aktivitas —
   // sebelumnya Fase 1 sempat pakai 'System', diselaraskan di sini saat Fase 2 dibangun.
   orgLetterhead:       { domain: 'Correspondence', entityType: 'OrgLetterhead',       nameField: 'churchName' },
+  memberNumberingSettings: { domain: 'Member', entityType: 'MemberNumberingSettings', nameField: 'churchCode' },
   letterTemplates:     { domain: 'Correspondence', entityType: 'LetterTemplate',      nameField: 'name' },
   letterNumberFormats: { domain: 'Correspondence', entityType: 'LetterNumberFormat',  nameField: 'pattern' },
   signatureAssets:     { domain: 'Correspondence', entityType: 'SignatureAsset',      nameField: 'type' },
@@ -728,6 +729,23 @@ function validateLivestreamLinkData(data: Record<string, any>): string | null {
   return null;
 }
 
+// Kode gereja dipakai langsung sebagai bagian format No. Induk Anggota & No. KK
+// (lihat src/app/lib/attestationNumbering.ts) -- dibatasi huruf besar A-Z saja,
+// 2-6 karakter, supaya tidak menyusup jadi sintaks regex (sudah di-escape juga
+// di sisi client sebagai lapis kedua) dan tidak bikin format nomor ambigu kalau
+// mengandung digit/underscore/simbol.
+const CHURCH_CODE_RE = /^[A-Z]{2,6}$/;
+
+function validateMemberNumberingSettingData(data: Record<string, any>): string | null {
+  if (data.churchCode === undefined || data.churchCode === null || data.churchCode === '') {
+    return null; // boleh kosong (belum diisi admin) -- generator pakai fallback default
+  }
+  if (typeof data.churchCode !== 'string' || !CHURCH_CODE_RE.test(data.churchCode)) {
+    return 'Kode gereja harus 2-6 huruf besar (A-Z), tanpa spasi/angka/simbol, mis. "BK"';
+  }
+  return null;
+}
+
 function validateReminderSettingData(data: Record<string, any>): string | null {
   if (!data.name || typeof data.name !== 'string' || !data.name.trim()) return 'Nama reminder wajib diisi';
   if (!data.serviceType || typeof data.serviceType !== 'string' || !data.serviceType.trim()) return 'Jenis ibadah untuk reminder wajib dipilih';
@@ -785,6 +803,7 @@ function runCollectionValidation(collection: string, data: Record<string, any>):
   if (collection === 'announcements') return validateAnnouncementData(data);
   if (collection === 'livestreamLinks') return validateLivestreamLinkData(data);
   if (collection === 'reminderSettings') return validateReminderSettingData(data);
+  if (collection === 'memberNumberingSettings') return validateMemberNumberingSettingData(data);
   if (collection === 'notifications') return validateNotificationData(data);
   return null;
 }

@@ -202,6 +202,7 @@ export const COLLECTION_PAGE: Record<string, string[]> = {
   rbac_permissions:      ['roles'],
   builtinRoleOverrides:  ['roles'],
   masterData:            ['master-data'],
+  memberNumberingSettings: ['master-data'],
   activityLogs:          ['activity'],
   audit_logs:            ['activity'],
   // Modul Surat Menyurat (Fase 1 — fondasi & pengaturan).

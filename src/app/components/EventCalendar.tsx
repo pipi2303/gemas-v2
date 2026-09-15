@@ -220,7 +220,7 @@ export function EventCalendar() {
   };
 
   // Ekspor daftar acara yang sedang ditampilkan (mengikuti pencarian & filter aktif)
-  // sebagai PDF berkop surat navy/emas GPIB Trinitas.
+  // sebagai PDF berkop surat navy/emas GPIB Bahtera Kasih.
   const handleExportPDF = () => {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -240,7 +240,7 @@ export function EventCalendar() {
       doc.text('KALENDER KEGIATAN', pageWidth / 2, 9, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text('GPIB Trinitas', pageWidth / 2, 15, { align: 'center' });
+      doc.text('GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
       doc.setFontSize(7.5);
       doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
     };
@@ -278,13 +278,13 @@ export function EventCalendar() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text('Dokumen Internal GPIB Trinitas', 12, pageHeight - 6);
+      doc.text('Dokumen Internal GPIB Bahtera Kasih', 12, pageHeight - 6);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
     }
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    doc.save(`Kalender-Kegiatan-GPIB-Trinitas-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+    doc.save(`Kalender-Kegiatan-GPIB-Bahtera-Kasih-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
   };
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -299,7 +299,7 @@ export function EventCalendar() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">Kalender Kegiatan</h1>
-            <p className="text-sm text-gray-500">Jadwal kegiatan & acara jemaat GPIB Trinitas</p>
+            <p className="text-sm text-gray-500">Jadwal kegiatan & acara jemaat GPIB Bahtera Kasih</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -879,7 +879,7 @@ export function EventCalendar() {
             <div className="bg-gradient-to-r from-[#144f6b] to-[#144f6b] px-6 py-5 flex items-center justify-between flex-shrink-0" onMouseDown={onMouseDownForm} style={{ cursor: 'move' }}>
               <div>
                 <h2 className="text-xl font-bold text-white">{editingId ? 'Edit Acara' : 'Tambah Acara Baru'}</h2>
-                <p className="text-[#cfe0ea] text-sm mt-0.5">Kalender Kegiatan GPIB Trinitas</p>
+                <p className="text-[#cfe0ea] text-sm mt-0.5">Kalender Kegiatan GPIB Bahtera Kasih</p>
               </div>
               <button onClick={() => setShowForm(false)} data-tooltip="Tutup" className="p-2 hover:bg-white/20 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-white" />

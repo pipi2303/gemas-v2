@@ -1010,6 +1010,18 @@ export interface OrgLetterhead {
   updatedBy?: string;
 }
 
+/** Pengaturan kode gereja khusus untuk format No. Induk Anggota & No. KK
+ *  (lihat src/app/lib/attestationNumbering.ts). SENGAJA record terpisah dari
+ *  OrgLetterhead.churchCode (yang dipakai untuk nomor Surat Keluar/Masuk) --
+ *  atas permintaan eksplisit supaya dua penomoran ini bisa punya kode berbeda
+ *  kalau suatu saat dibutuhkan. Diisi admin lewat menu Master Data. */
+export interface MemberNumberingSettings {
+  id: string; // konvensi: id tetap 'default' (single record)
+  churchCode?: string; // mis. 'BK' -> No. Induk: BK-S4-00740, No. KK: FAM_KK_BK_S4_227
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 /** Template surat keluar. Isi (bodyTemplate) & manajemen penuhnya dibangun di
  *  Fase 2 bersamaan alur pembuatan surat — di Fase 1 baru collection & tipenya
  *  yang didaftarkan supaya jenisSuratId (Master Data) sudah bisa dirujuk. */

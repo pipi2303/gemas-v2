@@ -67,7 +67,7 @@ function checkOfficerConflicts(
   return conflicts;
 }
 
-// Unduh roster jadwal & petugas ibadah sebagai PDF (jsPDF + autoTable, berkop surat navy GPIB Trinitas).
+// Unduh roster jadwal & petugas ibadah sebagai PDF (jsPDF + autoTable, berkop surat navy GPIB Bahtera Kasih).
 function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: string) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -87,7 +87,7 @@ function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: str
     doc.text('ROSTER JADWAL & PETUGAS IBADAH', pageWidth / 2, 9, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.text('GPIB Trinitas', pageWidth / 2, 15, { align: 'center' });
+    doc.text('GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
     doc.setFontSize(7.5);
     doc.text(`${periodLabel} · Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
   };
@@ -125,13 +125,13 @@ function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: str
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Dokumen Internal GPIB Trinitas', 12, pageHeight - 6);
+    doc.text('Dokumen Internal GPIB Bahtera Kasih', 12, pageHeight - 6);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
   }
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  doc.save(`Roster-Ibadah-GPIB-Trinitas-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+  doc.save(`Roster-Ibadah-GPIB-Bahtera-Kasih-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
 }
 
 const EMPTY_FORM = {
@@ -451,7 +451,7 @@ export function WorshipSchedules() {
             </div>
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">Jadwal Ibadah & Kegiatan</h1>
-              <p className="text-sm text-gray-500">Kelola jadwal ibadah dan petugas gereja GPIB Trinitas</p>
+              <p className="text-sm text-gray-500">Kelola jadwal ibadah dan petugas gereja GPIB Bahtera Kasih</p>
             </div>
           </div>
         </div>
