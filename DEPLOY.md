@@ -35,6 +35,7 @@ Wajib diisi supaya `.github/workflows/deploy.yml` bisa jalan:
 | `PORTAINER_URL` | URL API Portainer, mis. `https://portainer.contoh.org` |
 | `PORTAINER_TOKEN` | API key Portainer (X-API-Key) |
 | `PORTAINER_STACK_ID` | ID stack yang dibuat di langkah 1 |
+| `PORTAINER_ENDPOINT_ID` | ID Environment/Endpoint Portainer tempat stack ini berjalan (Portainer -> Environments -> lihat ID-nya). **Beda VPS/instance Portainer = beda ID, jangan asumsikan sama dengan instance lama.** |
 | `GH_PAT` | Personal Access Token GitHub scope `read:packages`, dipakai Portainer untuk pull image GHCR private |
 | `STACK_POSTGRES_DB` / `STACK_POSTGRES_USER` / `STACK_POSTGRES_PASSWORD` | Kredensial Postgres, di-inject ke stack saat redeploy |
 | `STACK_JWT_SECRET` | Minimal 32 karakter acak -- lihat cara generate di `.env.example` |
