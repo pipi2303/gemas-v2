@@ -92,7 +92,7 @@ export const PAGE_LABELS: Record<string, { title: string; category: string }> = 
 // di server/routes/auth.ts). Modal ini dipasang di ProfileDropdown supaya
 // semua user -- terutama 16 user awal dengan password default pola "Nama123"
 // (mustChangePassword: true) -- punya jalan yang jelas untuk menggantinya.
-function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+function ChangePasswordModal({ onClose, forced = false, onSuccess }: { onClose: () => void; forced?: boolean; onSuccess?: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -106,6 +106,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     try {
       await api.put('/api/auth/change-password', { currentPassword, newPassword });
       toast.success('Password berhasil diganti');
+      onSuccess?.();
       onClose();
     } catch (err: any) {
       toast.error(err?.message || 'Gagal mengganti password');
@@ -115,9 +116,14 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={forced ? undefined : onClose}>
       <form onSubmit={handleSubmit} onClick={e => e.stopPropagation()} className="w-full max-w-sm rounded-2xl bg-white shadow-2xl p-6" style={{ border: '1px solid #e2d8c4' }}>
         <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', marginBottom: 16 }}>Ganti Password</h3>
+        {forced && (
+          <p style={{ fontSize: '12px', color: '#92400e', marginBottom: 12, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '8px 10px' }}>
+            Password Anda masih menggunakan password default. Untuk keamanan akun, Anda wajib menggantinya sebelum melanjutkan.
+          </p>
+        )}
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1" htmlFor="currentPassword">Password Saat Ini</label>
@@ -136,7 +142,9 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="flex gap-3 mt-6">
-          <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{ borderColor: '#e2e8f0' }}>Batal</button>
+          {!forced && (
+            <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{ borderColor: '#e2e8f0' }}>Batal</button>
+          )}
           <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90 disabled:opacity-60" style={{ background: '#0d1a2d' }}>
             {saving ? 'Menyimpan...' : 'Simpan'}
           </button>
@@ -236,6 +244,25 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
   const [tooltip, setTooltip] = useState<{ label: string; x?: number; y: number } | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [now, setNow] = useState(new Date());
+
+  // Security fix (QA pass 2026-09-15, finding H-1): server kini menolak (403
+  // MUST_CHANGE_PASSWORD) semua request dari user dengan mustChangePassword:
+  // true. Sebelumnya UI hanya menampilkan banner yang bisa diabaikan --
+  // akibatnya user tsb akan melihat aplikasi kosong tanpa penjelasan begitu
+  // enforcement server aktif. Paksa modal ganti password terbuka (tidak bisa
+  // ditutup) baik proaktif (langsung setelah login) maupun reaktif (menerima
+  // event dari apiClient saat request manapun kena 403 MUST_CHANGE_PASSWORD).
+  const [forcedPasswordChange, setForcedPasswordChange] = useState(!!currentUser?.mustChangePassword);
+
+  useEffect(() => {
+    if (currentUser?.mustChangePassword) setForcedPasswordChange(true);
+  }, [currentUser?.mustChangePassword]);
+
+  useEffect(() => {
+    const handler = () => setForcedPasswordChange(true);
+    window.addEventListener('gemas:must-change-password', handler);
+    return () => window.removeEventListener('gemas:must-change-password', handler);
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -737,6 +764,18 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
           </footer>
         </main>
       </div>
+      {forcedPasswordChange && (
+        <ChangePasswordModal
+          forced
+          onClose={() => { /* forced: tidak bisa ditutup manual, lihat onSuccess */ }}
+          onSuccess={() => {
+            // Muat ulang halaman supaya /api/auth/me & loadAllData() di
+            // AppContext berjalan lagi dengan currentUser.mustChangePassword
+            // yang sudah false dari server (lihat PUT /api/auth/change-password).
+            window.location.reload();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -61,6 +61,19 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     throw new Error(payload?.error || payload?.message || 'Sesi telah berakhir atau tidak memiliki izin');
   }
 
+  // Security fix (QA pass 2026-09-15, finding H-1): server sekarang menolak
+  // (403 + code MUST_CHANGE_PASSWORD) semua request dari user yang masih
+  // wajib mengganti password default. Tanpa ini, request2 tsb akan diam2
+  // gagal (mis. loadAllData() di AppContext menangkap error lalu meng-set
+  // data kosong) dan pengguna hanya melihat aplikasi "kosong" tanpa
+  // penjelasan. Broadcast event global supaya DashboardLayout bisa
+  // memaksa modal ganti password terbuka, di manapun request ini dipanggil.
+  if (res.status === 403 && payload?.code === 'MUST_CHANGE_PASSWORD') {
+    try {
+      window.dispatchEvent(new CustomEvent('gemas:must-change-password'));
+    } catch { /* SSR/non-browser guard, aman diabaikan */ }
+  }
+
   if (!res.ok) {
     throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
   }

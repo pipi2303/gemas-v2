@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
-import { getPool } from './lib/db.js';
+import { getPool, isUsingInMemoryStore } from './lib/db.js';
 import { logger } from './lib/logger.js';
 import authRoutes from './routes/auth.js';
 import dataRoutes from './routes/data.js';
@@ -106,11 +106,27 @@ export function createApp() {
   });
 
   app.get('/api/health', async (_req, res) => {
+    // Security/reliability fix (QA pass 2026-09-15, finding H-2): sebelumnya
+    // endpoint ini menyimpulkan status database HANYA dari berhasil/gagalnya
+    // query 'SELECT 1' -- tapi mock query runner in-memory (lihat mockQuery()
+    // di server/lib/db.ts) SENGAJA menjawab 'SELECT 1' dengan sukses (untuk
+    // keperluan lain), jadi cabang catch di sini tidak pernah tercapai dan
+    // endpoint SELALU melapor 'connected' walau sedang jalan di in-memory
+    // fallback. Ini fatal karena .github/workflows/deploy.yml memakai endpoint
+    // ini persis untuk memutuskan apakah deploy production sehat -- deploy
+    // dengan PostgreSQL yang sama sekali tidak terjangkau tetap dilaporkan
+    // sukses. Sekarang pakai isUsingInMemoryStore() -- flag internal yang
+    // di-set langsung oleh getPool()/initSchema() saat gagal konek -- bukan
+    // hasil tebakan dari perilaku query mock.
     try {
       await getPool().query('SELECT 1');
+      if (isUsingInMemoryStore()) {
+        res.status(503).json({ status: 'degraded', database: 'in-memory-fallback' });
+        return;
+      }
       res.json({ status: 'ok', database: 'connected' });
     } catch {
-      res.json({ status: 'ok', database: 'in-memory-fallback' });
+      res.status(503).json({ status: 'degraded', database: 'in-memory-fallback' });
     }
   });
 
@@ -119,6 +135,26 @@ export function createApp() {
   app.use('/api/backup', backupRoutes);
   app.use('/api/permissions', permissionsRoutes);
   app.use('/api/admin', adminRoutes);
+  // Bug fix (QA pass 2026-09-15, finding F-1): modul Finance (double-entry
+  // ledger) bergantung pada skema relasional PostgreSQL asli (server/lib/
+  // financeSchema.ts) yang TIDAK direplikasi oleh in-memory fallback store
+  // (server/lib/financeInMemory.ts hanya seed data demo, bukan implementasi
+  // penuh) -- lihat QA finding F-1: seluruh test Finance gagal saat fallback
+  // aktif. Sebelumnya modul ini diam2 berjalan di atas fallback dan bisa
+  // menghasilkan data keuangan yang salah/tidak konsisten tanpa peringatan.
+  // Di production, tolak eksplisit dengan 503 selama fallback aktif --
+  // lebih aman daripada silently wrong financial data.
+  app.use('/api/v1/finance', (req: Request, res: Response, next: NextFunction) => {
+    if (process.env.NODE_ENV === 'production' && isUsingInMemoryStore()) {
+      res.status(503).json({
+        error: 'Modul Finance tidak tersedia: database utama sedang tidak terhubung (mode fallback sementara). Hubungi administrator.',
+        code: 'FINANCE_DB_UNAVAILABLE',
+      });
+      return;
+    }
+    next();
+  });
+
   app.use('/api/v1/finance', financeMasterDataRoutes);
   app.use('/api/v1/finance/budgets', financeBudgetRoutes);
   app.use('/api/v1/finance/transactions', financeTransactionRoutes);
@@ -143,6 +179,15 @@ export function createApp() {
   });
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    // Bug fix (QA pass 2026-09-15, finding F-3): body-parser (express.json())
+    // melempar SyntaxError untuk JSON request body yang tidak valid. Sebelumnya
+    // ini jatuh ke handler generik di bawah dan mengembalikan 500 (Internal
+    // server error), padahal ini murni kesalahan input klien (400), bukan
+    // kegagalan server.
+    if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400 && 'body' in err) {
+      res.status(400).json({ error: 'Body request bukan JSON yang valid' });
+      return;
+    }
     logger.error('Unhandled error', { message: err.message });
     res.status(500).json({ error: 'Internal server error' });
   });
