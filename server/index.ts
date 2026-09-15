@@ -13,7 +13,7 @@ import { encryptData } from './routes/backup.js';
 
 // ── Validate environment variables ───────────────────────────────────────────
 function validateEnv() {
-  const { DATABASE_URL } = process.env;
+  const { DATABASE_URL, CLIENT_ORIGIN, NODE_ENV } = process.env;
   if (!DATABASE_URL) {
     logger.warn('DATABASE_URL is not set — running with in-memory storage fallback');
   }
@@ -26,6 +26,19 @@ function validateEnv() {
     getJwtSecret();
   } catch (err) {
     logger.error(String(err instanceof Error ? err.message : err));
+    process.exit(1);
+  }
+  // Security fix: CORS di server/app.ts dulu "izinkan semua origin" kalau
+  // CLIENT_ORIGIN kosong -- aman untuk dev, tapi kalau lolos ke production (env
+  // var lupa di-set) jadi celah CSRF/credential-leak karena credentials:true
+  // aktif. Sekarang production WAJIB set CLIENT_ORIGIN, sama seperti JWT_SECRET,
+  // sebagai lapis pertama (lapis kedua ada di server/app.ts sendiri).
+  if (NODE_ENV === 'production' && !CLIENT_ORIGIN?.trim()) {
+    logger.error(
+      'CLIENT_ORIGIN wajib di-set saat NODE_ENV=production -- server menolak start ' +
+      'karena tanpa ini middleware CORS akan mengizinkan origin apa pun mengakses API ' +
+      '(termasuk request berkredensial), lihat server/app.ts.'
+    );
     process.exit(1);
   }
 }

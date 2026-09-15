@@ -66,9 +66,20 @@ export function createApp() {
     .map(o => o.trim())
     .filter(Boolean);
 
+  // Security fix: sebelumnya allowedOrigins.length === 0 dianggap "izinkan semua
+  // origin" -- niatnya cuma untuk kenyamanan dev lokal (lihat .env.example), tapi
+  // kalau CLIENT_ORIGIN kosong/salah di production (mis. lupa di-set di Portainer),
+  // server diam-diam menerima origin APAPUN selama credentials:true aktif -- celah
+  // CSRF/credential-leak. Sekarang production WAJIB reject kalau allowedOrigins
+  // kosong (server juga menolak start sama sekali lewat validateEnv() di
+  // server/index.ts sebagai lapis pertama, defense-in-depth); perilaku "izinkan
+  // semua" hanya tersisa di luar production (dev/test lokal), sama seperti pola
+  // JWT_SECRET di server/lib/jwt.ts.
+  const isProduction = process.env.NODE_ENV === 'production';
+
   app.use(cors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      if (!origin || (allowedOrigins.length === 0 && !isProduction) || allowedOrigins.includes(origin)) {
         return cb(null, true);
       }
       cb(new Error('Not allowed by CORS'));

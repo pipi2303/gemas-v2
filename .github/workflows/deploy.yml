@@ -111,9 +111,15 @@ jobs:
           STACK_POSTGRES_PASSWORD: ${{ secrets.STACK_POSTGRES_PASSWORD }}
           STACK_JWT_SECRET: ${{ secrets.STACK_JWT_SECRET }}
           STACK_CLIENT_ORIGIN: ${{ secrets.STACK_CLIENT_ORIGIN }}
+          PORTAINER_ENDPOINT_ID: ${{ secrets.PORTAINER_ENDPOINT_ID }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail
+
+          if [ -z "${PORTAINER_ENDPOINT_ID}" ]; then
+            echo "::error::Secret PORTAINER_ENDPOINT_ID belum di-set -- cek Environments di Portainer VPS ini untuk dapatkan ID-nya, lalu tambahkan sebagai repo secret."
+            exit 1
+          fi
 
           jq -n \
             --arg password "$GH_PAT" \
@@ -145,7 +151,7 @@ jobs:
             -H "X-API-Key: ${PORTAINER_TOKEN}" \
             -H "Content-Type: application/json" \
             --data-binary @/tmp/portainer_payload.json \
-            "${PORTAINER_URL}/api/stacks/${PORTAINER_STACK_ID}/git/redeploy?endpointId=3")
+            "${PORTAINER_URL}/api/stacks/${PORTAINER_STACK_ID}/git/redeploy?endpointId=${PORTAINER_ENDPOINT_ID}")
 
           echo "HTTP status: $code"
 
