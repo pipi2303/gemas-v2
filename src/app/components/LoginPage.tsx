@@ -187,6 +187,22 @@ export function LoginPage() {
           <div className="absolute top-0 left-0 right-0 h-[3px]"
             style={{ background: `linear-gradient(90deg, #144f6b, ${GOLD}, #144f6b)` }} />
 
+          {/* Badge logo gereja: GPIB Bahtera Kasih -- mengambang di pojok kanan atas panel, di luar kartu login.
+              Ukuran logo & teks disamakan dengan logo GEMAS di panel kiri (w-12 h-12, 15px/700/0.14em). */}
+          <div className="fade-up absolute top-6 right-6 sm:top-8 sm:right-10 flex items-center gap-3 z-10">
+            <img
+              src="/logo-gpib-bahtera-kasih.png"
+              alt="Logo GPIB Bahtera Kasih"
+              className="w-12 h-12 object-contain flex-shrink-0"
+            />
+            <span
+              className="font-serif-church"
+              style={{ fontSize: '15px', fontWeight: 700, color: '#144f6b', letterSpacing: '0.14em' }}
+            >
+              GPIB Bahtera Kasih
+            </span>
+          </div>
+
           <div className="px-10 py-12 w-full max-w-md mx-auto">
 
             {/* Card wrapper */}
