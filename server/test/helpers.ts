@@ -7,6 +7,16 @@
 // jadi test-test yang pakai helper ini benar-benar mengetes routing + SQL,
 // bukan cuma unit logic terisolasi. Lihat server/test/README.md.
 // ============================================================
+// Bug fix (2026-09-15): dua percobaan sebelumnya (env di
+// .github/workflows/deploy.yml, env di vitest.config.ts) TERBUKTI tidak
+// cukup -- NODE_ENV masih belum 'test' saat requireAuth() dievaluasi di CI
+// (lihat komentar di server/middleware/auth.ts soal auto-provisioning user
+// test). Di-set di sini secara eksplisit dan sinkron, PALING AWAL sebelum
+// modul lain (../app.js dst) di-import -- ini file yang di-import SEMUA
+// file test lewat getTestApp()/authHeader(), jadi tidak bergantung sama
+// sekali pada bagaimana CI/Vitest meneruskan environment variable.
+process.env.NODE_ENV = 'test';
+
 import { createApp } from '../app.js';
 import { initSchema, getPool } from '../lib/db.js';
 import { signToken } from '../lib/jwt.js';
