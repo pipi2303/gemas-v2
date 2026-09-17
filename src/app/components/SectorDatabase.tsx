@@ -432,7 +432,7 @@ function SectorForm({ sector, onSave, onClose }: {
 export function SectorDatabase() {
   const { offset: offset1, onMouseDown: onMouseDown1 } = useDraggable();
   const { offset: offset2, onMouseDown: onMouseDown2 } = useDraggable();
-  const { sectors, members, families, addSector, updateSector, deleteSector, can, currentUser } = useApp();
+  const { sectors, members, families, addSector, updateSector, deleteSector, can, currentUser, churchName } = useApp();
 
   const canEdit   = can('sectors', 'edit');
   const canDelete = can('sectors', 'delete');
@@ -575,7 +575,7 @@ export function SectorDatabase() {
             </div>
             Sektor Pelayanan
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
         </div>
         <div className="flex gap-2">
           {canEdit && (

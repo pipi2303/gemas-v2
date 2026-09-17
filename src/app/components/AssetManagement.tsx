@@ -195,6 +195,7 @@ export function AssetManagement() {
     addChurchAsset, updateChurchAsset, deleteChurchAsset,
     addAssetMaintenance, addAssetLoanHistory, updateAssetLoanHistory,
     getMasterDataByCategory,
+    churchName,
   } = useApp();
 
   const kategoriAsetOpts = getMasterDataByCategory('kategori_aset').map(m => m.value) as AssetCategory[];
@@ -527,7 +528,7 @@ export function AssetManagement() {
     const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
     doc.setFontSize(14);
     doc.setFont('helvetica','bold');
-    doc.text('GPIB BAHTERA KASIH – DAFTAR ASET GEREJA', 14, 14);
+    doc.text(`${(churchName || 'GPIB Bahtera Kasih').toUpperCase()} – DAFTAR ASET GEREJA`, 14, 14);
     doc.setFontSize(9);
     doc.setFont('helvetica','normal');
     doc.text(`Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})} | Total: ${assets.length} aset | Nilai Buku: ${compactRp(totalBookValue)}`, 14, 21);
@@ -1374,7 +1375,7 @@ export function AssetManagement() {
                 <div className="px-6 py-5 flex items-start justify-between" style={{ background:'linear-gradient(135deg,#0a1e2c 0%,#0f2d41 100%)' }}>
                   <div>
                     <p style={{ fontSize:10.5, color:'rgba(255,255,255,0.5)', letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:4 }}>Laporan Manajemen Aset</p>
-                    <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', fontFamily:"'Plus Jakarta Sans',sans-serif", marginBottom:2 }}>GPIB BAHTERA KASIH</h2>
+                    <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', fontFamily:"'Plus Jakarta Sans',sans-serif", marginBottom:2 }}>{(churchName || 'GPIB Bahtera Kasih').toUpperCase()}</h2>
                     <p style={{ fontSize:12, color:'rgba(255,255,255,0.6)' }}>Jl. Anggrek No. 12, Jakarta Selatan</p>
                   </div>
                   <div className="text-right">

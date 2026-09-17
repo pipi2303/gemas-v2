@@ -14,7 +14,7 @@ import jsPDF from 'jspdf';
 import { getOfficerNamesByKeyword } from '../lib/worshipOfficers';
 
 // ─── PDF Bulletin Export ───────────────────────────────────────────────────────
-function exportBulletinPDF(l: Liturgy) {
+function exportBulletinPDF(l: Liturgy, churchName?: string) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   let y = 0;
@@ -27,7 +27,7 @@ function exportBulletinPDF(l: Liturgy) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(255, 255, 255);
-  doc.text('GPIB BAHTERA KASIH', W / 2, 11, { align: 'center' });
+  doc.text((churchName || 'GPIB Bahtera Kasih').toUpperCase(), W / 2, 11, { align: 'center' });
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text('Buletin Ibadah', W / 2, 19, { align: 'center' });
@@ -188,7 +188,7 @@ function exportBulletinPDF(l: Liturgy) {
     doc.setFontSize(7);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(20, 79, 107);
-    doc.text('GPIB Bahtera Kasih \u2022 Dokumen Internal', W / 2, 292, { align: 'center' });
+    doc.text(`${churchName || 'GPIB Bahtera Kasih'} \u2022 Dokumen Internal`, W / 2, 292, { align: 'center' });
     doc.setTextColor(148, 163, 184);
     doc.text(`Hal. ${i} / ${totalPages}`, W - 16, 292, { align: 'right' });
   }
@@ -253,7 +253,7 @@ const EMPTY_FORM = {
 
 // ─── Komponen Utama ────────────────────────────────────────────────────────────
 export function LiturgyDigital() {
-  const { liturgies, addLiturgy, updateLiturgy, deleteLiturgy, currentUser, can, getMasterDataByCategory, worshipSchedules } = useApp();
+  const { liturgies, addLiturgy, updateLiturgy, deleteLiturgy, currentUser, can, getMasterDataByCategory, worshipSchedules, churchName } = useApp();
   const pelayanList = getMasterDataByCategory('daftar_pelayan').map(m => m.value);
   const bukuNyanyianList = getMasterDataByCategory('buku_nyanyian').map(m => m.value);
   const BUKU_NYANYIAN = bukuNyanyianList.length ? bukuNyanyianList : ['Kidung Jemaat','Gita Bakti','Lainnya'];
@@ -391,7 +391,7 @@ export function LiturgyDigital() {
 
   const handleExportPDF = (l: Liturgy) => {
     setExportingPdf(true);
-    try { exportBulletinPDF(l); }
+    try { exportBulletinPDF(l, churchName); }
     finally { setTimeout(() => setExportingPdf(false), 1200); }
   };
 
@@ -859,7 +859,7 @@ export function LiturgyDigital() {
             <div className="px-6 py-5 flex items-center justify-between flex-shrink-0" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDownForm}>
               <div>
                 <h2 className="text-xl font-bold text-white">{editingId ? 'Edit Liturgi' : 'Buat Liturgi Baru'}</h2>
-                <p className="text-[#c9bfe0] text-sm mt-0.5">Tata Ibadah Gereja GPIB Bahtera Kasih</p>
+                <p className="text-[#c9bfe0] text-sm mt-0.5">Tata Ibadah Gereja {churchName || 'GPIB Bahtera Kasih'}</p>
               </div>
               <button onClick={() => setShowForm(false)} data-tooltip="Tutup" className="p-2 hover:bg-white/20 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-white" />

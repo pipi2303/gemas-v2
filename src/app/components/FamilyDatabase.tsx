@@ -78,7 +78,7 @@ const birthPlaceDate = (m: any) => {
 };
 
 // Preview kartu keluarga bergaya Kartu Keluarga (KK) tradisional
-function FamilyCardPreview({ family, members, sectors }: { family: any; members: any[]; sectors: any[] }) {
+function FamilyCardPreview({ family, members, sectors, churchName }: { family: any; members: any[]; sectors: any[]; churchName?: string }) {
   const sector = sectors.find(s => s.id === family.sectorId);
   const familyMembers = sortFamilyMembers(members.filter(m => m.familyId === family.id));
   const headMember = familyMembers.find(m => isKK(m.familyRole)) || members.find((m: any) => m.id === family.headMemberId);
@@ -88,7 +88,7 @@ function FamilyCardPreview({ family, members, sectors }: { family: any; members:
     <div className="w-full bg-white border rounded-xl p-6 text-[11px] text-gray-800 shadow-sm overflow-x-auto" style={{borderColor:KK_NAVY}}>
       <div className="text-center pb-4 mb-4" style={{borderBottom:`3px solid ${KK_NAVY}`}}>
         <h2 className="text-lg font-bold uppercase tracking-widest" style={{color:KK_NAVY}}>Kartu Keluarga Jemaat</h2>
-        <h3 className="text-sm font-bold uppercase text-gray-700">GPIB Bahtera Kasih</h3>
+        <h3 className="text-sm font-bold uppercase text-gray-700">{churchName || 'GPIB Bahtera Kasih'}</h3>
         <div className="mx-auto mt-2 mb-2" style={{width:56,height:2,background:KK_GOLD}}/>
         <p className="font-mono font-bold" style={{color:KK_NAVY}}>No. {familyKKNumber(headMember)}</p>
       </div>
@@ -174,7 +174,7 @@ function FamilyCardPreview({ family, members, sectors }: { family: any; members:
   );
 }
 
-function handlePrintFamilyCard(family: any, members: any[], sectors: any[]) {
+function handlePrintFamilyCard(family: any, members: any[], sectors: any[], churchName?: string) {
   const printWin = window.open('', '_blank', 'width=900,height=600');
   if (!printWin) return;
 
@@ -217,7 +217,7 @@ function handlePrintFamilyCard(family: any, members: any[], sectors: any[]) {
     <body>
       <div class="header">
         <h2 style="margin: 0; text-transform: uppercase; letter-spacing: 2px;">Kartu Keluarga Jemaat</h2>
-        <h3 style="margin: 5px 0; text-transform: uppercase;">GPIB Bahtera Kasih</h3>
+        <h3 style="margin: 5px 0; text-transform: uppercase;">${churchName || 'GPIB Bahtera Kasih'}</h3>
         <div class="gold-divider"></div>
         <p style="margin: 10px 0; font-weight: bold; font-family: monospace; color: ${KK_NAVY};">No. ${familyKKNumber(headMember)}</p>
       </div>
@@ -276,7 +276,7 @@ function handlePrintFamilyCard(family: any, members: any[], sectors: any[]) {
 }
 
 // Unduh kartu keluarga sebagai file PDF sungguhan (jsPDF + autoTable)
-function generateFamilyCardPDF(family: any, members: any[], sectors: any[]) {
+function generateFamilyCardPDF(family: any, members: any[], sectors: any[], churchName?: string) {
   const familyMembers = sortFamilyMembers(members.filter(m => m.familyId === family.id));
   const sector = sectors.find(s => s.id === family.sectorId);
   const headMember = familyMembers.find(m => isKK(m.familyRole)) || members.find((m: any) => m.id === family.headMemberId);
@@ -294,7 +294,7 @@ function generateFamilyCardPDF(family: any, members: any[], sectors: any[]) {
   doc.text('KARTU KELUARGA JEMAAT', W / 2, 18, { align: 'center' });
   doc.setTextColor(60, 60, 60);
   doc.setFontSize(11);
-  doc.text('GPIB BAHTERA KASIH', W / 2, 25, { align: 'center' });
+  doc.text((churchName || 'GPIB Bahtera Kasih').toUpperCase(), W / 2, 25, { align: 'center' });
   doc.setDrawColor(...GOLD);
   doc.setLineWidth(1);
   doc.line(W / 2 - 10, 28.5, W / 2 + 10, 28.5);
@@ -374,7 +374,7 @@ function generateFamilyCardPDF(family: any, members: any[], sectors: any[]) {
 }
 
 // Unduh direktori keluarga (seluruh sektor, dikelompokkan per sektor) sebagai satu PDF resmi
-function generateFamilyDirectoryPDF(families: Family[], members: Member[], sectors: any[]) {
+function generateFamilyDirectoryPDF(families: Family[], members: Member[], sectors: any[], churchName?: string) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -395,7 +395,7 @@ function generateFamilyDirectoryPDF(families: Family[], members: Member[], secto
     doc.text('DIREKTORI DATA KELUARGA JEMAAT', pageWidth / 2, 10, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.text('GPIB Jemaat "Bahtera Kasih"', pageWidth / 2, 16, { align: 'center' });
+    doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 16, { align: 'center' });
     doc.setFontSize(7.5);
     doc.text(
       `Dicetak: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · Total ${families.length} Keluarga`,
@@ -449,13 +449,13 @@ function generateFamilyDirectoryPDF(families: Family[], members: Member[], secto
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Dokumen Internal GPIB Jemaat Bahtera Kasih', 14, pageHeight - 7.5);
+    doc.text(`Dokumen Internal ${churchName || 'GPIB Bahtera Kasih'}`, 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  doc.save(`Direktori-Keluarga-GPIB-Bahtera-Kasih-${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.pdf`);
+  doc.save(`Direktori-Keluarga-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.pdf`);
 }
 
 // ── GABUNGKAN DUA KELUARGA (deteksi/atasi duplikat data keluarga) ─────────────
@@ -530,7 +530,7 @@ export function FamilyCardModal({ family, members, sectors, onClose }: {
   family: Family; members: Member[]; sectors: any[]; onClose: () => void;
 }) {
   const { offset, onMouseDown } = useDraggable();
-  const { families, updateFamily } = useApp();
+  const { families, updateFamily, churchName } = useApp();
   // Pakai data keluarga TERBARU dari context (bukan cuma snapshot props), supaya
   // begitu createdAt di-backfill di bawah, kartu ini langsung ikut update.
   const liveFamily = families.find((f: any) => f.id === family.id) || family;
@@ -561,13 +561,13 @@ export function FamilyCardModal({ family, members, sectors, onClose }: {
           <button onClick={onClose} data-tooltip="Tutup" className="p-2 rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors"><X className="w-5 h-5"/></button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          <FamilyCardPreview family={liveFamily} members={members} sectors={sectors} />
+          <FamilyCardPreview family={liveFamily} members={members} sectors={sectors} churchName={churchName} />
           <div className="flex gap-3 justify-end">
-            <button onClick={()=>handlePrintFamilyCard(liveFamily, members, sectors)}
+            <button onClick={()=>handlePrintFamilyCard(liveFamily, members, sectors, churchName)}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50 transition-colors" style={{borderColor:'#e2e8f0',color:'#4b5563'}}>
               <Printer className="w-4 h-4"/> Cetak Kartu
             </button>
-            <button onClick={()=>generateFamilyCardPDF(liveFamily, members, sectors)}
+            <button onClick={()=>generateFamilyCardPDF(liveFamily, members, sectors, churchName)}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-sm font-semibold hover:opacity-90 transition-colors" style={{background:'linear-gradient(135deg,#3a7fa0,#144f6b)'}}>
               <Download className="w-4 h-4"/> Unduh PDF
             </button>
@@ -933,7 +933,7 @@ function FamilyForm({ mode, initial, sectors, members, families, onSave, onClose
 export function FamilyDatabase() {
   const { offset: offset1, onMouseDown: onMouseDown1 } = useDraggable();
   const { offset: offset2, onMouseDown: onMouseDown2 } = useDraggable();
-  const { families, members, sectors, addFamily, updateFamily, deleteFamily, addMember, updateMember, can, reloadData, currentUser } = useApp();
+  const { families, members, sectors, addFamily, updateFamily, deleteFamily, addMember, updateMember, can, reloadData, currentUser, churchName } = useApp();
 
   const canCreate = can('families', 'create');
   const canEdit   = can('families', 'edit');
@@ -1118,7 +1118,7 @@ export function FamilyDatabase() {
             </div>
             Data Keluarga Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · {stats.total} keluarga terdaftar</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {stats.total} keluarga terdaftar</p>
         </div>
         <div className="flex gap-2">
           {currentUser?.role === 'Admin' && (
@@ -1137,7 +1137,7 @@ export function FamilyDatabase() {
             </button>
           )}
           {canExport && (
-            <button onClick={()=>generateFamilyDirectoryPDF(families,members,sectors)} data-tooltip="Unduh direktori seluruh keluarga (per sektor) sebagai PDF" className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border hover:bg-gray-50 transition-all" style={{borderColor:'#e2e8f0',color:'#4b5563'}}>
+            <button onClick={()=>generateFamilyDirectoryPDF(families,members,sectors,churchName)} data-tooltip="Unduh direktori seluruh keluarga (per sektor) sebagai PDF" className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border hover:bg-gray-50 transition-all" style={{borderColor:'#e2e8f0',color:'#4b5563'}}>
               <FileText className="w-4 h-4"/> PDF Direktori
             </button>
           )}

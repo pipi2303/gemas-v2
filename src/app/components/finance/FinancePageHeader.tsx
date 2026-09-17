@@ -1,4 +1,5 @@
 import React from 'react';
+import { useApp } from '../../context/AppContext';
 import {
   Calendar,
   ChevronDown,
@@ -77,6 +78,7 @@ export function FinancePageHeader({
   secondaryActions,
   infoStrip,
 }: FinancePageHeaderProps) {
+  const { churchName } = useApp();
   const currentFiscalYear = fiscalYears?.find(fy => fy.id === fiscalYearId);
 
   // Badge styling helper
@@ -166,7 +168,7 @@ export function FinancePageHeader({
           </div>
 
           <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-slate-700">GPIB Jemaat Bahtera Kasih Jakarta</span>
+            <span className="font-medium text-slate-700">{churchName || 'GPIB Bahtera Kasih'}</span>
             {subtitle ? (
               <>
                 <span className="text-slate-300">&bull;</span>

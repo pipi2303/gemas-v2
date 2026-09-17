@@ -36,6 +36,10 @@ const GROUPS = [
     id: 'persuratan', label: 'Surat Menyurat', icon: Mail, color: '#0369a1',
     categories: ['jenis_surat_keluar','jenis_surat_masuk'],
   },
+  {
+    id: 'sistem', label: 'Sistem & Penomoran', icon: Hash, color: '#334155',
+    categories: ['kode_gereja_penomoran'],
+  },
 ];
 
 // Flat map category id → group color
@@ -67,6 +71,12 @@ const CAT_META: Record<string, { label: string; description: string; color: stri
   prioritas_pengumuman:      { label: 'Prioritas Pengumuman',       description: 'Normal, penting, mendesak',                                  color: '#d97706' },
   jenis_surat_keluar:        { label: 'Jenis Surat Keluar',        description: 'Surat Keterangan, Pengantar, Undangan, SK, dll — admin isi sendiri', color: '#0369a1' },
   jenis_surat_masuk:         { label: 'Jenis Surat Masuk',         description: 'Kategori surat masuk (opsional, untuk pengelompokan)',      color: '#0369a1' },
+  // Bukan kategori masterDataItems sungguhan (lihat komentar di
+  // MemberNumberingSettingsCard) -- cuma dipakai supaya setelan kode gereja
+  // ini punya "tempat" di daftar kategori sidebar, sesuai permintaan
+  // eksplisit. activeCategory di-broaden ke union MasterDataCategory |
+  // 'kode_gereja_penomoran' di bawah untuk menampung ini.
+  kode_gereja_penomoran:     { label: 'Kode Gereja & Penomoran',    description: 'Kode gereja untuk format No. Induk Anggota & No. KK', color: '#334155' },
 };
 
 // ── Kartu pengaturan: Kode Gereja untuk No. Induk Anggota & No. KK ───────────
@@ -137,7 +147,7 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
   };
 
   return (
-    <div className="rounded-2xl border bg-white p-5" style={{ borderColor: '#e2e8f0' }}>
+    <div>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#144f6b15' }}>
@@ -397,7 +407,7 @@ export function MasterData() {
   const canEditNumbering = can ? can('master-data', 'edit') : true;
   const { offset, onMouseDown } = useDraggable();
 
-  const [activeCategory, setActiveCategory] = useState<MasterDataCategory>('jabatan_pelayanan');
+  const [activeCategory, setActiveCategory] = useState<MasterDataCategory | 'kode_gereja_penomoran'>('jabatan_pelayanan');
   const [globalSearch, setGlobalSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [newLabel, setNewLabel] = useState('');
@@ -525,8 +535,6 @@ export function MasterData() {
         </div>
       </div>
 
-      <MemberNumberingSettingsCard canEdit={canEditNumbering} />
-
       {globalSearch ? (
         /* ── Mode pencarian global ── */
         <div className="rounded-2xl border bg-white p-5" style={{ borderColor: '#e2e8f0' }}>
@@ -567,7 +575,9 @@ export function MasterData() {
                     <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                       {group.label}
                     </span>
-                    <span style={{ fontSize: '10px', color: '#cbd5e1' }}>{groupTotal}</span>
+                    {group.id !== 'sistem' && (
+                      <span style={{ fontSize: '10px', color: '#cbd5e1' }}>{groupTotal}</span>
+                    )}
                   </div>
 
                   {/* Kategori di dalam grup */}
@@ -580,7 +590,7 @@ export function MasterData() {
                       return (
                         <button
                           key={catId}
-                          onClick={() => { setActiveCategory(catId as MasterDataCategory); setAdding(false); setNewLabel(''); }}
+                          onClick={() => { setActiveCategory(catId as MasterDataCategory | 'kode_gereja_penomoran'); setAdding(false); setNewLabel(''); }}
                           className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-all"
                           style={{
                             background: active ? meta.color : 'transparent',
@@ -592,10 +602,12 @@ export function MasterData() {
                           onMouseOut={e => { if (!active) e.currentTarget.style.background = 'transparent'; }}
                         >
                           <span className="truncate">{meta.label}</span>
-                          <span className="ml-2 flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full font-semibold"
-                            style={{ background: active ? 'rgba(255,255,255,0.25)' : '#f1f5f9', color: active ? '#fff' : '#64748b', minWidth: 20, textAlign: 'center' }}>
-                            {count}
-                          </span>
+                          {catId !== 'kode_gereja_penomoran' && (
+                            <span className="ml-2 flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full font-semibold"
+                              style={{ background: active ? 'rgba(255,255,255,0.25)' : '#f1f5f9', color: active ? '#fff' : '#64748b', minWidth: 20, textAlign: 'center' }}>
+                              {count}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -619,36 +631,46 @@ export function MasterData() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span style={{ fontSize: '12px', color: '#64748b' }}>
-                  {masterDataItems.filter(m => m.category === activeCategory && m.isActive).length} aktif &nbsp;/&nbsp;
-                  {masterDataItems.filter(m => m.category === activeCategory).length} total
-                </span>
-                <button
-                  onClick={() => { setAdding(true); setNewLabel(''); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-sm font-semibold hover:opacity-90 transition-all"
-                  style={{ background: activeMeta.color }}
-                >
-                  <Plus className="w-4 h-4" /> Tambah
-                </button>
+                {activeCategory !== 'kode_gereja_penomoran' && (
+                  <>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      {masterDataItems.filter(m => m.category === activeCategory && m.isActive).length} aktif &nbsp;/&nbsp;
+                      {masterDataItems.filter(m => m.category === activeCategory).length} total
+                    </span>
+                    <button
+                      onClick={() => { setAdding(true); setNewLabel(''); }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-sm font-semibold hover:opacity-90 transition-all"
+                      style={{ background: activeMeta.color }}
+                    >
+                      <Plus className="w-4 h-4" /> Tambah
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Konten kategori aktif -- semua kategori pakai tabel (ItemChip sudah dihapus) */}
+            {/* Konten kategori aktif -- kategori biasa pakai tabel (ItemChip sudah
+                dihapus); kode_gereja_penomoran adalah pseudo-kategori (bukan
+                masterDataItems sungguhan) jadi pakai form setelan yang sudah ada. */}
             <div className="flex-1 p-5 overflow-y-auto">
-              <MasterDataTable
-                items={items}
-                color={activeMeta.color}
-                countLabel={MEMBER_FIELD_CATEGORIES[activeCategory] ? 'Jumlah Jemaat' : 'Jumlah Pemakaian'}
-                getCount={item => getItemUsageCount(item, members, appCtx as Record<string, any>)}
-                onSave={handleSave}
-                onDeleteRequest={item => setDeleteTarget({ id: item.id, value: item.value, label: item.label, category: item.category })}
-                onToggle={handleToggle}
-                adding={adding}
-                newLabel={newLabel}
-                setNewLabel={setNewLabel}
-                onAdd={handleAdd}
-                onCancelAdd={() => setAdding(false)}
-              />
+              {activeCategory === 'kode_gereja_penomoran' ? (
+                <MemberNumberingSettingsCard canEdit={canEditNumbering} />
+              ) : (
+                <MasterDataTable
+                  items={items}
+                  color={activeMeta.color}
+                  countLabel={MEMBER_FIELD_CATEGORIES[activeCategory] ? 'Jumlah Jemaat' : 'Jumlah Pemakaian'}
+                  getCount={item => getItemUsageCount(item, members, appCtx as Record<string, any>)}
+                  onSave={handleSave}
+                  onDeleteRequest={item => setDeleteTarget({ id: item.id, value: item.value, label: item.label, category: item.category })}
+                  onToggle={handleToggle}
+                  adding={adding}
+                  newLabel={newLabel}
+                  setNewLabel={setNewLabel}
+                  onAdd={handleAdd}
+                  onCancelAdd={() => setAdding(false)}
+                />
+              )}
             </div>
           </div>
         </div>

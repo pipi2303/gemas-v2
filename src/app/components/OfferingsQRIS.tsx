@@ -136,7 +136,7 @@ function Sparkline({ data, color = '#144f6b' }: { data: { name: string; v: numbe
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 export function OfferingsQRIS() {
-  const { offerings, members, sectors, addOffering, updateOffering, deleteOffering, currentUser, getMasterDataByCategory, markOfferingsDeposited } = useApp();
+  const { offerings, members, sectors, addOffering, updateOffering, deleteOffering, currentUser, getMasterDataByCategory, markOfferingsDeposited, churchName } = useApp();
   const { offset, onMouseDown } = useDraggable();
   const offeringTypes = getMasterDataByCategory('jenis_persembahan').map(m => m.value) as OfferingType[];
   const OFFERING_TYPE_LIST = offeringTypes.length ? offeringTypes : ['Mingguan','Syukur','Persepuluhan','Pembangunan','Diakonia','Lainnya'] as OfferingType[];
@@ -421,7 +421,7 @@ export function OfferingsQRIS() {
     table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ddd;padding:6px 10px;text-align:left}
     th{background:#144f6b;color:#FFEFB2}tr:nth-child(even){background:#f8fafc}
     .total{font-weight:bold;background:#f0f7fb}.right{text-align:right}</style></head><body>
-    <h2>GPIB BAHTERA KASIH – Laporan Persembahan ${filterYear}</h2>
+    <h2>${(churchName || 'GPIB Bahtera Kasih').toUpperCase()} – Laporan Persembahan ${filterYear}</h2>
     <p>Total: <strong>${formatRp(stats.totalYear)}</strong> (${offerings.filter(o=>new Date(o.date).getFullYear()===filterYear).length} transaksi) · Dicetak: ${now.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</p>
     <table><tr><th>Tanggal</th><th>Jenis</th><th>Metode</th><th>Donatur</th><th class="right">Jumlah</th></tr>
     ${filtered.map(o=>`<tr><td>${new Date(o.date).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}</td><td>${o.type}</td><td>${o.paymentMethod}</td><td>${o.donorName||members.find(m=>m.id===o.memberId)?.fullName||'–'}</td><td class="right">${formatRp(o.amount)}</td></tr>`).join('')}
@@ -1125,7 +1125,7 @@ export function OfferingsQRIS() {
           <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
             <div>
               <p style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: '18px', color: 'white' }}>Kode QRIS Persembahan</p>
-              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · GPIB Bahtera Kasih</p>
+              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · {churchName || 'GPIB Bahtera Kasih'}</p>
             </div>
             <button onClick={() => setShowKiosk(false)} className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors" data-tooltip="Tutup (Esc)">
               <X className="w-5 h-5 text-white" />

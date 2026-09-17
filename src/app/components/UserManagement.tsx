@@ -241,9 +241,22 @@ export function UserManagement() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={user.isActive ? 'default' : 'secondary'}>
-                    {user.isActive ? 'Aktif' : 'Nonaktif'}
-                  </Badge>
+                  {currentUser?.role === 'Admin' ? (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={user.isActive}
+                        onCheckedChange={(checked) => {
+                          updateUser(user.id, { isActive: checked });
+                          toast.success(`${user.name} sekarang ${checked ? 'aktif' : 'nonaktif'}`);
+                        }}
+                      />
+                      <span className="text-sm text-gray-600">{user.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                    </div>
+                  ) : (
+                    <Badge variant={user.isActive ? 'default' : 'secondary'}>
+                      {user.isActive ? 'Aktif' : 'Nonaktif'}
+                    </Badge>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-2">

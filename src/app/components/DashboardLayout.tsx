@@ -3,7 +3,6 @@ import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
 import { api } from '../../lib/apiClient';
 import { NotificationBell } from './NotificationCenter';
-import { ThemeSwitcher } from './ThemeSwitcher';
 import { GlobalSearch } from './GlobalSearch';
 import {
   LayoutDashboard, Users, UserCog, User,
@@ -223,7 +222,15 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
     prayerRequests = [],
     serviceRequests = [],
     members = [],
-    families = []
+    families = [],
+    // Nama gereja di navbar: dibaca otomatis dari OrgLetterhead.churchName lewat
+    // AppContext (satu-satunya setting "Nama Gereja" per-tenant yang sudah ada,
+    // diisi di Pengaturan Surat Menyurat / LetterSettings.tsx, dan sudah di-fetch
+    // sekali di startup app -- tidak perlu fetch terpisah lagi di sini). Kalau
+    // belum diisi, elemen ini disembunyikan -- sengaja tidak diberi fallback teks
+    // statis (mis. "GPIB Bahtera Kasih") supaya tidak menambah hardcode baru yang
+    // sama seperti yang sudah tersebar di banyak komponen lain (sedang dibereskan).
+    churchName,
   } = useApp();
 
   const pendingPrayers = prayerRequests.filter((p: any) => p.status === 'Pending').length;
@@ -424,6 +431,15 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
               </span>
             </div>
           </div>
+
+          {churchName && (
+            <>
+              <div className="hidden md:block w-px h-7 mx-1" style={{ background: 'rgba(255,255,255,0.12)' }} />
+              <span className="hidden md:inline text-white/90 text-sm font-semibold tracking-wide truncate max-w-[220px]">
+                {churchName}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Right: Search, Role Pill, Notifications, Clock, Profile */}
@@ -439,9 +455,6 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
 
           {/* Notification Bell */}
           <NotificationBell dark />
-
-          {/* Theme Switcher (Mode Terang/Gelap) */}
-          <ThemeSwitcher dark />
 
           {/* User Name Pill Button — menampilkan nama login, bukan role
               (role tetap terlihat sebagai badge kecil di dalam ProfileDropdown) */}
@@ -760,7 +773,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t mt-auto"
             style={{ borderColor: '#e2d8c4', background: '#faf7f0' }}
           >
-            <p>© {new Date().getFullYear()} GPIB Bahtera Kasih — Gereja Manajemen Sistem (GEMAS)</p>
+            <p>© {new Date().getFullYear()} {churchName || 'GPIB Bahtera Kasih'} — Gereja Manajemen Sistem (GEMAS)</p>
           </footer>
         </main>
       </div>

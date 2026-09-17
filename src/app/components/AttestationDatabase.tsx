@@ -386,7 +386,7 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
   onSave:(d:any)=>void; onSaveBatch?:(rows:any[])=>void; onClose:()=>void;
 }) {
   const { offset, onMouseDown } = useDraggable();
-  const { getMasterDataByCategory, attestations: allAttestations, sectors } = useApp();
+  const { getMasterDataByCategory, attestations: allAttestations, sectors, churchName } = useApp();
 
   // Kode gereja untuk format No. Induk & No. KK (lihat src/app/lib/attestationNumbering.ts)
   // -- diatur admin lewat Master Data (MemberNumberingSettings), record singleton
@@ -435,8 +435,8 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
     type: defaultType,
     memberId: initial?.memberId||'',
     memberName: initial?.memberName||'',
-    fromChurch: initial?.fromChurch || (defaultType === 'Pindah Masuk' ? '' : 'GPIB Bahtera Kasih'),
-    toChurch: initial?.toChurch || (defaultType === 'Pindah Masuk' ? 'GPIB Bahtera Kasih' : ''),
+    fromChurch: initial?.fromChurch || (defaultType === 'Pindah Masuk' ? '' : (churchName || 'GPIB Bahtera Kasih')),
+    toChurch: initial?.toChurch || (defaultType === 'Pindah Masuk' ? (churchName || 'GPIB Bahtera Kasih') : ''),
     reason: initial?.reason||'',
     requestDate: initial?.requestDate||new Date().toISOString().split('T')[0],
     letterNumber: suggestedLetterNumber,
@@ -461,8 +461,8 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
 
   // Auto-set fromChurch/toChurch based on type
   const handleType = (t:string) => {
-    if(t==='Pindah Masuk') setF(p=>({...p,type:t,fromChurch:'',toChurch:'GPIB Bahtera Kasih'}));
-    else setF(p=>({...p,type:t,fromChurch:'GPIB Bahtera Kasih',toChurch:''}));
+    if(t==='Pindah Masuk') setF(p=>({...p,type:t,fromChurch:'',toChurch:churchName || 'GPIB Bahtera Kasih'}));
+    else setF(p=>({...p,type:t,fromChurch:churchName || 'GPIB Bahtera Kasih',toChurch:''}));
   };
 
   // Auto-fill name (+ kontak/domisili kalau ada) saat anggota dipilih dari
@@ -630,13 +630,13 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
                 Gereja Asal <span className="text-red-400">*</span>
               </label>
               <input value={f.fromChurch} onChange={e=>h('fromChurch',e.target.value)}
-                placeholder={isIn ? 'Nama gereja asal anggota' : 'GPIB Bahtera Kasih'}
+                placeholder={isIn ? 'Nama gereja asal anggota' : (churchName || 'GPIB Bahtera Kasih')}
                 className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none" style={{borderColor:'#e2e8f0'}}/>
             </div>
             <div>
               <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Gereja Tujuan <span className="text-red-400">*</span></label>
               <input value={f.toChurch} onChange={e=>h('toChurch',e.target.value)}
-                placeholder={isIn ? 'GPIB Bahtera Kasih' : 'Nama gereja tujuan'}
+                placeholder={isIn ? (churchName || 'GPIB Bahtera Kasih') : 'Nama gereja tujuan'}
                 className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none" style={{borderColor:'#e2e8f0'}}/>
             </div>
             <div>
@@ -739,7 +739,7 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
 // ── MAIN ──────────────────────────────────────────────────────────────────────
 export function AttestationDatabase({ onNavigate }: { onNavigate?: (page: string) => void } = {}) {
   const { offset, onMouseDown } = useDraggable();
-  const { attestations, members, families, currentUser, addAttestation: _addAttestation, updateAttestation: _updateAttestation, updateMember, getMasterDataByCategory, can, setPendingLetterDraft, setPendingMemberDraft } = useApp();
+  const { attestations, members, families, currentUser, addAttestation: _addAttestation, updateAttestation: _updateAttestation, updateMember, getMasterDataByCategory, can, setPendingLetterDraft, setPendingMemberDraft, churchName } = useApp();
 
   // Use context attestations as source of truth; sync via API
   const [items, setItems] = useState<Attestation[]>(attestations||[]);
@@ -933,12 +933,12 @@ Tetap tandai Selesai?`);
     const W = doc.internal.pageSize.getWidth();
     doc.setFillColor(13,40,24);doc.rect(0,0,W,20,'F');
     doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');
-    doc.text('DAFTAR ATESTASI — GPIB BAHTERA KASIH',W/2,13,{align:'center'});
+    doc.text(`DAFTAR ATESTASI — ${(churchName || 'GPIB Bahtera Kasih').toUpperCase()}`,W/2,13,{align:'center'});
     autoTable(doc,{startY:25,
       head:[['No','Nama Jemaat','Tipe','Gereja Asal','Gereja Tujuan','Tgl Permohonan','No. Surat','Status']],
       body:filtered.map((a,i)=>[i+1,a.memberName,a.type,a.fromChurch,a.toChurch,fmtDate(a.requestDate),a.letterNumber||'',a.status]),
       headStyles:{fillColor:[13,40,24],textColor:255,fontSize:8},bodyStyles:{fontSize:7.5},margin:{left:10,right:10}});
-    doc.save('Atestasi-GPIB-Bahtera-Kasih.pdf');
+    doc.save(`Atestasi-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}.pdf`);
   };
 
   return (
@@ -952,7 +952,7 @@ Tetap tandai Selesai?`);
             </div>
             Administrasi Perpindahan Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · Surat Atestasi & Mutasi Sektor</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · Surat Atestasi & Mutasi Sektor</p>
         </div>
         {outerTab === 'atestasi' && (
           <div className="flex gap-2">

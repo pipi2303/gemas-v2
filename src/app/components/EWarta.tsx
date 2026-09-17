@@ -60,7 +60,7 @@ const EMPTY_FORM = {
 interface EWartaQrisCode { id: string; label: string; image_data: string; mime_type: string; is_displayed: boolean; }
 
 // Unduh E-Warta sebagai PDF berkop surat navy GPIB Bahtera Kasih (jsPDF + autoTable).
-function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
+function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = [], churchName?: string) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -78,7 +78,7 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
   doc.text('WARTA JEMAAT', pageWidth / 2, 11, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text('GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
+  doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
   doc.setFontSize(8);
   doc.text(`Minggu ke-${warta.week} · ${MONTHS_ID[warta.month - 1]} ${warta.year}`, pageWidth / 2, 22.5, { align: 'center' });
 
@@ -186,18 +186,18 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = []) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Dokumen Warta Jemaat GPIB Bahtera Kasih', 14, pageHeight - 7.5);
+    doc.text(`Dokumen Warta Jemaat ${churchName || 'GPIB Bahtera Kasih'}`, 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 
-  doc.save(`Warta-GPIB-Bahtera-Kasih-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
+  doc.save(`Warta-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
 export function EWarta() {
   const {
     wartas, addWarta, updateWarta, deleteWarta,
-    worshipSchedules, currentUser, can,
+    worshipSchedules, currentUser, can, churchName,
   } = useApp();
 
   const [view, setView] = useState<'grid' | 'detail'>('grid');
@@ -627,7 +627,7 @@ export function EWarta() {
                 )}
 
                 {canExport && (
-                  <button onClick={() => generateWartaPDF(selectedWarta, displayedQrisCodes)}
+                  <button onClick={() => generateWartaPDF(selectedWarta, displayedQrisCodes, churchName)}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-white/20 text-white rounded-lg text-sm hover:bg-white/30 transition-colors">
                     <Download className="w-3.5 h-3.5" /> Unduh PDF
                   </button>

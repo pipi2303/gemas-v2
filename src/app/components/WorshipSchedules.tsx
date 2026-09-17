@@ -68,7 +68,7 @@ function checkOfficerConflicts(
 }
 
 // Unduh roster jadwal & petugas ibadah sebagai PDF (jsPDF + autoTable, berkop surat navy GPIB Bahtera Kasih).
-function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: string) {
+function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: string, churchName?: string) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -87,7 +87,7 @@ function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: str
     doc.text('ROSTER JADWAL & PETUGAS IBADAH', pageWidth / 2, 9, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.text('GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
+    doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
     doc.setFontSize(7.5);
     doc.text(`${periodLabel} · Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
   };
@@ -125,13 +125,13 @@ function generateWorshipRosterPDF(schedules: WorshipSchedule[], periodLabel: str
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Dokumen Internal GPIB Bahtera Kasih', 12, pageHeight - 6);
+    doc.text(`Dokumen Internal ${churchName || 'GPIB Bahtera Kasih'}`, 12, pageHeight - 6);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
   }
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  doc.save(`Roster-Ibadah-GPIB-Bahtera-Kasih-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+  doc.save(`Roster-Ibadah-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
 }
 
 const EMPTY_FORM = {
@@ -143,7 +143,7 @@ const EMPTY_FORM = {
 };
 
 export function WorshipSchedules() {
-  const { worshipSchedules, members, addWorshipSchedule, updateWorshipSchedule, deleteWorshipSchedule, currentUser, logActivity, getMasterDataByCategory, can } = useApp();
+  const { worshipSchedules, members, addWorshipSchedule, updateWorshipSchedule, deleteWorshipSchedule, currentUser, logActivity, getMasterDataByCategory, can, churchName } = useApp();
   const worshipTypeList = getMasterDataByCategory('jenis_ibadah').map(m => m.value) as WorshipType[];
   const WORSHIP_TYPE_LIST: WorshipType[] = worshipTypeList.length ? worshipTypeList : [
     'Doa Pagi','Ibadah GP','Ibadah Keluarga Sektor 1','Ibadah Keluarga Sektor 2',
@@ -451,7 +451,7 @@ export function WorshipSchedules() {
             </div>
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">Jadwal Ibadah & Kegiatan</h1>
-              <p className="text-sm text-gray-500">Kelola jadwal ibadah dan petugas gereja GPIB Bahtera Kasih</p>
+              <p className="text-sm text-gray-500">Kelola jadwal ibadah dan petugas gereja {churchName || 'GPIB Bahtera Kasih'}</p>
             </div>
           </div>
         </div>
@@ -472,7 +472,7 @@ export function WorshipSchedules() {
                 const label = filterType !== 'All' || filterStatus !== 'All' || searchTerm
                   ? `${filteredSchedules.length} jadwal terfilter`
                   : `Bulan ${MONTHS_ID[calendarMonth]} ${calendarYear}`;
-                generateWorshipRosterPDF(filteredSchedules, label);
+                generateWorshipRosterPDF(filteredSchedules, label, churchName);
               }}
               className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-[#f2f0ea] cursor-pointer group transition-colors text-sm"
             >

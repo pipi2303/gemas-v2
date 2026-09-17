@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { FileBarChart, Loader2, Scale, TrendingUp, PieChart, Wallet, FileDown, FileSpreadsheet } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import { exportFinanceReportPdf, exportFinanceReportExcel, type FinanceReportSection } from '../../utils/financeReportExport';
+import { useApp } from '../../context/AppContext';
 
 function formatRp(n: unknown) {
   const v = Number(n ?? 0);
@@ -63,6 +64,7 @@ function monthsAgoStr(months: number): string {
 
 // ── Tab: Neraca ───────────────────────────────────────────────────────────────
 function BalanceSheetTab() {
+  const { churchName } = useApp();
   const [asOfDate, setAsOfDate] = useState(todayStr());
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
@@ -100,6 +102,7 @@ function BalanceSheetTab() {
       filename: `Neraca_${asOfDate}`,
       reportTitle: 'Neraca',
       periodLabel: `Per Tanggal ${asOfDate}`,
+      churchName,
       noteText: data.balanced ? undefined : 'Peringatan: Neraca belum balance — periksa data jurnal sebelum dibagikan.',
       noteIsWarning: !data.balanced,
       sections: [
@@ -150,6 +153,7 @@ function BalanceSheetTab() {
 
 // ── Tab: Laporan Aktivitas ────────────────────────────────────────────────────
 function ActivityStatementTab({ funds }: { funds: any[] }) {
+  const { churchName } = useApp();
   const d = new Date();
   const [from, setFrom] = useState(`${d.getFullYear()}-01-01`);
   const [to, setTo] = useState(todayStr());
@@ -200,6 +204,7 @@ function ActivityStatementTab({ funds }: { funds: any[] }) {
       filename: `Laporan_Aktivitas_${from}_sd_${to}`,
       reportTitle: 'Laporan Aktivitas',
       periodLabel: `${from} s/d ${to}`,
+      churchName,
       sections,
     });
   };
@@ -310,6 +315,7 @@ function ActivityStatementTab({ funds }: { funds: any[] }) {
 
 // ── Tab: Laporan Arus Kas ─────────────────────────────────────────────────────
 function CashFlowTab() {
+  const { churchName } = useApp();
   const d = new Date();
   const [from, setFrom] = useState(`${d.getFullYear()}-01-01`);
   const [to, setTo] = useState(todayStr());
@@ -343,6 +349,7 @@ function CashFlowTab() {
       filename: `Arus_Kas_${from}_sd_${to}`,
       reportTitle: `Laporan Arus Kas (Metode ${method === 'direct' ? 'Langsung' : 'Tidak Langsung'})`,
       periodLabel: `${from} s/d ${to}`,
+      churchName,
       noteText: data.balanced ? undefined : 'Peringatan: total arus kas tidak sama dengan selisih Saldo Kas Awal/Akhir — periksa data jurnal sebelum dibagikan.',
       noteIsWarning: !data.balanced,
       sections: [
@@ -448,6 +455,7 @@ function CashFlowTab() {
 
 // ── Tab: Realisasi Anggaran ───────────────────────────────────────────────────
 function BudgetRealizationTab({ fiscalYears, periodsByFy }: { fiscalYears: any[]; periodsByFy: (fyId: string) => Promise<any[]> }) {
+  const { churchName } = useApp();
   const [fiscalYearId, setFiscalYearId] = useState(fiscalYears.find(fy => fy.is_current)?.id || fiscalYears[0]?.id || '');
   const [periodId, setPeriodId] = useState('');
   const [periods, setPeriods] = useState<any[]>([]);
@@ -475,6 +483,7 @@ function BudgetRealizationTab({ fiscalYears, periodsByFy }: { fiscalYears: any[]
       filename: `Realisasi_Anggaran_${fyLabel}`,
       reportTitle: 'Realisasi Anggaran',
       periodLabel: `Tahun Fiskal ${fyLabel}`,
+      churchName,
       sections: [{
         heading: 'Rincian Realisasi', columns: ['Akun', 'Bidang/Program/Kegiatan', 'Periode', 'Anggaran', 'Realisasi', 'Selisih', '%'],
         rows: data.lines.map((l: any) => [

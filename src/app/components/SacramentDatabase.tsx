@@ -120,7 +120,7 @@ function SacramentField({ label, value, onChange, type='text', opts, freeText, a
 // ── BAPTISM ───────────────────────────────────────────────────────────────────
 function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>; onSave:(d:any)=>void; onClose:()=>void }) {
   const { offset, onMouseDown } = useDraggable();
-  const { members, families, getMasterDataByCategory } = useApp();
+  const { members, families, getMasterDataByCategory, churchName } = useApp();
   // Poin 12 (QC 11 Sept 2026): tautan otomatis ke Jadwal Ibadah hanya masuk akal
   // saat pencatatan BARU (bukan saat edit -- kalau tidak, tiap kali admin
   // memperbarui catatan lama yg sudah lama selesai, jadwal baru ikut tercipta
@@ -138,7 +138,7 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', type:initial?.type||'Anak',
-    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'GPIB Bahtera Kasih',
+    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||(churchName || 'GPIB Bahtera Kasih'),
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     fatherName:initial?.parents?.fatherName||'', motherName:initial?.parents?.motherName||'',
@@ -289,7 +289,7 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
 // ── SIDI ──────────────────────────────────────────────────────────────────────
 function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSave:(d:any)=>void; onClose:()=>void }) {
   const { offset, onMouseDown } = useDraggable();
-  const { members, getMasterDataByCategory } = useApp();
+  const { members, getMasterDataByCategory, churchName } = useApp();
   // Poin 12 (QC 11 Sept 2026): lihat catatan yang sama di BaptismForm di atas.
   const isAdd = !initial?.memberName;
   const [createJadwal, setCreateJadwal] = useState(true);
@@ -304,7 +304,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', sidiDate:initial?.sidiDate||'',
-    sidiPlace:initial?.sidiPlace||'GPIB Bahtera Kasih',
+    sidiPlace:initial?.sidiPlace||(churchName || 'GPIB Bahtera Kasih'),
     minister:initial?.minister||'',
     baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'',
     certificateNumber:initial?.certificateNumber||'', status:initial?.status||'Terjadwal', notes:initial?.notes||''
@@ -396,7 +396,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
 // ── MARRIAGE ──────────────────────────────────────────────────────────────────
 function MarriageForm({ initial, onSave, onClose }: { initial?: Partial<Marriage>; onSave:(d:any)=>void; onClose:()=>void }) {
   const { offset, onMouseDown } = useDraggable();
-  const { members, getMasterDataByCategory } = useApp();
+  const { members, getMasterDataByCategory, churchName } = useApp();
   // Poin 12 (QC 11 Sept 2026): lihat catatan yang sama di BaptismForm di atas.
   const isAdd = !initial?.groomName;
   const [createJadwal, setCreateJadwal] = useState(true);
@@ -412,7 +412,7 @@ function MarriageForm({ initial, onSave, onClose }: { initial?: Partial<Marriage
   const [f, setF] = useState({
     groomName:initial?.groomName||'', groomMemberId:initial?.groomMemberId||'', groomBirthDate:initial?.groomBirthDate||'', groomBaptismDate:initial?.groomBaptismDate||'',
     brideName:initial?.brideName||'', brideMemberId:initial?.brideMemberId||'', brideBirthDate:initial?.brideBirthDate||'', brideBaptismDate:initial?.brideBaptismDate||'',
-    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||'GPIB Bahtera Kasih',
+    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||(churchName || 'GPIB Bahtera Kasih'),
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     civilRegistrationNumber:initial?.civilRegistrationNumber||'', civilRegistrationDate:initial?.civilRegistrationDate||'',
@@ -659,7 +659,7 @@ function SacramentDocumentsModal({ item, label, onClose }: { item: any; label: s
 export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) => void } = {}) {
   const { offset: offset1, onMouseDown: onMouseDown1 } = useDraggable();
   const { offset: offset2, onMouseDown: onMouseDown2 } = useDraggable();
-  const { baptisms, sidis, marriages, addBaptism, updateBaptism, deleteBaptism, addSidi, updateSidi, deleteSidi, addMarriage, updateMarriage, deleteMarriage, currentUser, can, getMasterDataByCategory, setPendingLetterDraft } = useApp();
+  const { baptisms, sidis, marriages, addBaptism, updateBaptism, deleteBaptism, addSidi, updateSidi, deleteSidi, addMarriage, updateMarriage, deleteMarriage, currentUser, can, getMasterDataByCategory, setPendingLetterDraft, churchName } = useApp();
 
   const canCreate = can('sacraments', 'create');
   const canEdit   = can('sacraments', 'edit');
@@ -819,7 +819,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
     const TITLE = tab==='baptism'?'CATATAN BAPTISAN':tab==='sidi'?'CATATAN SIDI':'CATATAN PERNIKAHAN';
     doc.setFillColor(13,40,24);doc.rect(0,0,W,20,'F');
     doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');
-    doc.text(`${TITLE} — GPIB BAHTERA KASIH`,W/2,13,{align:'center'});
+    doc.text(`${TITLE} — ${(churchName || 'GPIB Bahtera Kasih').toUpperCase()}`,W/2,13,{align:'center'});
     if(tab==='baptism'){
       autoTable(doc,{startY:25,head:[['No','Nama','Tipe','Tanggal','Tempat','Pendeta','No. Surat','Status']],
         body:filteredBaptisms.map((b,i)=>[i+1,b.memberName,b.type,fmtDate(b.baptismDate),b.baptismPlace,b.minister,b.certificateNumber||'',b.status]),
@@ -833,7 +833,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
         body:filteredMarriages.map((m,i)=>[i+1,m.groomName,m.brideName,fmtDate(m.marriageDate),m.marriagePlace,m.minister,m.certificateNumber||'',m.status]),
         headStyles:{fillColor:[190,24,93],textColor:255,fontSize:8},bodyStyles:{fontSize:7.5},margin:{left:10,right:10}});
     }
-    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-GPIB-Bahtera-Kasih.pdf`);
+    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}.pdf`);
   };
 
   const TAB_CFG = {
@@ -854,7 +854,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
             </div>
             Catatan Sakramen
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · Baptisan · Sidi · Pernikahan</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · Baptisan · Sidi · Pernikahan</p>
         </div>
         <div className="flex gap-2">
           {canCreate && (

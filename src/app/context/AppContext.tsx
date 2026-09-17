@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { api, apiSave, apiRemove, setToken, clearToken, getToken } from '../../lib/apiClient';
 import { ModulePermission, DEFAULT_PERMISSIONS, buildCan, getPagePermission } from '../../lib/permissions';
@@ -6,7 +6,7 @@ import type { PermissionKey } from '../../lib/permissions';
 import {
   User, Member, Family, Sector, Ministry, Event, PrayerRequest,
   Attendance, ActivityLog, Notification, Announcement, FinancialRecord,
-  FinancialCategory, MinistrySchedule, ThemePreference,
+  FinancialCategory, MinistrySchedule,
   WorshipSchedule, Warta, Liturgy, Offering, BuildingProject,
   ServiceRequest, AidDistribution, Resource, RoomBooking, Attestation,
   Baptism, Sidi, Marriage, MasterDataItem, MasterDataCategory, UserRole,
@@ -17,7 +17,7 @@ import {
   BankAccount, Budget,
   LivestreamLink, ReminderSetting, Liability,
   FiscalYearSetting, Room, CustomRole, BuiltinRoleOverride, SectorTransfer,
-  AuditDiffField, PendingLetterDraft, PendingMemberDraft
+  AuditDiffField, PendingLetterDraft, PendingMemberDraft, OrgLetterhead
 } from '../types';
 import { getDomainForEntityType, getAuditSeverity } from '../lib/auditUtils';
 import { DEFAULT_SEED_AUDIT_LOGS } from '../data/seedAuditLogs';
@@ -70,7 +70,7 @@ interface AppContextType {
   financialRecords: FinancialRecord[];
   financialCategories: FinancialCategory[];
   ministrySchedules: MinistrySchedule[];
-  theme: ThemePreference;
+  churchName: string;
   
   // NEW: Modul 2 - Peribadahan & Kegiatan
   worshipSchedules: WorshipSchedule[];
@@ -286,8 +286,6 @@ interface AppContextType {
   builtinRoleOverrides: BuiltinRoleOverride[];
   upsertBuiltinRoleOverride: (override: BuiltinRoleOverride) => void;
 
-  setTheme: (theme: ThemePreference) => void;
-
   sectorTransfers: SectorTransfer[];
   addSectorTransfer: (transfer: Omit<SectorTransfer, 'id'>) => void;
   addSectorTransferBatch: (transfers: Omit<SectorTransfer, 'id'>[]) => void;
@@ -326,7 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [financialRecords, setFinancialRecords] = useState<FinancialRecord[]>([]);
   const [financialCategories, setFinancialCategories] = useState<FinancialCategory[]>([]);
   const [ministrySchedules, setMinistrySchedules] = useState<MinistrySchedule[]>([]);
-  const [theme, setTheme] = useState<ThemePreference>({ mode: 'light' });
+  const [orgLetterhead, setOrgLetterhead] = useState<OrgLetterhead[]>([]);
 
   // NEW: Modul 2 - Peribadahan & Kegiatan
   const [worshipSchedules, setWorshipSchedules] = useState<WorshipSchedule[]>([]);
@@ -474,6 +472,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       customRolesLoaded,
       builtinRoleOverridesLoaded,
       sectorTransfersLoaded,
+      orgLetterheadLoaded,
     ] = await Promise.all([
       api.get<FinancialCategory[]>('/api/data/financialCategories').catch(() => [] as FinancialCategory[]),
       api.get<MasterDataItem[]>('/api/data/masterData').catch(() => [] as MasterDataItem[]),
@@ -492,6 +491,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       api.get<CustomRole[]>('/api/data/customRoles').catch(() => [] as CustomRole[]),
       api.get<BuiltinRoleOverride[]>('/api/data/builtinRoleOverrides').catch(() => [] as BuiltinRoleOverride[]),
       api.get<SectorTransfer[]>('/api/data/sectorTransfers').catch(() => [] as SectorTransfer[]),
+      api.get<OrgLetterhead[]>('/api/data/orgLetterhead').catch(() => [] as OrgLetterhead[]),
     ]);
 
     // Data demo modul Peribadahan & Kegiatan: hanya isi koleksi yang benar-benar kosong.
@@ -926,6 +926,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const loaded = sectorTransfersLoaded;
       setSectorTransfers(loaded);
     }
+    {
+      const loaded = orgLetterheadLoaded;
+      setOrgLetterhead(loaded);
+    }
 
     // Arsip Sensus Jemaat: koleksi independen, tidak perlu logic seeding
     try {
@@ -948,15 +952,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Initialize — validasi token lalu load data
   useEffect(() => {
-    const storedTheme = localStorage.getItem('theme');
-    if (storedTheme) {
-      try {
-        setTheme(JSON.parse(storedTheme));
-      } catch {
-        localStorage.removeItem('theme');
-      }
-    }
-
     const checkAuth = async () => {
       const token = localStorage.getItem('token') || localStorage.getItem('gemas_token');
       const storedUser = localStorage.getItem('currentUser');
@@ -994,11 +989,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     checkAuth();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Pastikan dependency array kosong agar tidak looping
-
-  // Persist theme preference to localStorage
-  useEffect(() => {
-    localStorage.setItem('theme', JSON.stringify(theme));
-  }, [theme]);
 
   // ── Poll /api/auth/me setiap 30 detik untuk deteksi perubahan role/status ──
   // Security fix: sebelumnya HANYA nonaktif (isActive:false) yang memaksa
@@ -3120,6 +3110,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return results;
   };
 
+  const churchName = useMemo(
+    () => orgLetterhead.find(o => o.id === 'default')?.churchName?.trim() || '',
+    [orgLetterhead]
+  );
+
   return (
     <AppContext.Provider value={{
       dbReady,
@@ -3143,7 +3138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       financialRecords,
       financialCategories,
       ministrySchedules,
-      theme,
+      churchName,
       addMember,
       updateMember,
       deleteMember,
@@ -3184,7 +3179,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addMinistrySchedule,
       updateMinistrySchedule,
       deleteMinistrySchedule,
-      setTheme,
       logActivity,
       reloadData: loadAllData,
       globalSearch,

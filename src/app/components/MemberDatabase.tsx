@@ -1964,7 +1964,7 @@ const MEMBER_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
 export function MemberDatabase() {
   const { offset: offset1, onMouseDown: onMouseDown1 } = useDraggable();
   const { offset: offset2, onMouseDown: onMouseDown2 } = useDraggable();
-  const { members, sectors, families, addMember, updateMember, deleteMember, currentUser, attestations, churchAssets, can, reloadData, getMasterDataByCategory, pendingMemberDraft, setPendingMemberDraft } = useApp();
+  const { members, sectors, families, addMember, updateMember, deleteMember, currentUser, attestations, churchAssets, can, reloadData, getMasterDataByCategory, pendingMemberDraft, setPendingMemberDraft, churchName } = useApp();
 
   const canCreate = can('members', 'create');
   const canEdit   = can('members', 'edit');
@@ -2309,7 +2309,7 @@ export function MemberDatabase() {
             </div>
             Database Warga Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>GPIB Bahtera Kasih · {stats.total} total anggota terdaftar</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {stats.total} total anggota terdaftar</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canCreate && (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, CheckCircle } from 'lucide-react';
 import { Button } from './ui/button';
+import { useApp } from '../context/AppContext';
 import {
   isInstallPromptAvailable,
   showInstallPrompt,
@@ -9,6 +10,7 @@ import {
 } from '../utils/pwaUtils';
 
 export function PWAInstallPrompt() {
+  const { churchName } = useApp();
   const [showPrompt, setShowPrompt] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
 
@@ -74,7 +76,7 @@ export function PWAInstallPrompt() {
               Install Aplikasi
             </h3>
             <p className="text-sm text-gray-600">
-              Install GPIB Bahtera Kasih di perangkat Anda untuk akses yang lebih cepat dan mudah.
+              Install {churchName || 'GPIB Bahtera Kasih'} di perangkat Anda untuk akses yang lebih cepat dan mudah.
             </p>
           </div>
         </div>

@@ -318,11 +318,6 @@ export interface MinistrySchedule {
 }
 
 
-export interface ThemePreference {
-  mode: 'light' | 'dark' | 'auto';
-  primaryColor?: string;
-}
-
 // ========================================
 // MODUL BARU: Peribadahan & Kegiatan
 // ========================================

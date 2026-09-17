@@ -81,7 +81,7 @@ const REV_COLORS = ['#1A77A3', '#caa04a', '#2f8f5b', '#d1553f', '#8b6bb1'];
 type ActiveTab = 'ringkasan' | 'tren' | 'kas-bank' | 'anggaran' | 'tata-kelola';
 
 export function FinanceDashboard({ onNavigate }: { onNavigate?: (page: string) => void }) {
-  const { can } = useApp();
+  const { can, churchName } = useApp();
   // Audit gap fix: tombol navigasi cepat sebelumnya selalu tampil kalau
   // `onNavigate` ada, tanpa cek apakah role user benar-benar punya akses ke
   // submenu tujuan -- sekarang digating per submenu tujuan.
@@ -1020,7 +1020,7 @@ export function FinanceDashboard({ onNavigate }: { onNavigate?: (page: string) =
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
                 <h3 className="text-base font-bold text-slate-900 mb-1">Audit Trail &amp; Status Antrian Transaksi</h3>
                 <p className="text-xs text-slate-500 mb-6">
-                  Distribusi siklus voucher transaksi keuangan GPIB Bahtera Kasih berdasarkan tahapan otorisasi.
+                  Distribusi siklus voucher transaksi keuangan {churchName || 'GPIB Bahtera Kasih'} berdasarkan tahapan otorisasi.
                 </p>
 
                 {/* Workflow Pipeline Stepper */}

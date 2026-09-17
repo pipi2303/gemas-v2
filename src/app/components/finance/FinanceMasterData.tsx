@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
   Plus, Pencil, Trash2, X, Loader2, Layers, BookOpen, MapPin,
   FolderTree, ListTree, Wallet, Building2, CalendarRange, Star, ChevronDown, ChevronRight, ArrowLeft, Ticket,
-  Truck, Gift, Target, QrCode, Check, ToggleRight, ToggleLeft,
+  Truck, Gift, Target, QrCode, Check, ToggleRight, ToggleLeft, Users,
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import type { MasterDataCategory } from '../../types';
@@ -113,10 +113,18 @@ interface Lookups {
   accountGroups: any[];
   fields: any[];
   programs: any[];
+  activities: any[];
   funds: any[];
   accounts: any[];
   costCenters: any[];
   cashAccounts: any[];
+  bankAccounts: any[];
+  voucherTypes: any[];
+  vendors: any[];
+  donors: any[];
+  offeringDepositMap: any[];
+  fiscalYears: any[];
+  qrisCodes: any[];
 }
 
 function buildConfigs(lk: Lookups): EntityConfig[] {
@@ -1374,31 +1382,31 @@ function OfferingCategorySection({ category, entityLabel, checkUsage }: { catego
 }
 
 // ── Main page ──────────────────────────────────────────────────────────────────
-const TAB_GROUPS: { label: string; tabs: { id: string; label: string; icon: React.ElementType }[] }[] = [
-  { label: 'Struktur Akuntansi', tabs: [
+const TAB_GROUPS: { label: string; icon: React.ElementType; color: string; tabs: { id: string; label: string; icon: React.ElementType }[] }[] = [
+  { label: 'Struktur Akuntansi', icon: BookOpen, color: '#144f6b', tabs: [
     { id: 'account-groups', label: 'Kelompok Akun', icon: Layers },
     { id: 'accounts', label: 'Chart of Accounts', icon: BookOpen },
     { id: 'funds', label: 'Dana', icon: Wallet },
   ] },
-  { label: 'Struktur Pelayanan', tabs: [
+  { label: 'Struktur Pelayanan', icon: FolderTree, color: '#7c3aed', tabs: [
     { id: 'fields', label: 'Bidang', icon: MapPin },
     { id: 'programs', label: 'Program', icon: FolderTree },
     { id: 'activities', label: 'Kegiatan', icon: ListTree },
     { id: 'cost-centers', label: 'Pusat Biaya', icon: Target },
   ] },
-  { label: 'Operasional', tabs: [
+  { label: 'Operasional', icon: Wallet, color: '#0f766e', tabs: [
     { id: 'cash-accounts', label: 'Kas', icon: Wallet },
     { id: 'bank-accounts', label: 'Bank', icon: Building2 },
     { id: 'voucher-types', label: 'Jenis Voucher', icon: Ticket },
   ] },
-  { label: 'Pihak Terkait', tabs: [
+  { label: 'Pihak Terkait', icon: Users, color: '#b45309', tabs: [
     { id: 'vendors', label: 'Pemasok', icon: Truck },
     { id: 'donors', label: 'Donatur', icon: Gift },
   ] },
-  { label: 'Kalender', tabs: [
+  { label: 'Kalender', icon: CalendarRange, color: '#d97706', tabs: [
     { id: 'fiscal-years', label: 'Tahun Fiskal', icon: CalendarRange },
   ] },
-  { label: 'Integrasi Persembahan', tabs: [
+  { label: 'Integrasi Persembahan', icon: Gift, color: '#0369a1', tabs: [
     { id: 'jenis-persembahan', label: 'Jenis Persembahan', icon: Gift },
     { id: 'metode-pembayaran', label: 'Metode Pembayaran', icon: Ticket },
     { id: 'offering-deposit-map', label: 'Peta Setoran Persembahan', icon: Layers },
@@ -1407,23 +1415,40 @@ const TAB_GROUPS: { label: string; tabs: { id: string; label: string; icon: Reac
 ];
 
 export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) => void }) {
-  const { can: canFn } = useApp();
+  const { can: canFn, masterDataItems } = useApp();
   const canEdit = canFn(FINANCE_MODULE, 'edit');
   const [activeTab, setActiveTab] = useState<string>('account-groups');
-  const [lookups, setLookups] = useState<Lookups>({ accountGroups: [], fields: [], programs: [], funds: [], accounts: [], costCenters: [], cashAccounts: [] });
+  const [lookups, setLookups] = useState<Lookups>({
+    accountGroups: [], fields: [], programs: [], activities: [], funds: [], accounts: [], costCenters: [], cashAccounts: [],
+    bankAccounts: [], voucherTypes: [], vendors: [], donors: [], offeringDepositMap: [], fiscalYears: [], qrisCodes: [],
+  });
 
   const loadLookups = useCallback(async () => {
     try {
-      const [accountGroups, fields, programs, funds, accounts, costCenters, cashAccounts] = await Promise.all([
+      const [
+        accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, fiscalYears, qrisCodes,
+      ] = await Promise.all([
         fetchList<any>('/api/v1/finance/account-groups').catch(() => []),
         fetchList<any>('/api/v1/finance/fields').catch(() => []),
         fetchList<any>('/api/v1/finance/programs').catch(() => []),
+        fetchList<any>('/api/v1/finance/activities').catch(() => []),
         fetchList<any>('/api/v1/finance/funds').catch(() => []),
         fetchList<any>('/api/v1/finance/accounts').catch(() => []),
         fetchList<any>('/api/v1/finance/cost-centers').catch(() => []),
         fetchList<any>('/api/v1/finance/cash-accounts').catch(() => []),
+        fetchList<any>('/api/v1/finance/bank-accounts').catch(() => []),
+        fetchList<any>('/api/v1/finance/voucher-types').catch(() => []),
+        fetchList<any>('/api/v1/finance/vendors').catch(() => []),
+        fetchList<any>('/api/v1/finance/donors').catch(() => []),
+        fetchList<any>('/api/v1/finance/offering-deposit-map').catch(() => []),
+        fetchList<any>('/api/v1/finance/fiscal-years').catch(() => []),
+        fetchList<any>('/api/v1/finance/qris-codes?all=1').catch(() => []),
       ]);
-      setLookups({ accountGroups, fields, programs, funds, accounts, costCenters, cashAccounts });
+      setLookups({
+        accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, fiscalYears, qrisCodes,
+      });
     } catch {
       // Skema belum aktif — masing-masing tab akan menampilkan pesan errornya sendiri.
     }
@@ -1433,6 +1458,38 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
 
   const configs = useMemo(() => buildConfigs(lookups), [lookups]);
   const activeConfig = configs.find(c => c.id === activeTab);
+
+  // Jumlah data per tab utk badge di sidebar kategori -- semua endpoint di atas
+  // sudah dipanggil sekali lewat loadLookups (tidak ada fetch dobel), kecuali
+  // jenis_persembahan/metode_pembayaran yang datanya MasterDataItem biasa dan
+  // sudah tersedia gratis lewat AppContext (tidak butuh panggilan API).
+  const counts: Record<string, number> = useMemo(() => ({
+    'account-groups': lookups.accountGroups.length,
+    'accounts': lookups.accounts.length,
+    'funds': lookups.funds.length,
+    'fields': lookups.fields.length,
+    'programs': lookups.programs.length,
+    'activities': lookups.activities.length,
+    'cost-centers': lookups.costCenters.length,
+    'cash-accounts': lookups.cashAccounts.length,
+    'bank-accounts': lookups.bankAccounts.length,
+    'voucher-types': lookups.voucherTypes.length,
+    'vendors': lookups.vendors.length,
+    'donors': lookups.donors.length,
+    'offering-deposit-map': lookups.offeringDepositMap.length,
+    'fiscal-years': lookups.fiscalYears.length,
+    'qris-codes': lookups.qrisCodes.length,
+    'jenis-persembahan': masterDataItems.filter((m: any) => m.category === 'jenis_persembahan').length,
+    'metode-pembayaran': masterDataItems.filter((m: any) => m.category === 'metode_pembayaran').length,
+  }), [lookups, masterDataItems]);
+
+  const activeTabMeta = useMemo(() => {
+    for (const group of TAB_GROUPS) {
+      const tab = group.tabs.find(t => t.id === activeTab);
+      if (tab) return { ...tab, groupColor: group.color, groupLabel: group.label };
+    }
+    return null;
+  }, [activeTab]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -1467,39 +1524,83 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
         ]}
       />
 
-      <div className="space-y-3 border-b border-slate-200 pb-3">
-        {TAB_GROUPS.map(group => (
-          <div key={group.label} className="flex flex-wrap items-center gap-1.5">
-            <span className="w-full text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:w-auto sm:mr-1">{group.label}</span>
-            {group.tabs.map(tab => {
-              const Icon = tab.icon;
-              const active = tab.id === activeTab;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg transition-colors"
-                  style={active ? { background: '#144f6b', color: '#fff' } : { color: '#475569' }}
-                >
-                  <Icon className="w-3.5 h-3.5" /> {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+      <div className="flex gap-4" style={{ minHeight: '560px' }}>
+        {/* Kiri: daftar kategori per grup */}
+        <div className="flex-shrink-0 w-64 space-y-3 overflow-y-auto" style={{ maxHeight: '75vh' }}>
+          {TAB_GROUPS.map(group => {
+            const GroupIcon = group.icon;
+            return (
+              <div key={group.label}>
+                <div className="flex items-center gap-2 px-2 mb-1.5">
+                  <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: `${group.color}18` }}>
+                    <GroupIcon className="w-3.5 h-3.5" style={{ color: group.color }} />
+                  </div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                    {group.label}
+                  </span>
+                </div>
+                <div className="space-y-0.5">
+                  {group.tabs.map(tab => {
+                    const Icon = tab.icon;
+                    const active = tab.id === activeTab;
+                    const count = counts[tab.id];
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-all"
+                        style={{
+                          background: active ? group.color : 'transparent',
+                          color: active ? '#fff' : '#475569',
+                          fontSize: '12.5px',
+                          fontWeight: active ? 600 : 400,
+                        }}
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                          <span className="truncate">{tab.label}</span>
+                        </span>
+                        <span className="ml-2 flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full font-semibold"
+                          style={{ background: active ? 'rgba(255,255,255,0.25)' : '#f1f5f9', color: active ? '#fff' : '#64748b', minWidth: 22, textAlign: 'center' }}>
+                          {count === undefined ? '…' : count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
-      {activeTab === 'fiscal-years' ? (
-        <FiscalYearSection canEdit={canEdit} />
-      ) : activeTab === 'qris-codes' ? (
-        <QrisCodesSection canEdit={canEdit} />
-      ) : activeTab === 'jenis-persembahan' ? (
-        <OfferingCategorySection category="jenis_persembahan" entityLabel="Jenis Persembahan" checkUsage />
-      ) : activeTab === 'metode-pembayaran' ? (
-        <OfferingCategorySection category="metode_pembayaran" entityLabel="Metode Pembayaran" checkUsage={false} />
-      ) : activeConfig ? (
-        <EntitySection key={activeTab} config={activeConfig} canEdit={canEdit} onMutated={loadLookups} />
-      ) : null}
+        {/* Kanan: konten kategori aktif */}
+        <div className="flex-1 rounded-2xl border bg-white flex flex-col overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
+          {activeTabMeta && (
+            <div className="px-5 py-4 border-b flex items-center gap-3" style={{ borderColor: '#f1f5f9' }}>
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${activeTabMeta.groupColor}15` }}>
+                <activeTabMeta.icon className="w-4.5 h-4.5" style={{ color: activeTabMeta.groupColor }} />
+              </div>
+              <div>
+                <p style={{ fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>{activeTabMeta.label}</p>
+                <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: 1 }}>{activeTabMeta.groupLabel}</p>
+              </div>
+            </div>
+          )}
+          <div className="flex-1 p-5 overflow-y-auto">
+            {activeTab === 'fiscal-years' ? (
+              <FiscalYearSection canEdit={canEdit} />
+            ) : activeTab === 'qris-codes' ? (
+              <QrisCodesSection canEdit={canEdit} />
+            ) : activeTab === 'jenis-persembahan' ? (
+              <OfferingCategorySection category="jenis_persembahan" entityLabel="Jenis Persembahan" checkUsage />
+            ) : activeTab === 'metode-pembayaran' ? (
+              <OfferingCategorySection category="metode_pembayaran" entityLabel="Metode Pembayaran" checkUsage={false} />
+            ) : activeConfig ? (
+              <EntitySection key={activeTab} config={activeConfig} canEdit={canEdit} onMutated={loadLookups} />
+            ) : null}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
