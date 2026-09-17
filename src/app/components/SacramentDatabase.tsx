@@ -84,23 +84,35 @@ function StatusPill({ status }: { status: string }) {
 }
 
 // ── Shared Field — didefinisikan di module level agar tidak re-mount tiap render ──
-function SacramentField({ label, value, onChange, type='text', opts, autoFocus, ring='ring-[#144f6b]' }: {
+function SacramentField({ label, value, onChange, type='text', opts, freeText, autoFocus, ring='ring-[#144f6b]' }: {
   label:string; value:string; onChange:(v:string)=>void;
-  type?:string; opts?:string[]; autoFocus?:boolean; ring?:string;
+  type?:string; opts?:string[]; freeText?:boolean; autoFocus?:boolean; ring?:string;
 }) {
+  // Poin QC: field Tempat Baptis/Sidi/Pemberkatan (freeText=true) tetap
+  // menampilkan saran dari Master Data lewat <datalist>, tapi tidak mengunci
+  // isian ke daftar itu saja -- admin tetap bisa ketik manual kalau lokasinya
+  // belum ada di Master Data. Field enum murni (Status, Tipe Baptisan) tetap
+  // <select> terkunci seperti semula.
+  const datalistId = React.useId();
   return (
     <div>
       <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>{label}</label>
-      {opts
+      {opts && !freeText
         ? <select autoFocus={autoFocus} value={value} onChange={e=>onChange(e.target.value)}
             className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:${ring}`}
             style={{borderColor:'#e2e8f0'}}>
             {opts.map(o=><option key={o} value={o}>{o}</option>)}
           </select>
         : <input autoFocus={autoFocus} type={type} value={value} onChange={e=>onChange(e.target.value)}
+            list={opts && freeText ? datalistId : undefined}
             className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:${ring}`}
             style={{borderColor:'#e2e8f0'}}/>
       }
+      {opts && freeText && (
+        <datalist id={datalistId}>
+          {opts.map(o=><option key={o} value={o} />)}
+        </datalist>
+      )}
     </div>
   );
 }
@@ -176,7 +188,7 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
             </div>
             <SacramentField label="Tipe Baptisan" value={f.type} onChange={v=>h('type',v)} opts={['Anak','Dewasa']}/>
             <SacramentField label="Tanggal Baptis*" value={f.baptismDate} onChange={v=>h('baptismDate',v)} type="date"/>
-            <SacramentField label="Tempat Baptis" value={f.baptismPlace} onChange={v=>h('baptismPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined}/>
+            <SacramentField label="Tempat Baptis" value={f.baptismPlace} onChange={v=>h('baptismPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined} freeText/>
             <div>
               <label style={{display:'block',marginBottom:4,fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Pendeta / Pelayan *</label>
               <SearchDropdown<any>
@@ -327,7 +339,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
               />
             </div>
             <SacramentField label="Tanggal Sidi*" value={f.sidiDate} onChange={v=>h('sidiDate',v)} type="date"/>
-            <SacramentField label="Tempat Sidi" value={f.sidiPlace} onChange={v=>h('sidiPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined}/>
+            <SacramentField label="Tempat Sidi" value={f.sidiPlace} onChange={v=>h('sidiPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined} freeText/>
             <div>
               <label style={{display:'block',marginBottom:4,fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Pendeta / Pelayan *</label>
               <SearchDropdown<any>
@@ -346,7 +358,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
               />
             </div>
             <SacramentField label="Tanggal Baptis Sebelumnya" value={f.baptismDate} onChange={v=>h('baptismDate',v)} type="date"/>
-            <SacramentField label="Tempat Baptis" value={f.baptismPlace} onChange={v=>h('baptismPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined}/>
+            <SacramentField label="Tempat Baptis" value={f.baptismPlace} onChange={v=>h('baptismPlace',v)} opts={tempatOpts.length ? tempatOpts : undefined} freeText/>
             <SacramentField label="No. Surat Sidi" value={f.certificateNumber} onChange={v=>h('certificateNumber',v)}/>
             <SacramentField label="Status" value={f.status} onChange={v=>h('status',v)} opts={STATUS_OPTS}/>
             <div className="col-span-2"><label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Catatan</label>
@@ -451,7 +463,7 @@ function MarriageForm({ initial, onSave, onClose }: { initial?: Partial<Marriage
               </div>
             </div>
             <SacramentField label="Tanggal Pemberkatan*" value={f.marriageDate} onChange={v=>h('marriageDate',v)} type="date" ring="ring-pink-400"/>
-            <SacramentField label="Tempat Pemberkatan" value={f.marriagePlace} onChange={v=>h('marriagePlace',v)} opts={tempatOpts.length ? tempatOpts : undefined} ring="ring-pink-400"/>
+            <SacramentField label="Tempat Pemberkatan" value={f.marriagePlace} onChange={v=>h('marriagePlace',v)} opts={tempatOpts.length ? tempatOpts : undefined} freeText ring="ring-pink-400"/>
             <div>
               <label style={{display:'block',marginBottom:4,fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Pendeta / Pelayan *</label>
               <SearchDropdown<any>
