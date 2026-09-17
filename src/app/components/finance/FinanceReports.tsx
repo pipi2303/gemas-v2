@@ -620,7 +620,7 @@ export function FinanceReports({ onNavigate }: { onNavigate?: (page: string) => 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <FinancePageHeader
-        title="Laporan Keuangan Sinodal"
+        title="Laporan Keuangan"
         currentSection="Laporan Keuangan"
         onNavigate={onNavigate}
         systemBadge="ISAK 35 (2020)"
