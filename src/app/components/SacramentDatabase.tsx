@@ -120,7 +120,7 @@ function SacramentField({ label, value, onChange, type='text', opts, freeText, a
 // ── BAPTISM ───────────────────────────────────────────────────────────────────
 function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>; onSave:(d:any)=>void; onClose:()=>void }) {
   const { offset, onMouseDown } = useDraggable();
-  const { members, getMasterDataByCategory } = useApp();
+  const { members, families, getMasterDataByCategory } = useApp();
   // Poin 12 (QC 11 Sept 2026): tautan otomatis ke Jadwal Ibadah hanya masuk akal
   // saat pencatatan BARU (bukan saat edit -- kalau tidak, tiap kali admin
   // memperbarui catatan lama yg sudah lama selesai, jadwal baru ikut tercipta
@@ -183,7 +183,19 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
                     <p style={{fontSize:'11px',color:'#64748b',margin:0}}>{m.memberNumber||'-'}</p>
                   </div>
                 )}
-                onSelect={m=>{h('memberName',m.fullName);h('memberId',m.id);}}
+                onSelect={m=>{
+                  h('memberName',m.fullName);h('memberId',m.id);
+                  // Poin: auto-isi Nama Ayah/Ibu dari Data Keluarga jemaat yang
+                  // dipilih (familyRole 'KK' = ayah, 'Istri' = ibu). Selalu
+                  // menimpa isian sebelumnya saat jemaat baru dipilih -- kalau
+                  // keluarganya tidak ditemukan/rolenya tidak lengkap, field
+                  // dikosongkan lagi supaya tidak tercampur data keluarga lama.
+                  const fam = families.find(fx => fx.id === (m as any).familyId);
+                  const famMembers = fam ? members.filter(mm => fam.members.includes(mm.id)) : [];
+                  const father = famMembers.find(mm => mm.familyRole === 'KK');
+                  const mother = famMembers.find(mm => mm.familyRole === 'Istri');
+                  setF(p=>({...p, fatherName: father?.fullName || '', motherName: mother?.fullName || ''}));
+                }}
               />
             </div>
             <SacramentField label="Tipe Baptisan" value={f.type} onChange={v=>h('type',v)} opts={['Anak','Dewasa']}/>
