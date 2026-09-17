@@ -69,68 +69,6 @@ const CAT_META: Record<string, { label: string; description: string; color: stri
   jenis_surat_masuk:         { label: 'Jenis Surat Masuk',         description: 'Kategori surat masuk (opsional, untuk pengelompokan)',      color: '#0369a1' },
 };
 
-// ── Chip komponen (satu item) ─────────────────────────────────────────────────
-function ItemChip({
-  item, color, onSave, onDelete, onToggle,
-}: {
-  item: MasterDataItem; color: string;
-  onSave: (id: string, label: string) => void;
-  onDelete: (id: string) => void;
-  onToggle: (id: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [label, setLabel] = useState(item.label);
-
-  const save = () => {
-    if (!label.trim()) return;
-    onSave(item.id, label.trim());
-    setEditing(false);
-  };
-
-  if (editing) {
-    return (
-      <div className="flex items-center gap-1 px-2 py-1 rounded-xl border-2" style={{ borderColor: color }}>
-        <input
-          value={label} onChange={e => setLabel(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { setLabel(item.label); setEditing(false); } }}
-          className="text-sm focus:outline-none bg-transparent w-32"
-          autoFocus
-        />
-        <button onClick={save} className="p-0.5 rounded hover:opacity-70"><Check className="w-3.5 h-3.5" style={{ color }} /></button>
-        <button onClick={() => { setLabel(item.label); setEditing(false); }} className="p-0.5 rounded hover:opacity-70"><X className="w-3.5 h-3.5 text-gray-400" /></button>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all"
-      style={{
-        background: item.isActive ? `${color}12` : '#f8fafc',
-        borderColor: item.isActive ? `${color}40` : '#e2e8f0',
-        opacity: item.isActive ? 1 : 0.5,
-      }}
-    >
-      <span style={{ fontSize: '13px', fontWeight: 500, color: item.isActive ? '#1e293b' : '#94a3b8' }}>
-        {item.label}
-      </span>
-      <div className="hidden group-hover:flex items-center gap-0.5 ml-1">
-        <button onClick={() => setEditing(true)} className="p-0.5 rounded hover:bg-white/80 transition-colors" title="Edit">
-          <Pencil className="w-3 h-3" style={{ color }} />
-        </button>
-        <button onClick={() => onToggle(item.id)} className="p-0.5 rounded hover:bg-white/80 transition-colors" title={item.isActive ? 'Nonaktifkan' : 'Aktifkan'}>
-          {item.isActive
-            ? <ToggleRight className="w-3.5 h-3.5" style={{ color }} />
-            : <ToggleLeft className="w-3.5 h-3.5 text-gray-400" />}
-        </button>
-        <button onClick={() => onDelete(item.id)} className="p-0.5 rounded hover:bg-red-50 transition-colors" title="Hapus">
-          <Trash2 className="w-3 h-3 text-red-400" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 // ── Kartu pengaturan: Kode Gereja untuk No. Induk Anggota & No. KK ───────────
 // Record singleton terpisah dari kategori chip di atas (bentuk datanya beda:
 // satu nilai teks, bukan daftar item) dan SENGAJA terpisah dari
@@ -265,10 +203,52 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-// ── Tabel Jabatan Pelayanan (poin: redesign list Jabatan Pelayanan dari chip
-// ke tabel, sementara kategori Master Data lain tetap pakai ItemChip di atas
-// -- lihat percabangan activeCategory === 'jabatan_pelayanan' di bawah) ──────
-function JabatanPelayananRow({
+// ── Tabel Master Data (poin: SEMUA kategori pakai tabel, bukan cuma Jabatan
+// Pelayanan -- chip (ItemChip) sudah dihapus karena tidak dipakai lagi). Kolom
+// "Jumlah Jemaat/Pemakaian" disesuaikan per kategori: kategori yang punya
+// pemetaan 1:1 ke satu field Member (lihat MEMBER_FIELD_CATEGORIES) dapat
+// hitungan PASTI dari Member; kategori lain (ibadah, sakramen, fasilitas,
+// kegiatan, surat -- yg sumbernya lintas-koleksi atau tidak seragam) pakai
+// heuristik umum yang sama dengan yang dipakai di konfirmasi hapus (scan semua
+// koleksi yg dimuat AppContext, BUKAN pemeriksaan pasti -- lihat
+// getGenericUsageCount). jenis_surat_keluar/jenis_surat_masuk jadi kekecualian:
+// outgoingLetters/incomingLetters TIDAK dimuat ke AppContext (dikelola state
+// lokal di OutgoingLetters.tsx/IncomingLetters.tsx), jadi heuristik ini bisa
+// under-count utk dua kategori itu -- sama seperti keterbatasan yang sudah
+// didokumentasikan di usageCount/extraUsageCount di bawah.
+const MEMBER_FIELD_CATEGORIES: Partial<Record<MasterDataCategory, keyof Member>> = {
+  jabatan_pelayanan: 'position',
+  pelkat: 'pelkatStatus',
+  pendidikan: 'education',
+  golongan_darah: 'bloodType',
+  status_pernikahan: 'maritalStatus',
+  tipe_keanggotaan: 'membershipType',
+};
+
+function getGenericUsageCount(item: MasterDataItem, appCtx: Record<string, any>): number {
+  let count = 0;
+  for (const [key, val] of Object.entries(appCtx)) {
+    if (key === 'masterDataItems' || !Array.isArray(val)) continue;
+    for (const record of val) {
+      if (!record || typeof record !== 'object') continue;
+      const matched = Object.values(record).some((v: any) => {
+        if (v === item.id || (item.value && v === item.value)) return true;
+        if (Array.isArray(v)) return v.some((x: any) => x === item.id || (item.value && x === item.value));
+        return false;
+      });
+      if (matched) count++;
+    }
+  }
+  return count;
+}
+
+function getItemUsageCount(item: MasterDataItem, members: Member[], appCtx: Record<string, any>): number {
+  const field = MEMBER_FIELD_CATEGORIES[item.category];
+  if (field) return members.filter(m => (m as any)[field] === item.value).length;
+  return getGenericUsageCount(item, appCtx);
+}
+
+function MasterDataRow({
   index, item, color, count, onSave, onDelete, onToggle,
 }: {
   index: number; item: MasterDataItem; color: string; count: number;
@@ -332,7 +312,7 @@ function JabatanPelayananRow({
   );
 }
 
-function JabatanPelayananAddRow({ color, value, onChange, onSave, onCancel }: {
+function MasterDataAddRow({ color, value, onChange, onSave, onCancel }: {
   color: string; value: string; onChange: (v: string) => void; onSave: () => void; onCancel: () => void;
 }) {
   return (
@@ -342,7 +322,7 @@ function JabatanPelayananAddRow({ color, value, onChange, onSave, onCancel }: {
         <input
           value={value} onChange={e => onChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') onSave(); if (e.key === 'Escape') onCancel(); }}
-          placeholder="Nama jabatan baru..."
+          placeholder="Nama item baru..."
           className="text-sm focus:outline-none border-2 border-dashed rounded-lg px-2 py-1 w-full bg-transparent"
           style={{ borderColor: color, color: '#334155' }}
           autoFocus
@@ -359,11 +339,11 @@ function JabatanPelayananAddRow({ color, value, onChange, onSave, onCancel }: {
   );
 }
 
-function JabatanPelayananTable({
-  items, color, members, onSave, onDeleteRequest, onToggle,
+function MasterDataTable({
+  items, color, countLabel, getCount, onSave, onDeleteRequest, onToggle,
   adding, newLabel, setNewLabel, onAdd, onCancelAdd,
 }: {
-  items: MasterDataItem[]; color: string; members: Member[];
+  items: MasterDataItem[]; color: string; countLabel: string; getCount: (item: MasterDataItem) => number;
   onSave: (id: string, label: string) => void;
   onDeleteRequest: (item: MasterDataItem) => void;
   onToggle: (id: string) => void;
@@ -376,27 +356,27 @@ function JabatanPelayananTable({
           <thead>
             <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
-              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Nama Jabatan</th>
-              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 130 }}>Jumlah Jemaat</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Nama</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 140 }}>{countLabel}</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item, idx) => (
-              <JabatanPelayananRow
+              <MasterDataRow
                 key={item.id}
                 index={idx + 1}
                 item={item}
                 color={color}
-                count={members.filter(m => m.position === item.value).length}
+                count={getCount(item)}
                 onSave={onSave}
                 onDelete={() => onDeleteRequest(item)}
                 onToggle={onToggle}
               />
             ))}
             {adding && (
-              <JabatanPelayananAddRow color={color} value={newLabel} onChange={setNewLabel} onSave={onAdd} onCancel={onCancelAdd} />
+              <MasterDataAddRow color={color} value={newLabel} onChange={setNewLabel} onSave={onAdd} onCancel={onCancelAdd} />
             )}
           </tbody>
         </table>
@@ -653,71 +633,22 @@ export function MasterData() {
               </div>
             </div>
 
-            {/* Konten kategori aktif -- Jabatan Pelayanan pakai tabel, kategori lain tetap chip */}
+            {/* Konten kategori aktif -- semua kategori pakai tabel (ItemChip sudah dihapus) */}
             <div className="flex-1 p-5 overflow-y-auto">
-              {activeCategory === 'jabatan_pelayanan' ? (
-                <JabatanPelayananTable
-                  items={items}
-                  color={activeMeta.color}
-                  members={members}
-                  onSave={handleSave}
-                  onDeleteRequest={item => setDeleteTarget({ id: item.id, value: item.value, label: item.label, category: item.category })}
-                  onToggle={handleToggle}
-                  adding={adding}
-                  newLabel={newLabel}
-                  setNewLabel={setNewLabel}
-                  onAdd={handleAdd}
-                  onCancelAdd={() => setAdding(false)}
-                />
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    {items.map(item => (
-                      <ItemChip
-                        key={item.id}
-                        item={item}
-                        color={activeMeta.color}
-                        onSave={handleSave}
-                        onDelete={id => setDeleteTarget({ id, value: item.value, label: item.label, category: item.category })}
-                        onToggle={handleToggle}
-                      />
-                    ))}
-
-                    {/* Input tambah baru */}
-                    {adding && (
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-dashed" style={{ borderColor: activeMeta.color }}>
-                        <input
-                          value={newLabel} onChange={e => setNewLabel(e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') handleAdd(); if (e.key === 'Escape') setAdding(false); }}
-                          placeholder="Nama item baru..."
-                          className="text-sm focus:outline-none bg-transparent w-36"
-                          autoFocus
-                          style={{ color: '#334155' }}
-                        />
-                        <button onClick={handleAdd} className="p-0.5 rounded hover:opacity-70">
-                          <Check className="w-3.5 h-3.5" style={{ color: activeMeta.color }} />
-                        </button>
-                        <button onClick={() => setAdding(false)} className="p-0.5 rounded hover:opacity-70">
-                          <X className="w-3.5 h-3.5 text-gray-400" />
-                        </button>
-                      </div>
-                    )}
-
-                    {items.length === 0 && !adding && (
-                      <div className="w-full py-12 text-center" style={{ color: '#94a3b8', fontSize: '13px' }}>
-                        Belum ada data. Klik <strong>Tambah</strong> untuk memulai.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Hint */}
-                  {items.length > 0 && (
-                    <p style={{ fontSize: '11px', color: '#cbd5e1', marginTop: 16 }}>
-                      Arahkan kursor ke chip untuk edit, aktifkan/nonaktifkan, atau hapus item
-                    </p>
-                  )}
-                </>
-              )}
+              <MasterDataTable
+                items={items}
+                color={activeMeta.color}
+                countLabel={MEMBER_FIELD_CATEGORIES[activeCategory] ? 'Jumlah Jemaat' : 'Jumlah Pemakaian'}
+                getCount={item => getItemUsageCount(item, members, appCtx as Record<string, any>)}
+                onSave={handleSave}
+                onDeleteRequest={item => setDeleteTarget({ id: item.id, value: item.value, label: item.label, category: item.category })}
+                onToggle={handleToggle}
+                adding={adding}
+                newLabel={newLabel}
+                setNewLabel={setNewLabel}
+                onAdd={handleAdd}
+                onCancelAdd={() => setAdding(false)}
+              />
             </div>
           </div>
         </div>
