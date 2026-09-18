@@ -38,19 +38,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './ui/alert-dialog';
-import { UserCog, Plus, Pencil, Shield, Key, ArrowUp, ArrowDown, ArrowUpDown, Copy, Check as CheckIcon } from 'lucide-react';
+import { UserCog, Plus, Pencil, Shield, Key, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Copy, Check as CheckIcon } from 'lucide-react';
 import { User, UserRole } from '../types';
 import { useSortable } from '../../hooks/useSortable';
 import { toast } from 'sonner';
 
 export function UserManagement() {
-  const { users, addUser, updateUser, currentUser, customRoles, sectors } = useApp();
+  const { users, addUser, updateUser, deleteUser, currentUser, customRoles, sectors } = useApp();
   const { sorted: sortedUsers, sortKey, sortDir, requestSort } = useSortable(users);
   const allRoleNames: string[] = ['Admin', 'Majelis', 'Ketua Sektor', 'Operator', ...customRoles.map(r => r.name)];
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<User | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -139,6 +140,17 @@ export function UserManagement() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
+  };
+
+  // Sama seperti tombol Hapus di Manajemen Hak Akses: server sudah menolak
+  // (403) kalau ini admin terakhir (blockLastAdminRemoval), & tombol ini
+  // disembunyikan untuk akun sendiri supaya tidak ada yang tidak sengaja
+  // menghapus akunnya sendiri.
+  const handleDelete = () => {
+    if (!deleteTarget) return;
+    deleteUser(deleteTarget.id);
+    toast.success(`Pengguna ${deleteTarget.name} berhasil dihapus`);
+    setDeleteTarget(null);
   };
 
   const getRoleBadgeProps = (role: UserRole): { className: string; style?: React.CSSProperties } => {
@@ -276,6 +288,16 @@ export function UserManagement() {
                         >
                           <Key className="w-4 h-4" />
                         </Button>
+                        {currentUser?.id !== user.id && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteTarget(user)}
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -430,6 +452,24 @@ export function UserManagement() {
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleResetPassword} className="bg-[#144f6b] hover:bg-[#0f2d41]">
               Reset Password
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog Konfirmasi Hapus Pengguna */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Pengguna?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pengguna <strong>{deleteTarget?.name}</strong> (@{deleteTarget?.username}) akan dihapus permanen dari sistem. Tindakan ini tidak bisa dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-red-500 hover:bg-red-600">
+              Hapus
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
