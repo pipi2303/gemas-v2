@@ -37,7 +37,7 @@ function getStoreCollection(collection: string) {
 function seedDefaultUsersInMemory() {
   const usersCol = getStoreCollection('users');
   const initialUsers: { name: string; username: string; password: string; role: 'Admin' | 'Operator' }[] = [
-    { name: 'Pipi Administrator', username: 'pipi', password: 'pipi123', role: 'Admin' },
+    { name: 'Pipi', username: 'pipi', password: 'pipi123', role: 'Admin' },
     { name: 'Administrator', username: 'admin', password: 'admin123', role: 'Admin' },
     { name: 'Admin', username: 'admin_caps', password: 'Admin123', role: 'Admin' },
     { name: 'Polii', username: 'polii', password: 'Poli123', role: 'Operator' },

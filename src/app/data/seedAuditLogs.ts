@@ -24,7 +24,7 @@ export const DEFAULT_SEED_AUDIT_LOGS: ActivityLog[] = [
   {
     id: 'audit_seed_del_1',
     userId: 'u_admin_sys',
-    userName: 'Pipi Administrator',
+    userName: 'Pipi',
     userRole: 'Admin',
     action: 'Menghapus',
     domain: 'Member',
