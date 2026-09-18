@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Card } from './ui/card';
 import { FileText, Plus, Pencil, Trash2, Loader2, X, Save } from 'lucide-react';
 import type { LetterTemplate } from '../types';
+import { JenisSuratManager } from './JenisSuratManager';
 
 // ============================================================
 // Template Surat — Fase 2
@@ -119,9 +120,11 @@ export function LetterTemplates() {
         )}
       </div>
 
+      <JenisSuratManager category="jenis_surat_keluar" label="Jenis Surat Keluar" color="#0369a1" />
+
       {jenisOptions.length === 0 && (
         <div className="text-xs px-3 py-2 rounded-lg" style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}>
-          Belum ada Jenis Surat di Master Data — tambahkan dulu lewat halaman Master Data (kategori "Jenis Surat Keluar") sebelum membuat template.
+          Belum ada Jenis Surat — tambahkan dulu lewat tabel "Kelola Jenis Surat Keluar" di atas sebelum membuat template.
         </div>
       )}
 

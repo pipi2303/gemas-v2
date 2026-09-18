@@ -26,7 +26,6 @@ const UserManagement = React.lazy(() => import('./components/UserManagement').th
 const ActivityLog = React.lazy(() => import('./components/ActivityLog').then(m => ({ default: m.ActivityLog })));
 const AttendanceStatsQR = React.lazy(() => import('./components/AttendanceStatsQR').then(m => ({ default: m.AttendanceStatsQR })));
 const AnnouncementManagement = React.lazy(() => import('./components/AnnouncementManagement').then(m => ({ default: m.AnnouncementManagement })));
-const DataManager = React.lazy(() => import('./components/DataManager').then(m => ({ default: m.DataManager })));
 const RolesManagement = React.lazy(() => import('./components/RolesManagement').then(m => ({ default: m.RolesManagement })));
 const BackupRestore = React.lazy(() => import('./components/BackupRestore').then(m => ({ default: m.BackupRestore })));
 // NEW IMPORTS: Modul Baru
@@ -213,8 +212,6 @@ function AppContent() {
         return <RolesManagement />;
       case 'backup':
         return <BackupRestore />;
-      case 'data':
-        return <DataManager />;
       case 'master-data':
         return <MasterData />;
       case 'activity':

@@ -75,6 +75,17 @@ export const exportMembersToPDF = (members: any[], sectors: any[]) => {
   exportToPDF('Daftar Jemaat', headers, data, 'Daftar_Jemaat');
 };
 
+export const exportFamiliesToExcel = (families: any[], sectors: any[]) => {
+  const data = families.map(family => ({
+    'Kepala Keluarga': family.headOfFamily,
+    'Sektor': sectors.find((s: any) => s.id === family.sectorId)?.name || '-',
+    'Alamat': family.address,
+    'Jumlah Anggota': family.memberCount,
+  }));
+
+  exportToExcel(data, 'Data_Keluarga', 'Keluarga');
+};
+
 export const exportAttendanceToExcel = (attendance: any[], members: any[], sectors: any[]) => {
   const data = attendance.map(att => {
     const member = members.find(m => m.id === att.memberId);

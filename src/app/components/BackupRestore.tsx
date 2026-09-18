@@ -10,7 +10,7 @@ import { api, getToken } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   backupAllData, exportMembersToExcel, exportMembersToPDF,
-  exportAttendanceToExcel, exportFinancialToExcel,
+  exportAttendanceToExcel, exportFinancialToExcel, exportFamiliesToExcel,
 } from '../utils/exportUtils';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
@@ -544,6 +544,7 @@ export function BackupRestore() {
           <div className="space-y-2">
             {[
               { label: `Data Jemaat (${members.length})`, onExcel: () => exportMembersToExcel(members, sectors), onPDF: () => exportMembersToPDF(members, sectors), hasPDF: true },
+              { label: `Data Keluarga (${families.length})`, onExcel: () => exportFamiliesToExcel(families, sectors), hasPDF: false },
               { label: `Data Kehadiran (${attendance.length})`, onExcel: () => exportAttendanceToExcel(attendance, members, sectors), hasPDF: false },
               { label: `Transaksi Keuangan (${financialRecords.length})`, onExcel: () => exportFinancialToExcel(financialRecords), hasPDF: false },
             ].map(item => (

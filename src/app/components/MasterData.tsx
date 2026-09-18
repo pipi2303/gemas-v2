@@ -4,10 +4,11 @@ import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import { useDraggable } from '../../lib/useDraggable';
 import { MasterDataCategory, MasterDataItem, MemberNumberingSettings, Member } from '../types';
+import { DEFAULT_CHURCH_CODE } from '../lib/attestationNumbering';
 import {
   Layers, Plus, Pencil, Trash2, Check, X, ToggleLeft, ToggleRight,
-  Users, Church, Package, Calendar, BookOpen, Search, Mail, AlertTriangle,
-  Hash, Save, Loader2,
+  Users, Church, Package, Calendar, BookOpen, Search, AlertTriangle,
+  Hash, Loader2,
 } from 'lucide-react';
 
 // ── Grup kategori per modul ───────────────────────────────────────────────────
@@ -31,10 +32,6 @@ const GROUPS = [
   {
     id: 'kegiatan', label: 'Kegiatan & Komunikasi', icon: Calendar, color: '#d97706',
     categories: ['jenis_kegiatan','status_event','prioritas_pengumuman'],
-  },
-  {
-    id: 'persuratan', label: 'Surat Menyurat', icon: Mail, color: '#0369a1',
-    categories: ['jenis_surat_keluar','jenis_surat_masuk'],
   },
   {
     id: 'sistem', label: 'Sistem & Penomoran', icon: Hash, color: '#334155',
@@ -69,8 +66,6 @@ const CAT_META: Record<string, { label: string; description: string; color: stri
   jenis_kegiatan:            { label: 'Jenis Kegiatan',             description: 'Ibadah, retreat, seminar, dll',                              color: '#0891b2' },
   status_event:              { label: 'Status Kegiatan',            description: 'Akan datang, berlangsung, selesai, dll',                     color: '#d97706' },
   prioritas_pengumuman:      { label: 'Prioritas Pengumuman',       description: 'Normal, penting, mendesak',                                  color: '#d97706' },
-  jenis_surat_keluar:        { label: 'Jenis Surat Keluar',        description: 'Surat Keterangan, Pengantar, Undangan, SK, dll — admin isi sendiri', color: '#0369a1' },
-  jenis_surat_masuk:         { label: 'Jenis Surat Masuk',         description: 'Kategori surat masuk (opsional, untuk pengelompokan)',      color: '#0369a1' },
   // Bukan kategori masterDataItems sungguhan (lihat komentar di
   // MemberNumberingSettingsCard) -- cuma dipakai supaya setelan kode gereja
   // ini punya "tempat" di daftar kategori sidebar, sesuai permintaan
@@ -88,7 +83,7 @@ const CAT_META: Record<string, { label: string; description: string; color: stri
 // src/app/lib/attestationNumbering.ts lewat AttestationDatabase.tsx.
 const CHURCH_CODE_PATTERN = /^[A-Z]{2,6}$/;
 
-function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
+function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boolean; members: Member[]; color: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<MemberNumberingSettings | null>(null);
@@ -148,58 +143,80 @@ function MemberNumberingSettingsCard({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#144f6b15' }}>
-            <Hash className="w-4.5 h-4.5" style={{ color: '#144f6b' }} />
-          </div>
-          <div>
-            <p style={{ fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>Kode Gereja — No. Induk Anggota & No. KK</p>
-            <p style={{ fontSize: '12px', color: '#64748b', marginTop: 2, maxWidth: 520 }}>
-              Dipakai sebagai prefix format nomor, mis. kode "BK" → No. Induk <code>BK-S4-00740</code>, No. KK <code>FAM_KK_BK_S4_227</code>.
-              Terpisah dari Kode Gereja di Pengaturan Surat Menyurat (itu untuk nomor Surat Keluar/Masuk).
-              Ganti kode ini <strong>sebelum</strong> ada anggota yang di-input — nomor yang sudah terpakai tidak otomatis menyesuaikan kalau kode diubah belakangan.
-            </p>
-          </div>
-        </div>
-
-        {loading ? (
-          <Loader2 className="w-4 h-4 animate-spin text-gray-400 flex-shrink-0" />
-        ) : !editing ? (
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span
-              className="px-3 py-1.5 rounded-xl text-sm font-mono font-semibold"
-              style={{ background: saved?.churchCode ? '#144f6b12' : '#fffbeb', color: saved?.churchCode ? '#144f6b' : '#b45309' }}
-            >
-              {saved?.churchCode || 'Belum diisi (pakai fallback "TRIN")'}
-            </span>
-            {canEdit && (
-              <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg hover:bg-gray-50" title="Ubah">
-                <Pencil className="w-3.5 h-3.5" style={{ color: '#144f6b' }} />
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <input
-              value={churchCode}
-              onChange={e => setChurchCode(e.target.value.toUpperCase())}
-              onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setChurchCode(saved?.churchCode || ''); setEditing(false); } }}
-              placeholder="mis. BK"
-              maxLength={6}
-              autoFocus
-              className="px-3 py-1.5 rounded-xl border text-sm font-mono font-semibold w-28 focus:outline-none focus:ring-2 focus:ring-[#144f6b]"
-              style={{ borderColor: '#e2e8f0' }}
-            />
-            <button onClick={handleSave} disabled={saving} className="p-1.5 rounded-lg hover:opacity-90 disabled:opacity-50" style={{ background: '#144f6b' }} title="Simpan">
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Save className="w-3.5 h-3.5 text-white" />}
-            </button>
-            <button onClick={() => { setChurchCode(saved?.churchCode || ''); setEditing(false); }} className="p-1.5 rounded-lg hover:bg-gray-50" title="Batal">
-              <X className="w-3.5 h-3.5 text-gray-400" />
-            </button>
-          </div>
-        )}
+      <div className="overflow-x-auto rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
+        <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Kode Gereja</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 140 }}>Jumlah Anggota</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+              <td className="py-2.5 px-3" style={{ fontSize: '12.5px', color: '#94a3b8' }}>1</td>
+              <td className="py-2.5 px-3">
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+                ) : editing ? (
+                  <input
+                    value={churchCode}
+                    onChange={e => setChurchCode(e.target.value.toUpperCase())}
+                    onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setChurchCode(saved?.churchCode || ''); setEditing(false); } }}
+                    placeholder={`mis. ${DEFAULT_CHURCH_CODE}`}
+                    maxLength={6}
+                    autoFocus
+                    className="text-sm font-mono font-semibold focus:outline-none border rounded-lg px-2 py-1 w-28"
+                    style={{ borderColor: color }}
+                  />
+                ) : (
+                  <span
+                    className="px-2 py-0.5 rounded-lg text-sm font-mono font-semibold"
+                    style={{ color: saved?.churchCode ? '#1e293b' : '#b45309', background: saved?.churchCode ? 'transparent' : '#fffbeb' }}
+                  >
+                    {saved?.churchCode || `Belum diisi (pakai fallback "${DEFAULT_CHURCH_CODE}")`}
+                  </span>
+                )}
+              </td>
+              <td className="py-2.5 px-3" style={{ fontSize: '12.5px', color: '#475569' }}>{members.length}</td>
+              <td className="py-2.5 px-3">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: `${color}18`, color }}>
+                  Aktif
+                </span>
+              </td>
+              <td className="py-2.5 px-3">
+                <div className="flex items-center gap-1">
+                  {editing ? (
+                    <>
+                      <button onClick={handleSave} disabled={saving} className="p-1 rounded hover:bg-gray-100" title="Simpan">
+                        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color }} /> : <Check className="w-3.5 h-3.5" style={{ color }} />}
+                      </button>
+                      <button onClick={() => { setChurchCode(saved?.churchCode || ''); setEditing(false); }} className="p-1 rounded hover:bg-gray-100" title="Batal">
+                        <X className="w-3.5 h-3.5 text-gray-400" />
+                      </button>
+                    </>
+                  ) : (
+                    canEdit && (
+                      <button onClick={() => setEditing(true)} className="p-1 rounded hover:bg-gray-100" title="Edit">
+                        <Pencil className="w-3.5 h-3.5" style={{ color }} />
+                      </button>
+                    )
+                  )}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
+
+      <p className="mt-3" style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: 620 }}>
+        Dipakai sebagai prefix format nomor, mis. kode "BK" → No. Induk <code>BK-S4-00740</code>, No. KK <code>FAM_KK_BK_S4_227</code>.
+        Terpisah dari Kode Gereja di Pengaturan Surat Menyurat (itu untuk nomor Surat Keluar/Masuk).
+        Ganti kode ini <strong>sebelum</strong> ada anggota yang di-input — nomor yang sudah terpakai tidak otomatis menyesuaikan kalau kode diubah belakangan.
+      </p>
+
       {codesDiverge && (
         <div
           className="mt-3 px-3 py-2 rounded-lg text-[11px] font-medium"
@@ -654,7 +671,7 @@ export function MasterData() {
                 masterDataItems sungguhan) jadi pakai form setelan yang sudah ada. */}
             <div className="flex-1 p-5 overflow-y-auto">
               {activeCategory === 'kode_gereja_penomoran' ? (
-                <MemberNumberingSettingsCard canEdit={canEditNumbering} />
+                <MemberNumberingSettingsCard canEdit={canEditNumbering} members={members} color={activeMeta.color} />
               ) : (
                 <MasterDataTable
                   items={items}

@@ -9,7 +9,7 @@ import { Member, Sector } from '../types';
 // diam-diam salah. Segera ganti lewat Master Data sebelum ada anggota
 // di-input -- mengubah kode SESUDAH ada nomor terpakai akan membuat format
 // nomor lama & baru tidak konsisten (nomor lama tidak otomatis di-migrasi).
-export const DEFAULT_CHURCH_CODE = 'TRIN';
+export const DEFAULT_CHURCH_CODE = 'BK';
 
 // Escape karakter regex spesial supaya kode gereja custom (mis. ada tanda baca
 // yang lolos dari validasi) tidak menyusup jadi sintaks regex saat disisipkan

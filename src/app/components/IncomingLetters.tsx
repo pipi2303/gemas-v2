@@ -8,6 +8,7 @@ import {
   CheckCircle2, UserCheck, Archive, Download, FileText, Upload, ClipboardCheck,
 } from 'lucide-react';
 import type { IncomingLetter, IncomingLetterAttachment, IncomingLetterStatus } from '../types';
+import { JenisSuratManager } from './JenisSuratManager';
 
 // ============================================================
 // Surat Masuk & Disposisi — Fase 3
@@ -327,6 +328,8 @@ export function IncomingLetters() {
             </button>
           )}
         </div>
+
+        <JenisSuratManager category="jenis_surat_masuk" label="Jenis Surat Masuk" color="#0369a1" />
 
         <div className="flex gap-1.5 flex-wrap">
           {(['all', 'Diterima', 'Didisposisikan', 'DitindakLanjuti', 'Selesai', 'Diarsipkan'] as const).map(s => (
