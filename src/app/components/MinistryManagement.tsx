@@ -157,6 +157,7 @@ export function MinistryManagement() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) { toast.error('Nama komisi wajib diisi'); return; }
+    if (!formData.leader.trim()) { toast.error('Nama ketua wajib diisi'); return; }
     if (editingId) {
       updateMinistry(editingId, formData);
       if (selectedMinistry?.id === editingId) setSelectedMinistry({ ...selectedMinistry, ...formData });
@@ -835,9 +836,20 @@ export function MinistryManagement() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Nama Ketua *</label>
-                    <input type="text" value={formData.leader} onChange={e => setFormData(p => ({ ...p, leader: e.target.value }))} required
-                      placeholder="Nama ketua komisi"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" />
+                    <SearchDropdown<any>
+                      value={formData.leader}
+                      onChange={v => setFormData(p => ({ ...p, leader: v, leaderMemberId: '' }))}
+                      placeholder="Cari nama jemaat, atau ketik bebas..."
+                      items={members}
+                      filterFn={(m, q) => m.fullName.toLowerCase().includes(q.toLowerCase()) || m.memberNumber?.toLowerCase().includes(q.toLowerCase())}
+                      renderResult={m => (
+                        <div>
+                          <p style={{fontSize:'13px',fontWeight:600,color:'#0f172a',margin:0}}>{m.fullName}</p>
+                          <p style={{fontSize:'11px',color:'#64748b',margin:0}}>{m.memberNumber||'-'}</p>
+                        </div>
+                      )}
+                      onSelect={m => setFormData(p => ({ ...p, leader: m.fullName, leaderMemberId: m.id }))}
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>

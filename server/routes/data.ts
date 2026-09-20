@@ -634,6 +634,27 @@ async function blockSectorDeletionInUse(id: string): Promise<string | null> {
   return null;
 }
 
+// Audit gap fix (QA pass 2026-09-20, smoke test Peribadahan & Kegiatan):
+// ministries sebelumnya tidak punya guard penghapusan sama sekali -- dibuktikan
+// langsung: menghapus komisi yang masih punya ministrySchedule (jadwal
+// pelayan ibadah) berhasil tanpa peringatan, meninggalkan ministrySchedule
+// dengan ministryId yatim. Beda dgn worshipSchedules (yang referensinya di
+// EWarta/EventCalendar/LiturgyDigital SUDAH ditangani dgn baik oleh UI lewat
+// pesan "jadwal sudah dihapus"), ministrySchedule yatim di sini justru HILANG
+// TOTAL dari tampilan manapun -- satu-satunya tempat ministrySchedules dibaca
+// (MinistryManagement.tsx) selalu memfilter lewat ministry yang masih ada,
+// jadi datanya jadi sampah tak terlihat & tak terkelola, bukan cuma cosmetic.
+async function blockMinistryDeletionInUse(id: string): Promise<string | null> {
+  const ministry = await getOne<any>('ministries', id).catch(() => null);
+  if (!ministry) return null;
+  const allSchedules = await getAll<any>('ministrySchedules').catch(() => []);
+  const count = (allSchedules || []).filter((s: any) => s.ministryId === id).length;
+  if (count > 0) {
+    return `Komisi/unit pelayanan "${ministry.name}" masih memiliki ${count} jadwal pelayan ibadah -- hapus atau pindahkan jadwal terkait terlebih dahulu sebelum menghapus komisi ini.`;
+  }
+  return null;
+}
+
 // Audit gap fix (Database Jemaat): baptisms/sidis/marriages/sectorTransfers/
 // families/sectors/attestations sebelumnya TIDAK PUNYA validator server sama
 // sekali (beda dengan sacraments lama yang cuma alias tanpa collection nyata),
@@ -705,6 +726,32 @@ function validateMinistryData(data: Record<string, any>): string | null {
   if (!data.name || typeof data.name !== 'string' || !data.name.trim()) return 'Nama komisi/unit pelayanan wajib diisi';
   if (!data.leader || typeof data.leader !== 'string' || !data.leader.trim()) return 'Nama ketua/koordinator wajib diisi';
   if (data.memberIds !== undefined && !Array.isArray(data.memberIds)) return 'Daftar anggota (memberIds) harus berupa array';
+  return null;
+}
+
+// Audit gap fix (QA pass 2026-09-20, smoke test Peribadahan & Kegiatan):
+// attendanceCheckins (presensi QR/manual per jemaat, AttendanceStatsQR.tsx)
+// dan attendanceKegiatan (rekap Absensi Mingguan agregat, AbsensiRecord) sudah
+// terdaftar di COLLECTION_PAGE (RBAC page-gating) tapi TIDAK PERNAH didaftarkan
+// di runCollectionValidation -- dibuktikan langsung: POST body {} kosong ke
+// kedua collection ini berhasil tersimpan tanpa satupun field wajib. kehadiran
+// SENGAJA boleh null/kosong (bukan hanya lewat validasi kalau diisi) karena
+// SEED_ABSENSI (data demo yang di-PUT otomatis saat koleksi masih kosong)
+// memang berisi baris dengan kehadiran: null (kegiatan belum terlaksana) --
+// mewajibkan angka di sini akan membuat proses seeding demo data itu sendiri
+// gagal untuk baris tsb.
+function validateAttendanceCheckinData(data: Record<string, any>): string | null {
+  if (!data.memberId || typeof data.memberId !== 'string') return 'Jemaat wajib dipilih';
+  if (!data.scanDate || typeof data.scanDate !== 'string') return 'Tanggal presensi wajib diisi';
+  if (!data.session || typeof data.session !== 'string' || !data.session.trim()) return 'Sesi ibadah wajib diisi';
+  return null;
+}
+
+function validateAttendanceKegiatanData(data: Record<string, any>): string | null {
+  if (!data.kegiatan || typeof data.kegiatan !== 'string' || !data.kegiatan.trim()) return 'Nama kegiatan wajib diisi';
+  if (!data.tempat || typeof data.tempat !== 'string' || !data.tempat.trim()) return 'Tempat wajib diisi';
+  if (!data.tanggal || typeof data.tanggal !== 'string') return 'Tanggal wajib diisi';
+  if (data.kehadiran !== undefined && data.kehadiran !== null && (typeof data.kehadiran !== 'number' || data.kehadiran < 0)) return 'Jumlah kehadiran harus berupa angka >= 0';
   return null;
 }
 
@@ -807,6 +854,8 @@ function runCollectionValidation(collection: string, data: Record<string, any>):
   if (collection === 'events') return validateEventData(data);
   if (collection === 'ministrySchedules') return validateMinistryScheduleData(data);
   if (collection === 'attendance') return validateAttendanceData(data);
+  if (collection === 'attendanceCheckins') return validateAttendanceCheckinData(data);
+  if (collection === 'attendanceKegiatan') return validateAttendanceKegiatanData(data);
   if (collection === 'outgoingLetters') return validateOutgoingLetterData(data);
   if (collection === 'incomingLetters') return validateIncomingLetterData(data);
   if (collection === 'letterTemplates') return validateLetterTemplateData(data);
@@ -1594,6 +1643,11 @@ router.delete('/:collection/:id', requireAuth, requirePermission(), async (req: 
   if (collection === 'sectors') {
     const sectorErr = await blockSectorDeletionInUse(id);
     if (sectorErr) { res.status(403).json({ error: sectorErr }); return; }
+  }
+
+  if (collection === 'ministries') {
+    const ministryErr = await blockMinistryDeletionInUse(id);
+    if (ministryErr) { res.status(403).json({ error: ministryErr }); return; }
   }
 
   if (collection === 'masterData') {
