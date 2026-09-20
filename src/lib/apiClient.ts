@@ -52,6 +52,20 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       }
       payload = { error: text.slice(0, 150) };
     }
+  } else if (res.ok) {
+    // Bug fix (produksi trinitas.raksadigital.com, 2026-09-20): server ini SELALU
+    // mengirim body JSON di setiap respons sukses -- tidak ada satupun endpoint yang
+    // sengaja mengembalikan body kosong. Body kosong padahal status 2xx berarti
+    // koneksi terputus di tengah jalan (mis. net::ERR_HTTP2_PING_FAILED) sebelum body
+    // selesai terkirim/terbaca browser. Sebelumnya baris `payload ?? {}` di bawah diam-
+    // diam mengubah ini jadi objek kosong {} -- untuk endpoint yang seharusnya
+    // mengembalikan array (mis. /api/data/masterData), {} lolos begitu saja ke state
+    // React lalu meledak begitu ada kode yang memanggil .filter()/.map() di atasnya
+    // ("Ea.filter is not a function", crash total ke ErrorBoundary). Dengan dilempar
+    // sebagai error di sini, SEMUA pemanggil yang sudah punya .catch(() => [...]) --
+    // sudah ada di puluhan tempat di seluruh aplikasi -- otomatis menangkapnya dan
+    // fallback ke nilai default yang aman, alih-alih diam-diam meneruskan data rusak.
+    throw new Error(`Respons kosong dari ${url} (status ${res.status}) -- kemungkinan koneksi terputus di tengah jalan. Coba muat ulang.`);
   }
 
   if (res.status === 401) {

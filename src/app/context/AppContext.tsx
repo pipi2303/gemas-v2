@@ -23,6 +23,17 @@ import { getDomainForEntityType, getAuditSeverity } from '../lib/auditUtils';
 import { DEFAULT_SEED_AUDIT_LOGS } from '../data/seedAuditLogs';
 import { DEFAULT_OFFICER_CATEGORIES, officerRecordToArray } from '../lib/worshipOfficers';
 
+// Defense-in-depth (produksi trinitas.raksadigital.com, 2026-09-20): paksa hasil
+// fetch koleksi supaya SELALU array asli, apapun yang dikembalikan API. Ini lapisan
+// pengaman KEDUA di atas perbaikan akar masalah di apiClient.ts (yang sekarang
+// melempar error kalau respons sukses tapi body-nya kosong) -- supaya walau ada
+// penyebab lain di masa depan yang bikin respons bukan array, halaman tidak pernah
+// crash total ke ErrorBoundary (".filter is not a function" dsb), cukup fallback
+// diam-diam ke array kosong.
+function asArray<T>(value: T[] | any): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
 interface AppContextType {
   // DB
   dbReady: boolean;
@@ -383,7 +394,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const load = async <T,>(col: string, setter: React.Dispatch<React.SetStateAction<T[]>>): Promise<T[]> => {
       try {
-        const items = await api.get<T[]>(`/api/data/${col}`);
+        const items = asArray<T>(await api.get<T[]>(`/api/data/${col}`));
         setter(items);
         return items;
       } catch {
@@ -398,17 +409,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadedWorshipSchedules, , , , , , , , , ,
       loadedMarriages, , ,
     ] = await Promise.all([
-      api.get<Member[]>('/api/data/members').then(items => { setMembers(items); return items; }).catch(err => {
+      api.get<Member[]>('/api/data/members').then(items => { const arr = asArray<Member>(items); setMembers(arr); return arr; }).catch(err => {
         console.warn('Failed to load members:', err?.message || err);
         setMembers([]);
         return [] as Member[];
       }),
-      api.get<Family[]>('/api/data/families').then(items => { setFamilies(items); return items; }).catch(err => {
+      api.get<Family[]>('/api/data/families').then(items => { const arr = asArray<Family>(items); setFamilies(arr); return arr; }).catch(err => {
         console.warn('Failed to load families:', err?.message || err);
         setFamilies([]);
         return [] as Family[];
       }),
-      api.get<Sector[]>('/api/data/sectors').then(items => { setSectors(items); return items; }).catch(err => {
+      api.get<Sector[]>('/api/data/sectors').then(items => { const arr = asArray<Sector>(items); setSectors(arr); return arr; }).catch(err => {
         console.warn('Failed to load sectors:', err?.message || err);
         setSectors([]);
         return [] as Sector[];
@@ -481,29 +492,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       sectorTransfersLoaded,
       orgLetterheadLoaded,
     ] = await Promise.all([
-      api.get<FinancialCategory[]>('/api/data/financialCategories').catch(() => [] as FinancialCategory[]),
-      api.get<MasterDataItem[]>('/api/data/masterData').catch(() => [] as MasterDataItem[]),
-      api.get<PettyCash[]>('/api/data/pettyCash').catch(() => [] as PettyCash[]),
-      api.get<PcTopUp[]>('/api/data/pettyCashTopUps').catch(() => [] as PcTopUp[]),
-      api.get<ChurchAsset[]>('/api/data/churchAssets').catch(() => [] as ChurchAsset[]),
-      api.get<MaintenanceRecord[]>('/api/data/assetMaintenances').catch(() => [] as MaintenanceRecord[]),
-      api.get<LoanHistoryRecord[]>('/api/data/assetLoanHistories').catch(() => [] as LoanHistoryRecord[]),
-      api.get<BankAccount[]>('/api/data/bankAccounts').catch(() => [] as BankAccount[]),
-      api.get<Budget[]>('/api/data/budgets').catch(() => [] as Budget[]),
-      api.get<LivestreamLink[]>('/api/data/livestreamLinks').catch(() => [] as LivestreamLink[]),
-      api.get<ReminderSetting[]>('/api/data/reminderSettings').catch(() => [] as ReminderSetting[]),
-      api.get<Liability[]>('/api/data/liabilities').catch(() => [] as Liability[]),
-      api.get<FiscalYearSetting[]>('/api/data/fiscalYearSettings').catch(() => [] as FiscalYearSetting[]),
-      api.get<Room[]>('/api/data/rooms').catch(() => [] as Room[]),
-      api.get<CustomRole[]>('/api/data/customRoles').catch(() => [] as CustomRole[]),
-      api.get<BuiltinRoleOverride[]>('/api/data/builtinRoleOverrides').catch(() => [] as BuiltinRoleOverride[]),
-      api.get<SectorTransfer[]>('/api/data/sectorTransfers').catch(() => [] as SectorTransfer[]),
-      api.get<OrgLetterhead[]>('/api/data/orgLetterhead').catch(() => [] as OrgLetterhead[]),
+      api.get<FinancialCategory[]>('/api/data/financialCategories').then(v => asArray<FinancialCategory>(v)).catch(() => [] as FinancialCategory[]),
+      api.get<MasterDataItem[]>('/api/data/masterData').then(v => asArray<MasterDataItem>(v)).catch(() => [] as MasterDataItem[]),
+      api.get<PettyCash[]>('/api/data/pettyCash').then(v => asArray<PettyCash>(v)).catch(() => [] as PettyCash[]),
+      api.get<PcTopUp[]>('/api/data/pettyCashTopUps').then(v => asArray<PcTopUp>(v)).catch(() => [] as PcTopUp[]),
+      api.get<ChurchAsset[]>('/api/data/churchAssets').then(v => asArray<ChurchAsset>(v)).catch(() => [] as ChurchAsset[]),
+      api.get<MaintenanceRecord[]>('/api/data/assetMaintenances').then(v => asArray<MaintenanceRecord>(v)).catch(() => [] as MaintenanceRecord[]),
+      api.get<LoanHistoryRecord[]>('/api/data/assetLoanHistories').then(v => asArray<LoanHistoryRecord>(v)).catch(() => [] as LoanHistoryRecord[]),
+      api.get<BankAccount[]>('/api/data/bankAccounts').then(v => asArray<BankAccount>(v)).catch(() => [] as BankAccount[]),
+      api.get<Budget[]>('/api/data/budgets').then(v => asArray<Budget>(v)).catch(() => [] as Budget[]),
+      api.get<LivestreamLink[]>('/api/data/livestreamLinks').then(v => asArray<LivestreamLink>(v)).catch(() => [] as LivestreamLink[]),
+      api.get<ReminderSetting[]>('/api/data/reminderSettings').then(v => asArray<ReminderSetting>(v)).catch(() => [] as ReminderSetting[]),
+      api.get<Liability[]>('/api/data/liabilities').then(v => asArray<Liability>(v)).catch(() => [] as Liability[]),
+      api.get<FiscalYearSetting[]>('/api/data/fiscalYearSettings').then(v => asArray<FiscalYearSetting>(v)).catch(() => [] as FiscalYearSetting[]),
+      api.get<Room[]>('/api/data/rooms').then(v => asArray<Room>(v)).catch(() => [] as Room[]),
+      api.get<CustomRole[]>('/api/data/customRoles').then(v => asArray<CustomRole>(v)).catch(() => [] as CustomRole[]),
+      api.get<BuiltinRoleOverride[]>('/api/data/builtinRoleOverrides').then(v => asArray<BuiltinRoleOverride>(v)).catch(() => [] as BuiltinRoleOverride[]),
+      api.get<SectorTransfer[]>('/api/data/sectorTransfers').then(v => asArray<SectorTransfer>(v)).catch(() => [] as SectorTransfer[]),
+      api.get<OrgLetterhead[]>('/api/data/orgLetterhead').then(v => asArray<OrgLetterhead>(v)).catch(() => [] as OrgLetterhead[]),
     ]);
 
     // Data demo modul Peribadahan & Kegiatan: hanya isi koleksi yang benar-benar kosong.
     const seedDemoCollection = async <T extends { id: string }>(collection: string, items: T[]) => {
-      const existing = await api.get<T[]>(`/api/data/${collection}`).catch(() => [] as T[]);
+      const existing = asArray<T>(await api.get<T[]>(`/api/data/${collection}`).catch(() => [] as T[]));
       if (existing.length > 0) return existing;
       await Promise.all(items.map(item => apiSave(collection, item.id, item)));
       return items;
@@ -940,7 +951,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Arsip Sensus Jemaat: koleksi independen, tidak perlu logic seeding
     try {
-      const snaps = await api.get<SensusSnapshot[]>('/api/data/sensusSnapshots');
+      const snaps = asArray<SensusSnapshot>(await api.get<SensusSnapshot[]>('/api/data/sensusSnapshots'));
       setSensusSnapshots(snaps);
     } catch {
       setSensusSnapshots([]);
@@ -948,7 +959,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Arsip Pusat Laporan Konsolidasi: koleksi independen, tidak perlu logic seeding
     try {
-      const rcSnaps = await api.get<ConsolidatedReportSnapshot[]>('/api/data/consolidatedReportSnapshots');
+      const rcSnaps = asArray<ConsolidatedReportSnapshot>(await api.get<ConsolidatedReportSnapshot[]>('/api/data/consolidatedReportSnapshots'));
       setConsolidatedReportSnapshots(rcSnaps);
     } catch {
       setConsolidatedReportSnapshots([]);
@@ -1182,8 +1193,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const ensureActivityLogsLoaded = useCallback(async () => {
     if (activityLogsLoaded) return;
     try {
-      const items = await api.get<ActivityLog[]>('/api/data/activityLogs');
-      if (items && items.length > 0) {
+      const items = asArray<ActivityLog>(await api.get<ActivityLog[]>('/api/data/activityLogs'));
+      if (items.length > 0) {
         setActivityLogs(items);
       } else {
         setActivityLogs(DEFAULT_SEED_AUDIT_LOGS);
