@@ -58,6 +58,13 @@ interface AppContextType {
   // yang dibuka semua orang tidak ikut menarik seluruh riwayat log.
   activityLogsLoaded: boolean;
   ensureActivityLogsLoaded: () => Promise<void>;
+  // Dipanggil setelah endpoint pembersihan retensi (POST /activityLogs/purge)
+  // berhasil menghapus log secara permanen di server -- menandai cache di
+  // atas sebagai basi (activityLogsLoaded -> false) supaya konsumen manapun
+  // (saat ini hanya BackupRestore.tsx) memuat ulang dari server pada
+  // kesempatan berikutnya, alih-alih diam-diam mengekspor baris yang sudah
+  // tidak ada lagi di database.
+  invalidateActivityLogsCache: () => void;
   notifications: Notification[];
   // Dipakai untuk menghindari race condition (lihat catatan di loadAllData()
   // dan efek generator notifikasi di bawah): true HANYA setelah fetch awal
@@ -1187,6 +1194,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActivityLogsLoaded(true);
     }
   }, [activityLogsLoaded]);
+
+  const invalidateActivityLogsCache = useCallback(() => {
+    setActivityLogsLoaded(false);
+  }, []);
 
   const BUILT_IN_ROLES = ['Admin', 'Majelis', 'Ketua Sektor', 'Operator'];
 
@@ -3189,6 +3200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activityLogs,
       activityLogsLoaded,
       ensureActivityLogsLoaded,
+      invalidateActivityLogsCache,
       notifications,
       notificationsLoaded,
       announcements,

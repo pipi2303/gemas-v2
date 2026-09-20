@@ -52,7 +52,7 @@ import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
 
 export function ActivityLog() {
-  const { currentUser } = useApp();
+  const { currentUser, invalidateActivityLogsCache } = useApp();
   const [activeSection, setActiveSection] = useState<'all' | 'audit_log'>('all');
   const [filterDomain, setFilterDomain] = useState<string>('all');
   const [filterAction, setFilterAction] = useState<string>('all');
@@ -138,6 +138,7 @@ export function ActivityLog() {
       setPurgePreview(null);
       setPurgeVersion(v => v + 1);
       refetchLogs();
+      invalidateActivityLogsCache();
       fetchActivityLogStats().then(setStatsData).catch(() => {});
     } catch (err: any) {
       toast.error(err?.message || 'Gagal membersihkan log aktivitas');
