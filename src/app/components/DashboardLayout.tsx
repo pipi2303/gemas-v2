@@ -316,6 +316,26 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
       ],
     },
     {
+      id: 'diakonia',
+      label: 'Pelayanan Kasih & Doa',
+      icon: HeartHandshake,
+      items: [
+        { id: 'service-requests', label: 'Permohonan Diakonia',   page: 'service-requests', icon: Heart,               badge: pendingServices > 0 ? pendingServices : undefined, badgeColor: '#ef4444' },
+        { id: 'aid-distribution', label: 'Distribusi Bantuan',    page: 'aid-distribution', icon: Gift },
+        { id: 'prayers',          label: 'Pokok & Pergumulan Doa',page: 'prayers',          icon: MessageSquareHeart,  badge: pendingPrayers > 0 ? pendingPrayers : undefined,   badgeColor: '#f59e0b' },
+      ],
+    },
+    {
+      id: 'fasilitas',
+      label: 'Fasilitas & Inventaris',
+      icon: Package,
+      items: [
+        { id: 'assets',           label: 'Manajemen Aset',         page: 'assets',           icon: Package },
+        { id: 'room-booking',     label: 'Manajemen Ruangan',     page: 'room-booking',     icon: DoorOpen },
+        { id: 'resource-library', label: 'Perpustakaan Digital',   page: 'resource-library', icon: Library },
+      ],
+    },
+    {
       id: 'persuratan',
       label: 'Surat Menyurat',
       icon: Mail,
@@ -341,26 +361,6 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
         { id: 'finance-reconciliation', label: 'Rekonsiliasi Bank',  page: 'finance-reconciliation', icon: ArrowLeftRight },
         { id: 'finance-period-closing', label: 'Penutupan Periode',  page: 'finance-period-closing', icon: CalendarCheck },
         { id: 'finance-reports',     label: 'Laporan Keuangan',      page: 'finance-reports',     icon: FileBarChart },
-      ],
-    },
-    {
-      id: 'diakonia',
-      label: 'Pelayanan Kasih & Doa',
-      icon: HeartHandshake,
-      items: [
-        { id: 'service-requests', label: 'Permohonan Diakonia',   page: 'service-requests', icon: Heart,               badge: pendingServices > 0 ? pendingServices : undefined, badgeColor: '#ef4444' },
-        { id: 'aid-distribution', label: 'Distribusi Bantuan',    page: 'aid-distribution', icon: Gift },
-        { id: 'prayers',          label: 'Pokok & Pergumulan Doa',page: 'prayers',          icon: MessageSquareHeart,  badge: pendingPrayers > 0 ? pendingPrayers : undefined,   badgeColor: '#f59e0b' },
-      ],
-    },
-    {
-      id: 'fasilitas',
-      label: 'Fasilitas & Inventaris',
-      icon: Package,
-      items: [
-        { id: 'assets',           label: 'Manajemen Aset',         page: 'assets',           icon: Package },
-        { id: 'room-booking',     label: 'Manajemen Ruangan',     page: 'room-booking',     icon: DoorOpen },
-        { id: 'resource-library', label: 'Perpustakaan Digital',   page: 'resource-library', icon: Library },
       ],
     },
     {
