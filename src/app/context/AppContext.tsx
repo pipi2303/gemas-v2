@@ -91,7 +91,7 @@ interface AppContextType {
   buildingProjects: BuildingProject[];
   addOffering: (offering: Omit<Offering, 'id' | 'createdAt'>) => void;
   updateOffering: (id: string, offering: Partial<Offering>) => void;
-  deleteOffering: (id: string) => void;
+  deleteOffering: (id: string) => Promise<void>;
   markOfferingsDeposited: (updates: { id: string; transactionId: string; depositedAt: string }[]) => void;
   
   // NEW: Modul 4 - Pelayanan Kasih & Diakonia
@@ -2204,26 +2204,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (updated) apiSave('aidDistributions', id, updated);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'AidDistribution', entityId: id, amount: data.amount ?? existing.amount, entityName: existing.recipientName, details: `Bantuan diperbarui — status: ${data.status ?? existing.status}` });
 
-    // Integration (audit gap fix): dana diakonia yang benar-benar disalurkan
-    // sebelumnya tidak pernah tercatat sebagai transaksi keuangan sama sekali --
-    // hanya jadi catatan layanan. Begitu status baru saja pindah ke "Disalurkan"
-    // (dan belum pernah dicatat sebelumnya), catat sebagai beban di jurnal
-    // transaksi lama supaya uang yang keluar dari kas gereja punya jejak akuntansi.
-    if (updated && normAidStatus(data.status) === 'Disalurkan' && normAidStatus(existing?.status) !== 'Disalurkan') {
-      const amount = updated.amount;
-      if (amount && amount > 0) {
-        addFinancialRecord({
-          date: updated.distributedDate || new Date().toISOString().slice(0, 10),
-          type: 'expense',
-          category: 'Pelayanan & Diakonia',
-          amount,
-          description: `Distribusi Bantuan: ${updated.type} — ${updated.recipientName}`,
-          reference: updated.id,
-          recordedBy: currentUser?.name || 'Sistem',
-          recordedById: currentUser?.id || 'sys',
-        });
-      }
-    }
+    // Bug fix (QA pass 2026-09-20): dulu di sini ada "audit gap fix" yang
+    // mencoba mencatat setiap distribusi bantuan yang jadi "Disalurkan" sebagai
+    // entri financialRecords (jurnal transaksi keuangan lama). Tapi collection
+    // financialRecords sudah diblokir permanen di server sejak modul Finance
+    // klasik dipensiunkan (lihat blockDormantFinanceWrite di server/routes/data.ts)
+    // -- jadi panggilan itu SELALU gagal di server, hanya console.warn tanpa
+    // pernah terlihat, dan tidak pernah benar-benar tercatat. Dihapus karena
+    // tidak mungkin berhasil; distribusi bantuan tetap tercatat normal lewat
+    // modul Diakonia sendiri (aidDistributions), hanya tidak lagi dobel-catat
+    // ke jurnal Finance klasik yang sudah tidak aktif.
   };
 
   const deleteAidDistribution = (id: string) => {
@@ -2729,10 +2719,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const deleteOffering = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): pola yang sama seperti deleteUser() sebelum
+  // diperbaiki -- baris persembahan dulu dihapus dari tampilan SEBELUM tahu
+  // hasil dari server (apiRemove bersifat fire-and-forget). Kalau server
+  // menolak (mis. blockNonEditableOfferingWrite karena persembahan ini sudah
+  // disetor ke Finance Add-on / depositedTransactionId terisi), baris tetap
+  // hilang dari layar padahal di database masih ada. Sekarang menunggu hasil
+  // API dulu: tampilan & log aktivitas cuma berubah kalau server benar2
+  // mengonfirmasi berhasil; kalau gagal, error dilempar ke pemanggil
+  // (OfferingsQRIS.tsx) supaya bisa ditampilkan ke pengguna.
+  const deleteOffering = async (id: string) => {
     const off = offerings.find(o => o.id === id);
+    await api.delete(`/api/data/offerings/${id}`);
     setOfferings(offerings.filter(o => o.id !== id));
-    apiRemove('offerings', id);
     if (currentUser && off) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Offering', entityId: id, amount: off.amount, entityName: off.donorName || 'Anonim', details: `Persembahan ${off.type} Rp${off.amount.toLocaleString('id-ID')} dihapus` });
     }

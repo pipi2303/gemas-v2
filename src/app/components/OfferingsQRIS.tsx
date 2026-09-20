@@ -347,9 +347,18 @@ export function OfferingsQRIS() {
     else { addOffering(payload); }
     setShowForm(false); resetForm(); setEditId(null);
   };
-  const handleDelete = (o: Offering) => {
+  const handleDelete = async (o: Offering) => {
+    if (o.depositedTransactionId) {
+      toast.error('Persembahan ini sudah disetor ke Finance Add-on dan tidak bisa dihapus dari sini');
+      return;
+    }
     if (!window.confirm(`Hapus persembahan ${o.type} – ${formatRp(o.amount)}?`)) return;
-    deleteOffering(o.id);
+    try {
+      await deleteOffering(o.id);
+      toast.success('Persembahan berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus persembahan');
+    }
   };
 
   // ── Setor ke Buku Besar (agregasi -> transaksi Finance Add-on) ──────────────
@@ -635,7 +644,12 @@ export function OfferingsQRIS() {
                           <button onMouseDown={e=>e.preventDefault()} onClick={() => openEdit(o)} data-tooltip="Edit" className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[#f0f7fb] transition-colors">
                             <Pencil className="w-3.5 h-3.5 text-blue-500" />
                           </button>
-                          <button onClick={() => handleDelete(o)} data-tooltip="Hapus" className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors">
+                          <button
+                            onClick={() => handleDelete(o)}
+                            disabled={!!o.depositedTransactionId}
+                            data-tooltip={o.depositedTransactionId ? 'Sudah disetor, tidak bisa dihapus' : 'Hapus'}
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${o.depositedTransactionId ? 'opacity-30 cursor-not-allowed' : 'hover:bg-red-50'}`}
+                          >
                             <Trash2 className="w-3.5 h-3.5 text-red-500" />
                           </button>
                         </div>
