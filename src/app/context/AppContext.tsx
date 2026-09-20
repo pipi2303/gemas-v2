@@ -698,42 +698,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     setMasterDataItems(finalMasterData);
 
-    // PettyCash: load dari DB, seed jika kosong
+    // PettyCash: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
+    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy, karena
+    // percobaan simpan ke koleksi ini akan selalu ditolak server (403) dan hanya akan
+    // menampilkan data palsu yang tidak pernah benar-benar tersimpan.
     {
-      const INIT_PC_TOPUPS: PcTopUp[] = [
-        { id: 'tu1', date: '2026-03-01', amount: 3_000_000, source: 'Rekening Operasional (BCA)', description: 'Dana awal kas kecil bulan Maret 2026', approvedBy: 'Majelis Keuangan', createdBy: 'Admin', createdAt: '2026-03-01T08:00:00Z' },
-      ];
-      const INIT_PETTY_CASH: PettyCash[] = [
-        { id: 'pc1',  date: '2026-03-01', category: 'Konsumsi & Snack',    description: 'Snack rapat majelis bulanan',          amount: 185_000, payTo: 'Ibu Sari',       receiptNo: 'KK/001/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-01T09:00:00Z' },
-        { id: 'pc2',  date: '2026-03-02', category: 'ATK & Alat Tulis',    description: 'Pembelian kertas A4 2 rim + tinta',    amount: 245_000, payTo: 'Toko Sinar',     receiptNo: 'KK/002/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-02T10:00:00Z' },
-        { id: 'pc3',  date: '2026-03-03', category: 'Transportasi',        description: 'Ongkos kunjungan diakonia Sektor 1',   amount: 120_000, payTo: 'Pak Hendra',     receiptNo: 'KK/003/III/26', status: 'Lunas',   createdBy: 'Operator', createdAt: '2026-03-03T08:30:00Z' },
-        { id: 'pc4',  date: '2026-03-05', category: 'Kebersihan',          description: 'Sabun, pembersih lantai ruang ibadah', amount: 95_000,  payTo: 'Minimarket',     receiptNo: 'KK/004/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-05T14:00:00Z' },
-        { id: 'pc5',  date: '2026-03-06', category: 'Percetakan',          description: 'Cetak buletin jemaat 200 lembar',      amount: 160_000, payTo: 'Fotokopi Cepat', receiptNo: 'KK/005/III/26', status: 'Lunas',   createdBy: 'Operator', createdAt: '2026-03-06T11:00:00Z' },
-        { id: 'pc6',  date: '2026-03-07', category: 'Perlengkapan Ibadah', description: 'Lilin altar 2 pak + bunga',            amount: 210_000, payTo: 'Toko Bunga',     receiptNo: 'KK/006/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-07T09:30:00Z' },
-        { id: 'pc7',  date: '2026-03-09', category: 'Komunikasi',          description: 'Pulsa internet kantor gereja',         amount: 150_000, payTo: 'Provider XYZ',   receiptNo: 'KK/007/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-09T10:00:00Z' },
-        { id: 'pc8',  date: '2026-03-10', category: 'Konsumsi & Snack',    description: 'Makan siang tim dekorasi kebaktian',   amount: 320_000, payTo: 'Warung Makan',   receiptNo: 'KK/008/III/26', status: 'Lunas',   createdBy: 'Operator', createdAt: '2026-03-10T12:00:00Z' },
-        { id: 'pc9',  date: '2026-03-12', category: 'Transportasi',        description: 'Ongkos kirim undangan ke sektor 2&3',  amount: 80_000,  payTo: 'Pak Budi',       receiptNo: 'KK/009/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-12T08:00:00Z' },
-        { id: 'pc10', date: '2026-03-13', category: 'ATK & Alat Tulis',    description: 'Spidol whiteboard & penghapus',        amount: 75_000,  payTo: 'Toko ATK',       receiptNo: 'KK/010/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-13T09:00:00Z' },
-        { id: 'pc11', date: '2026-03-15', category: 'Perlengkapan Ibadah', description: 'Anggur perjamuan & roti',              amount: 180_000, payTo: 'Supermarket',    receiptNo: 'KK/011/III/26', status: 'Lunas',   createdBy: 'Operator', createdAt: '2026-03-15T10:00:00Z' },
-        { id: 'pc12', date: '2026-03-17', category: 'Kebersihan',          description: 'Cairan pengharum ruangan',             amount: 55_000,  payTo: 'Minimarket',     receiptNo: 'KK/012/III/26', status: 'Lunas',   createdBy: 'Admin',    createdAt: '2026-03-17T14:00:00Z' },
-        { id: 'pc13', date: '2026-03-18', category: 'Percetakan',          description: 'Cetak banner kegiatan paskah',         amount: 280_000, payTo: 'Percetakan Jaya',receiptNo: 'KK/013/III/26', status: 'Pending', createdBy: 'Admin',    createdAt: '2026-03-18T09:00:00Z' },
-        { id: 'pc14', date: '2026-03-20', category: 'Konsumsi & Snack',    description: 'Kopi & teh rapat PA mingguan',         amount: 95_000,  payTo: 'Ibu Tini',       receiptNo: 'KK/014/III/26', status: 'Lunas',   createdBy: 'Operator', createdAt: '2026-03-20T16:00:00Z' },
-        { id: 'pc15', date: '2026-03-22', category: 'Lainnya',             description: 'Biaya parkir & tol kunjungan sosial',  amount: 65_000,  payTo: 'Kas Jalan',      receiptNo: 'KK/015/III/26', status: 'Pending', createdBy: 'Admin',    createdAt: '2026-03-22T10:00:00Z' },
-      ];
-      const pcLoaded = pettyCashLoaded;
-      if (pcLoaded.length > 0) {
-        setPettyCash(pcLoaded);
-      } else {
-        setPettyCash(INIT_PETTY_CASH);
-        INIT_PETTY_CASH.forEach(item => apiSave('pettyCash', item.id, item));
-      }
-      const tuLoaded = pcTopUpsLoaded;
-      if (tuLoaded.length > 0) {
-        setPcTopUps(tuLoaded);
-      } else {
-        setPcTopUps(INIT_PC_TOPUPS);
-        INIT_PC_TOPUPS.forEach(item => apiSave('pettyCashTopUps', item.id, item));
-      }
+      setPettyCash(pettyCashLoaded);
+      setPcTopUps(pcTopUpsLoaded);
     }
 
     // ChurchAssets: load dari DB, seed jika kosong
@@ -820,44 +791,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // BankAccounts: load dari DB, seed jika kosong
+    // BankAccounts: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
+    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy. Finance
+    // Add-on (menu Finance) punya sumber data rekening bank sendiri yang terpisah total
+    // (endpoint /api/v1/finance/bank-accounts), jadi tidak terpengaruh oleh perubahan ini.
     {
-      const loaded = bankAccountsLoaded;
-      if (loaded.length === 0) {
-        const DEFAULTS: BankAccount[] = [
-          { id:'ba1', bankName:'BCA',     accountName:'GPIB Bahtera Kasih - Operasional', accountNumber:'1234-5678-90', balance:87_500_000,  type:'Operasional',  color:'#0050a0', lastUpdated:'2026-03-01' },
-          { id:'ba2', bankName:'BNI',     accountName:'GPIB Bahtera Kasih - Tabungan',    accountNumber:'0987-6543-21', balance:215_000_000, type:'Tabungan',     color:'#ff6600', lastUpdated:'2026-03-01' },
-          { id:'ba3', bankName:'Mandiri', accountName:'GPIB Bahtera Kasih - Pembangunan', accountNumber:'5566-7788-99', balance:143_750_000, type:'Pembangunan',  color:'#003f7c', lastUpdated:'2026-03-01' },
-          { id:'ba4', bankName:'BRI',     accountName:'GPIB Bahtera Kasih - Diakonia',    accountNumber:'1122-3344-55', balance:32_400_000,  type:'Diakonia',     color:'#12a0e1', lastUpdated:'2026-03-01' },
-        ];
-        setBankAccounts(DEFAULTS);
-        DEFAULTS.forEach(a => apiSave('bankAccounts', a.id, a));
-      } else {
-        setBankAccounts(loaded);
-      }
+      setBankAccounts(bankAccountsLoaded);
     }
 
-    // Budgets: load dari DB, seed jika kosong
+    // Budgets: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS di
+    // server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy. Finance
+    // Add-on (menu Finance) punya modul anggaran sendiri yang terpisah total (endpoint
+    // /api/v1/finance/budgets), jadi tidak terpengaruh oleh perubahan ini.
     {
-      const loaded = budgetsLoaded;
-      if (loaded.length === 0) {
-        const DEFAULTS: Budget[] = [
-          { id:'b1',  category:'Persembahan Minggu',  type:'income',  budgeted:180_000_000, year:2026 },
-          { id:'b2',  category:'Persepuluhan',         type:'income',  budgeted:60_000_000,  year:2026 },
-          { id:'b3',  category:'Dana Pembangunan',     type:'income',  budgeted:120_000_000, year:2026 },
-          { id:'b4',  category:'Hibah & Donasi',       type:'income',  budgeted:50_000_000,  year:2026 },
-          { id:'b5',  category:'Gaji & Tunjangan',     type:'expense', budgeted:96_000_000,  year:2026 },
-          { id:'b6',  category:'Operasional Gedung',   type:'expense', budgeted:48_000_000,  year:2026 },
-          { id:'b7',  category:'Pelayanan & Diakonia', type:'expense', budgeted:36_000_000,  year:2026 },
-          { id:'b8',  category:'Kegiatan Kategorial',  type:'expense', budgeted:30_000_000,  year:2026 },
-          { id:'b9',  category:'ATK & Perlengkapan',   type:'expense', budgeted:12_000_000,  year:2026 },
-          { id:'b10', category:'Pemeliharaan Aset',    type:'expense', budgeted:24_000_000,  year:2026 },
-        ];
-        setBudgets(DEFAULTS);
-        DEFAULTS.forEach(b => apiSave('budgets', b.id, b));
-      } else {
-        setBudgets(loaded);
-      }
+      setBudgets(budgetsLoaded);
     }
 
     // LivestreamLinks: load dari DB, mulai kosong jika belum ada
@@ -884,20 +831,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // Liabilities: load dari DB, seed 3 default jika kosong
+    // Liabilities: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
+    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy (percobaan
+    // simpan ke koleksi ini akan selalu ditolak server).
     {
-      const loaded = liabilitiesLoaded;
-      if (loaded.length === 0) {
-        const DEFAULTS: Liability[] = [
-          { id: 'lib1', nama: 'Hutang Usaha & Operasional',       nilai: 14_500_000, kategori: 'Jangka Pendek' },
-          { id: 'lib2', nama: 'Dana Titipan Jemaat',              nilai: 28_750_000, kategori: 'Jangka Pendek' },
-          { id: 'lib3', nama: 'Biaya Yang Masih Harus Dibayar',   nilai:  9_600_000, kategori: 'Jangka Pendek' },
-        ];
-        setLiabilities(DEFAULTS);
-        DEFAULTS.forEach(l => apiSave('liabilities', l.id, l));
-      } else {
-        setLiabilities(loaded);
-      }
+      setLiabilities(liabilitiesLoaded);
     }
 
     // FiscalYearSettings: load dari DB, seed 2 tahun default jika kosong
