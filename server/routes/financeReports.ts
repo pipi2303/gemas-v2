@@ -19,10 +19,13 @@
 //
 // Realisasi Anggaran DIHITUNG LANGSUNG dari finance.transaction_lines
 // (kolom budget_line_id, filter transaksi berstatus POSTED) alih-alih
-// bergantung pada finance.budget_lines.actual_amount — kolom itu memang
-// sengaja tidak disinkronkan otomatis (gap yang didokumentasikan sejak
-// Fase 4), tapi laporan ini tidak membutuhkannya sama sekali karena
-// realisasi dihitung real-time, sama seperti Trial Balance.
+// bergantung pada finance.budget_lines.actual_amount. Kolom actual_amount
+// itu SEKARANG memang sudah disinkronkan otomatis saat posting/reverse
+// (lihat financeTransaction.ts), tapi laporan ini SENGAJA tetap dihitung
+// real-time langsung dari transaction_lines, bukan membaca kolom cache
+// tersebut -- konsisten dengan pola Trial Balance di financeLedger.ts, dan
+// tidak bergantung pada satu titik sinkronisasi tambahan yang bisa saja
+// suatu saat gagal/tertinggal.
 // ============================================================
 
 import { Router, Response } from 'express';

@@ -15,12 +15,16 @@
 // per-aksi via perbandingan user id, berlaku untuk semua role TERMASUK
 // Admin (aturan kontrol keuangan ini sengaja tidak mengikuti bypass Admin
 // yang dipakai requireFinancePermission untuk cek hak akses biasa).
-// Sinkronisasi actual_amount ke budget_lines
-// (kontrol RKA vs realisasi) SENGAJA belum diimplementasikan di sini —
-// aturan bisnisnya (jenis transaksi mana yang mengonsumsi anggaran, dan
-// bagaimana ADJUSTMENT/REVERSAL memengaruhinya) butuh keputusan produk
-// tersendiri, jadi ditunda ke fase Pelaporan/Anggaran berikutnya daripada
-// ditebak di sini.
+// Sinkronisasi actual_amount ke budget_lines (kontrol RKA vs realisasi):
+// diimplementasikan lewat syncBudgetActualAmount() di bawah -- baris
+// transaksi yang dikaitkan opsional ke Baris RKA (budget_line_id) menambah
+// actual_amount saat POSTED dan mengembalikannya saat REVERSED. Arah net
+// dihitung dari normal_balance akun tiap baris (bukan diasumsikan selalu
+// akun Beban) supaya tetap benar untuk akun tipe apa pun yang dikaitkan ke
+// RKA. committed_amount SENGAJA masih belum disentuh -- kapan sebuah
+// transaksi dianggap "committed" sebelum posting (mis. saat APPROVED) butuh
+// keputusan produk tersendiri, jadi tetap ditunda terpisah dari perbaikan
+// actual_amount ini.
 // Status enum finance.transaction_status juga punya nilai REVISION_REQUIRED
 // yang SENGAJA tidak dipakai kode manapun di sini (hanya REJECTED yang aktif
 // dipakai) — alur REJECTED -> (revisi via PUT /:id/revise) -> DRAFT yang
@@ -86,6 +90,32 @@ async function recomputeTotals(client: any, transactionId: string) {
     [transactionId, total_debit, total_credit]
   );
   return { total_debit: Number(total_debit), total_credit: Number(total_credit) };
+}
+
+// ── Sinkronisasi realisasi RKA (actual_amount) ──────────────────────────────
+// Dipanggil dari /:id/post (direction=1, menambah realisasi) dan
+// /:id/reverse (direction=-1, mengembalikan realisasi) untuk baris transaksi
+// yang dikaitkan opsional ke Baris RKA lewat budget_line_id (lihat POST
+// /:id/lines & GET /budgets/lines/lookup). Tanpa ini, available_amount
+// ("sisa anggaran" yang ditampilkan di dropdown Baris RKA pada form
+// Transaksi) selalu sama dengan budget_amount penuh, tidak peduli sudah
+// berapa banyak yang sebenarnya diposting -- berisiko user mengira anggaran
+// masih longgar padahal sudah menipis.
+async function syncBudgetActualAmount(client: any, lines: any[], direction: 1 | -1, updatedBy: string) {
+  for (const line of lines) {
+    if (!line.budget_line_id) continue;
+    const acctRes = await client.query('SELECT normal_balance FROM finance.accounts WHERE id = $1', [line.account_id]);
+    const normalBalance = acctRes.rows[0]?.normal_balance;
+    const rawNet = normalBalance === 'CREDIT'
+      ? Number(line.credit) - Number(line.debit)
+      : Number(line.debit) - Number(line.credit);
+    const net = rawNet * direction;
+    if (net === 0) continue;
+    await client.query(
+      `UPDATE finance.budget_lines SET actual_amount = actual_amount + $2, updated_at = NOW(), updated_by = $3 WHERE id = $1`,
+      [line.budget_line_id, net, updatedBy]
+    );
+  }
 }
 
 // ── Setor ke Buku Besar (deposit Persembahan/QRIS → Finance Add-on) ─────────
@@ -1098,6 +1128,8 @@ router.put('/:id/post', requireApprovalPermission('approve'), async (req: AuthRe
       );
     }
 
+    await syncBudgetActualAmount(client, linesRes.rows, 1, req.user!.userId);
+
     const updated = await client.query(
       `UPDATE finance.transactions SET status = 'POSTED', posted_at = NOW(), posted_by = $3, updated_at = NOW(), updated_by = $3
        WHERE id = $1 AND organization_id = $2 RETURNING *`,
@@ -1188,6 +1220,9 @@ router.put('/:id/reverse', requireApprovalPermission('approve'), async (req: Aut
         ]
       );
     }
+
+    const origTxLinesRes = await client.query('SELECT * FROM finance.transaction_lines WHERE transaction_id = $1', [tx.id]);
+    await syncBudgetActualAmount(client, origTxLinesRes.rows, -1, req.user!.userId);
 
     const updated = await client.query(
       `UPDATE finance.transactions SET status = 'REVERSED', updated_at = NOW(), updated_by = $3

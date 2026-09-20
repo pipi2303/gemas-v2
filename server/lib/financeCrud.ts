@@ -7,10 +7,15 @@
 // MasterDataConfig agar tidak menulis handler Express berulang-ulang
 // untuk pola yang sama persis.
 //
-// Semua endpoint di sini mewajibkan koneksi PostgreSQL asli
-// (requireRealDb) karena tabel `finance.*` adalah tabel relasional
-// sungguhan, bukan koleksi generic /api/data yang punya fallback
-// in-memory yang berarti.
+// Catatan (diperbaiki -- komentar lama menyesatkan): requireRealDb() di
+// bawah ini SEBENARNYA no-op (langsung next()), BUKAN gerbang yang
+// mewajibkan koneksi PostgreSQL asli. Tabel `finance.*` justru punya
+// fallback in-memory yang cukup lengkap (lihat financeInMemory.ts,
+// meng-emulasikan query relasional + join/agregasi) sehingga endpoint
+// di file ini tetap berfungsi penuh walau DATABASE_URL belum diset.
+// Nama fungsi & middleware ini dipertahankan apa adanya (dipakai di
+// banyak route finance) sebagai titik ekstensi kalau suatu saat memang
+// perlu memblokir mode in-memory untuk endpoint tertentu.
 // ============================================================
 
 import { Router, Response, NextFunction } from 'express';
@@ -27,7 +32,8 @@ import { logger } from './logger.js';
 export const FINANCE_ORG = 'gpib-bahtera-kasih';
 
 export function requireRealDb(req: AuthRequest, res: Response, next: NextFunction) {
-  // Dual-mode: Berjalan baik di PostgreSQL asli maupun fallback In-Memory engine
+  // No-op saat ini: dual-mode (Postgres asli maupun fallback In-Memory engine)
+  // sama-sama didukung penuh -- lihat catatan file di atas.
   next();
 }
 

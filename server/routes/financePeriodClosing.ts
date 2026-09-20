@@ -18,9 +18,13 @@
 //   3. Neraca saldo jurnal periode ini balance (total debit = total kredit) —
 //      ini sebenarnya selalu benar berkat CHECK constraint per jurnal,
 //      murni sanity-check tambahan sebelum tutup buku.
-//   4. Review anggaran (RKA) — item MANUAL (dicentang pengguna), karena
-//      sinkronisasi actual_amount anggaran belum diimplementasikan (gap
-//      yang sudah didokumentasikan sejak Fase 4).
+//   4. Review anggaran (RKA) — item MANUAL (dicentang pengguna). finance.
+//      budget_lines.actual_amount SEKARANG sudah disinkronkan otomatis saat
+//      posting/reverse (lihat financeTransaction.ts), tapi checklist ini
+//      tetap sengaja manual -- menutup periode walau ada RKA yang realisasinya
+//      lewat plafon bisa saja sah (pengeluaran darurat yang sudah disetujui
+//      di luar RKA, mis.), jadi tetap butuh judgment manusia, bukan gate
+//      otomatis lolos/gagal berdasarkan angka semata.
 // Periode hanya bisa ditutup kalau ke-4 item di atas terpenuhi.
 //
 // Reopen (CLOSED -> OPEN) sengaja TIDAK memakai aturan segregation-of-duties

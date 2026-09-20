@@ -4,7 +4,7 @@
 // Menyediakan penyimpanan in-memory relasional lengkap untuk seluruh
 // entitas finance.* ketika DATABASE_URL belum terkonfigurasi (mis. di
 // Google AI Studio preview sandbox). Mengisi data awal (seed) realistis
-// GPIB Bahtera Kasih (Bidang I–VI, COA standar, Rekening Kas & Bank,
+// data gereja generik (Bidang I–VI struktur sinodal GPIB, COA standar, Rekening Kas & Bank,
 // Tahun Fiskal 2026–2027 April–Maret, RKA, Voucher & Transaksi contoh)
 // serta mengeksekusi query SQL dengan join & agregasi debit/kredit.
 // ============================================================
@@ -75,7 +75,7 @@ export function initFinanceInMemorySeed() {
   ];
   voucherTypes.forEach(v => { tables.voucher_types[v.id] = v; });
 
-  // 3. Fields (Bidang Pelayanan GPIB Bahtera Kasih)
+  // 3. Fields (Bidang Pelayanan -- struktur Bidang I-VI sinodal GPIB)
   const fields = [
     { id: 'fld_31', organization_id: FINANCE_ORG, code: '31', name: 'Bidang I Teologi & Persidangan Gerejawi (TPG)', description: 'Pelayanan Firman, Liturgi, Musik Gereja & Teologi', is_active: true, created_at: now, created_by: 'system' },
     { id: 'fld_32', organization_id: FINANCE_ORG, code: '32', name: 'Bidang II Pelayanan Kasih & Kesehatan (PELKES)', description: 'Diakonia karitatif & reformatif, tanggap bencana & kesehatan jemaat', is_active: true, created_at: now, created_by: 'system' },
@@ -151,9 +151,9 @@ export function initFinanceInMemorySeed() {
 
   // 8. Bank Accounts
   const bankAccounts = [
-    { id: 'bnk_01', organization_id: FINANCE_ORG, account_id: 'acc_1201', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000456-50-1', account_name: 'GPIB Bahtera Kasih - Kas Operasional', currency: 'IDR', opening_balance: 125000000, current_balance: 132450000, is_active: true, created_at: now, created_by: 'system' },
-    { id: 'bnk_02', organization_id: FINANCE_ORG, account_id: 'acc_1202', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000789-50-2', account_name: 'GPIB Bahtera Kasih - Panitia Pembangunan', currency: 'IDR', opening_balance: 85000000, current_balance: 85000000, is_active: true, created_at: now, created_by: 'system' },
-    { id: 'bnk_03', organization_id: FINANCE_ORG, account_id: 'acc_1203', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000999-50-3', account_name: 'GPIB Bahtera Kasih - Dana Pelayanan Diakonia', currency: 'IDR', opening_balance: 35000000, current_balance: 33500000, is_active: true, created_at: now, created_by: 'system' },
+    { id: 'bnk_01', organization_id: FINANCE_ORG, account_id: 'acc_1201', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000456-50-1', account_name: 'Kas Operasional Jemaat', currency: 'IDR', opening_balance: 125000000, current_balance: 132450000, is_active: true, created_at: now, created_by: 'system' },
+    { id: 'bnk_02', organization_id: FINANCE_ORG, account_id: 'acc_1202', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000789-50-2', account_name: 'Panitia Pembangunan Jemaat', currency: 'IDR', opening_balance: 85000000, current_balance: 85000000, is_active: true, created_at: now, created_by: 'system' },
+    { id: 'bnk_03', organization_id: FINANCE_ORG, account_id: 'acc_1203', bank_name: 'Bank Rakyat Indonesia', bank_code: '002', account_number: '0123-01-000999-50-3', account_name: 'Dana Pelayanan Diakonia Jemaat', currency: 'IDR', opening_balance: 35000000, current_balance: 33500000, is_active: true, created_at: now, created_by: 'system' },
   ];
   bankAccounts.forEach(b => { tables.bank_accounts[b.id] = b; });
 
@@ -211,7 +211,7 @@ export function initFinanceInMemorySeed() {
     organization_id: FINANCE_ORG,
     fiscal_year_id: fyId,
     code: 'RKA-2026-2027',
-    name: 'Rencana Kerja & Anggaran GPIB Bahtera Kasih 2026–2027',
+    name: 'Rencana Kerja & Anggaran Jemaat 2026–2027',
     version: 1,
     status: 'ACTIVE',
     submitted_at: '2026-03-25T10:00:00Z',
