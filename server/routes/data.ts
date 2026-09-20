@@ -82,6 +82,82 @@ async function blockLastAdminRemoval(id: string, newData: Record<string, any> | 
   return null;
 }
 
+// Validasi field wajib untuk users -- sebelumnya koleksi ini SAMA SEKALI TIDAK ADA
+// di runCollectionValidation() (lihat komentar di atas fungsi itu), padahal ini
+// koleksi paling kritis (autentikasi & RBAC seluruh aplikasi). UserManagement.tsx
+// cuma mengandalkan atribut HTML `required` di form -- gampang dilewati lewat
+// panggilan API langsung. `role` sengaja TIDAK dibatasi ke daftar tetap karena bisa
+// berisi nama CustomRole apa saja (lihat allRoleNames di UserManagement.tsx /
+// RolesManagement.tsx), sama seperti prinsip type/value master-data yang sudah
+// diperbaiki di grup Pelayanan Kasih & Doa.
+function validateUserData(data: Record<string, any>): string | null {
+  if (!data.name || typeof data.name !== 'string' || !data.name.trim()) return 'Nama wajib diisi';
+  if (!data.username || typeof data.username !== 'string' || !data.username.trim()) return 'Username wajib diisi';
+  if (!data.password || typeof data.password !== 'string' || !data.password.trim()) return 'Password wajib diisi';
+  if (!data.role || typeof data.role !== 'string' || !data.role.trim()) return 'Role wajib diisi';
+  return null;
+}
+
+// Cegah username duplikat -- sebelumnya TIDAK ADA pengecekan sama sekali. Login
+// (server/routes/auth.ts) memakai `.find()` yang selalu mengambil kecocokan
+// PERTAMA, jadi user kedua dengan username sama jadi tidak bisa login sama sekali
+// tanpa pesan error yang jelas kenapa. Dicek terhadap SEMUA user (bukan cuma yang
+// aktif) supaya tidak ada ambiguitas kalaupun salah satunya nanti diaktifkan lagi.
+async function blockDuplicateUsername(id: string, data: Record<string, any>): Promise<string | null> {
+  const username = typeof data.username === 'string' ? data.username.trim().toLowerCase() : '';
+  if (!username) return null;
+  const allUsers = await getAll<any>('users').catch(() => []);
+  const dup = allUsers.find((u: any) => u.id !== id && typeof u.username === 'string' && u.username.trim().toLowerCase() === username);
+  if (dup) {
+    return `Username "${data.username}" sudah dipakai oleh user lain (${dup.name || dup.username}) -- gunakan username yang berbeda.`;
+  }
+  return null;
+}
+
+// Validasi field wajib untuk customRoles -- sama seperti users, koleksi ini
+// TIDAK ADA sama sekali di runCollectionValidation() sebelumnya.
+function validateCustomRoleData(data: Record<string, any>): string | null {
+  if (!data.name || typeof data.name !== 'string' || !data.name.trim()) return 'Nama role wajib diisi';
+  return null;
+}
+
+// Cegah nama custom role bentrok dengan role bawaan ATAU custom role lain --
+// RolesManagement.tsx sudah mengecek ini, tapi HANYA di klien (bisa dilewati lewat
+// panggilan API langsung ke POST/PUT /api/data/customRoles). allRoleNames di
+// UserManagement.tsx/RolesManagement.tsx menggabungkan role bawaan + customRoles
+// jadi satu daftar datar -- nama yang bentrok bikin lookup role (mis.
+// `customRoles.find(r => r.name === role)`) jadi ambigu.
+const BUILTIN_ROLE_NAMES = ['Admin', 'Majelis', 'Ketua Sektor', 'Operator'];
+
+async function blockDuplicateRoleName(id: string, data: Record<string, any>): Promise<string | null> {
+  const name = typeof data.name === 'string' ? data.name.trim().toLowerCase() : '';
+  if (!name) return null;
+  if (BUILTIN_ROLE_NAMES.some(r => r.toLowerCase() === name)) {
+    return `Nama role "${data.name}" sudah dipakai sebagai role bawaan sistem -- gunakan nama lain.`;
+  }
+  const allRoles = await getAll<any>('customRoles').catch(() => []);
+  const dup = allRoles.find((r: any) => r.id !== id && typeof r.name === 'string' && r.name.trim().toLowerCase() === name);
+  if (dup) {
+    return `Nama role "${data.name}" sudah dipakai oleh role lain -- gunakan nama yang berbeda.`;
+  }
+  return null;
+}
+
+// Validasi field wajib untuk masterData -- koleksi ini menopang dropdown di
+// puluhan halaman (jenis pelayanan, kategori bantuan, kategori aset, dst).
+// MasterData.tsx sebelumnya cuma mengecek `newLabel.trim()` di klien; lewat API
+// langsung, item dengan category/value/label kosong bisa masuk dan merusak
+// tampilan dropdown di halaman-halaman yang memakainya. `category` sengaja TIDAK
+// dibatasi ke daftar MasterDataCategory yang ada di kode supaya validator ini
+// tetap konsisten dengan pola non-enum yang sudah dipakai di seluruh sesi ini
+// (aman walau ada kategori baru ditambahkan lewat perubahan kode di masa depan).
+function validateMasterDataItemData(data: Record<string, any>): string | null {
+  if (!data.category || typeof data.category !== 'string' || !data.category.trim()) return 'Kategori wajib diisi';
+  if (!data.value || typeof data.value !== 'string' || !data.value.trim()) return 'Value wajib diisi';
+  if (!data.label || typeof data.label !== 'string' || !data.label.trim()) return 'Label wajib diisi';
+  return null;
+}
+
 // Ambang retensi minimum untuk endpoint purge di bawah (POST
 // /activityLogs/purge) -- log yang lebih baru dari ini TIDAK PERNAH bisa
 // dihapus lewat purge, berapa pun tanggal yang diminta klien. Ubah angka
@@ -916,6 +992,9 @@ function runCollectionValidation(collection: string, data: Record<string, any>):
   if (collection === 'reminderSettings') return validateReminderSettingData(data);
   if (collection === 'memberNumberingSettings') return validateMemberNumberingSettingData(data);
   if (collection === 'notifications') return validateNotificationData(data);
+  if (collection === 'users') return validateUserData(data);
+  if (collection === 'customRoles') return validateCustomRoleData(data);
+  if (collection === 'masterData') return validateMasterDataItemData(data);
   return null;
 }
 
@@ -1453,6 +1532,13 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
   if (collection === 'users') {
     const lastAdminErr = await blockLastAdminRemoval(id, data);
     if (lastAdminErr) { res.status(403).json({ error: lastAdminErr }); return; }
+    const dupUsernameErr = await blockDuplicateUsername(id, data);
+    if (dupUsernameErr) { res.status(400).json({ error: dupUsernameErr }); return; }
+  }
+
+  if (collection === 'customRoles') {
+    const dupRoleErr = await blockDuplicateRoleName(id, data);
+    if (dupRoleErr) { res.status(400).json({ error: dupRoleErr }); return; }
   }
 
   {
@@ -1571,6 +1657,16 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
   {
     const crossUserErr = blockCrossUserNotificationWrite(collection, data, req.user);
     if (crossUserErr) { res.status(403).json({ error: crossUserErr }); return; }
+  }
+
+  if (collection === 'users') {
+    const dupUsernameErr = await blockDuplicateUsername(id, data);
+    if (dupUsernameErr) { res.status(400).json({ error: dupUsernameErr }); return; }
+  }
+
+  if (collection === 'customRoles') {
+    const dupRoleErr = await blockDuplicateRoleName(id, data);
+    if (dupRoleErr) { res.status(400).json({ error: dupRoleErr }); return; }
   }
 
   // Surat Keluar baru SELALU dibuat sebagai Draft polos — field yang berhubungan
