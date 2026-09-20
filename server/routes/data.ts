@@ -82,10 +82,18 @@ async function blockLastAdminRemoval(id: string, newData: Record<string, any> | 
   return null;
 }
 
+// Ambang retensi minimum untuk endpoint purge di bawah (POST
+// /activityLogs/purge) -- log yang lebih baru dari ini TIDAK PERNAH bisa
+// dihapus lewat purge, berapa pun tanggal yang diminta klien. Ubah angka
+// ini di SATU tempat ini saja kalau kebijakan retensi organisasi berubah.
+const AUDIT_LOG_MIN_RETENTION_DAYS = 365;
+
 // mode 'write': hanya blokir kalau ID-nya SUDAH ADA (edit entri lama) --
 // entri BARU tetap boleh dibuat (ini cara normal logActivity()/recordAuditLog()
 // mencatat, keduanya lewat PUT/POST upsert dengan id baru). mode 'delete': selalu
-// blokir tanpa syarat, tidak ada alasan sah menghapus entri log yang sudah ada.
+// blokir tanpa syarat, tidak ada alasan sah menghapus entri log yang sudah ada
+// SATU PER SATU lewat endpoint DELETE generik -- satu-satunya cara sah
+// menghapus log aktivitas adalah endpoint purge berbasis retensi di bawah.
 async function blockAuditLogTamper(collection: string, id: string, mode: 'write' | 'delete'): Promise<string | null> {
   if (!AUDIT_LOG_COLLECTIONS.has(collection)) return null;
   if (mode === 'delete') {
@@ -991,6 +999,276 @@ async function scopeBySectorForKetuaSektor(collection: string, items: any[], use
   if (!assignedSectorId) return [];
   return items.filter((i: any) => i.sectorId === assignedSectorId);
 }
+
+// ============================================================
+// Activity Log -- filter & stats di server (Perbaikan performa 2026-09-20)
+// ============================================================
+// Sebelumnya ActivityLog.tsx & AuditLog.tsx mengambil SELURUH koleksi
+// activityLogs (append-only, tumbuh tanpa batas, tidak pernah dibersihkan
+// karena diblokir permanen oleh blockAuditLogTamper) ke memori browser
+// lewat ensureActivityLogsLoaded(), lalu memfilter semuanya sendiri di sisi
+// klien setiap kali filter/kata kunci berubah. Endpoint di bawah ini
+// memindahkan filter & pemotongan halaman ke server (masih ambil semua
+// baris dari DB dulu lewat getAll(), lalu difilter+dipotong di Node --
+// BUKAN query SQL baru, konsisten dengan pola getAllPaged() yang sudah ada
+// dan alasan yang sama: skema tabel gemas_store generik (kolom data
+// bertipe TEXT, bukan kolom per field) dan mode fallback in-memory
+// (mockQuery) hanya mengenali pola SQL yang sudah didaftarkan eksplisit)
+// supaya payload yang dikirim ke browser & yang disimpan di state React
+// jauh lebih kecil dan tidak lagi ikut bertumbuh mengikuti seluruh histori.
+//
+// PENTING -- risiko duplikasi yang disengaja: isCriticalAuditEntryServer()/
+// classifyAuditEntryServer()/matchesDomainGroup() di bawah adalah PORTING
+// MANUAL dari fungsi isCriticalAuditEntry()/classifyAuditEntry() di
+// src/app/components/AuditLog.tsx dan logika filter domain di
+// src/app/components/ActivityLog.tsx. Keduanya HARUS diubah bersamaan --
+// kalau salah satu diubah sendirian, klasifikasi kritis/kategori antara
+// hasil query server dan definisi aslinya di klien bisa berbeda.
+
+function isCriticalAuditEntryServer(log: any): boolean {
+  if (log.severity === 'critical') return true;
+  if (log.action === 'Menghapus' || (log.action && String(log.action).toLowerCase().includes('hapus'))) return true;
+  if (log.action === 'Ubah Peran' || log.action === 'Ubah Hak Akses' || log.action === 'Reset Password' || log.action === 'Ubah Status Akun') return true;
+  if (['User', 'CustomRole', 'RolePermission'].includes(log.entityType) && log.action !== 'Login' && log.action !== 'Logout') return true;
+  if (Array.isArray(log.diff) && log.diff.some((d: any) => ['role', 'permissions', 'isActive', 'password'].includes(d.field))) return true;
+
+  const desc = String(log.details || '').toLowerCase();
+  if (desc.includes('peran') || desc.includes('role') || desc.includes('hak akses') || desc.includes('dihapus') || desc.includes('reset kata sandi')) {
+    return true;
+  }
+  return false;
+}
+
+function classifyAuditEntryServer(log: any): 'role_access' | 'deletion' | 'financial_critical' | 'system_critical' {
+  if (log.action === 'Menghapus' || String(log.details || '').toLowerCase().includes('dihapus')) {
+    return 'deletion';
+  }
+  if (
+    log.action === 'Ubah Peran' ||
+    log.action === 'Ubah Hak Akses' ||
+    log.action === 'Ubah Status Akun' ||
+    log.action === 'Reset Password' ||
+    ['User', 'CustomRole', 'RolePermission'].includes(log.entityType) ||
+    (Array.isArray(log.diff) && log.diff.some((d: any) => ['role', 'permissions', 'isActive'].includes(d.field))) ||
+    String(log.details || '').toLowerCase().includes('peran') ||
+    String(log.details || '').toLowerCase().includes('role') ||
+    String(log.details || '').toLowerCase().includes('hak akses')
+  ) {
+    return 'role_access';
+  }
+  if (log.domain === 'Financial' || ['FinancialRecord', 'PettyCash', 'PcTopUp', 'Offering', 'BankAccount', 'Budget', 'Liability'].includes(log.entityType)) {
+    return 'financial_critical';
+  }
+  return 'system_critical';
+}
+
+// Porting dari logika filter domain di ActivityLog.tsx.
+function matchesDomainGroup(log: any, domain: string): boolean {
+  if (log.domain) return log.domain === domain;
+  if (domain === 'Member') return ['Member', 'Family', 'Sector', 'Baptism', 'Sidi', 'Marriage', 'Attestation', 'SectorTransfer'].includes(log.entityType);
+  if (domain === 'Financial') return ['FinancialRecord', 'FinancialCategory', 'Offering', 'PettyCash', 'PcTopUp', 'BankAccount', 'Budget', 'Liability'].includes(log.entityType);
+  if (domain === 'Asset') return ['ChurchAsset', 'AssetMaintenance', 'AssetLoan', 'RoomBooking', 'BuildingProject'].includes(log.entityType);
+  if (domain === 'System') return ['User', 'MasterData'].includes(log.entityType);
+  if (domain === 'Correspondence') return ['OutgoingLetter', 'OutgoingLetterAttachment', 'IncomingLetter', 'IncomingLetterAttachment', 'OrgLetterhead', 'LetterTemplate', 'LetterNumberFormat', 'SignatureAsset'].includes(log.entityType);
+  return true;
+}
+
+function matchesActivityLogSearch(log: any, q: string): boolean {
+  return Boolean(
+    (log.userName && String(log.userName).toLowerCase().includes(q)) ||
+    (log.entityName && String(log.entityName).toLowerCase().includes(q)) ||
+    (log.details && String(log.details).toLowerCase().includes(q)) ||
+    (log.entityType && String(log.entityType).toLowerCase().includes(q)) ||
+    (log.userRole && String(log.userRole).toLowerCase().includes(q)) ||
+    (log.ipAddress && String(log.ipAddress).toLowerCase().includes(q))
+  );
+}
+
+function withinTimeframe(log: any, timeframe: string): boolean {
+  const now = Date.now();
+  const oneDayMs = 24 * 60 * 60 * 1000;
+  const ts = new Date(log.timestamp).getTime();
+  if (timeframe === '24h') return now - ts <= oneDayMs;
+  if (timeframe === '7d') return now - ts <= 7 * oneDayMs;
+  if (timeframe === '30d') return now - ts <= 30 * oneDayMs;
+  return true;
+}
+
+// GET /api/data/activityLogs/stats -- angka ringkasan (total & per-kategori)
+// tanpa perlu mengirim seluruh koleksi ke browser. Dipakai badge/kartu KPI
+// di ActivityLog.tsx & AuditLog.tsx.
+router.get('/activityLogs/stats', requireAuth, requirePermission('activityLogs'), async (req: AuthRequest, res: Response) => {
+  try {
+    const logs = await getAll<any>('activityLogs');
+    const total = logs.length;
+    const sensitiveCount = logs.filter(l => l.severity === 'sensitive' || l.severity === 'critical').length;
+    const memberOps = logs.filter(l => l.domain === 'Member' || ['Member', 'Family', 'Sector', 'Baptism', 'Sidi', 'Marriage', 'Attestation'].includes(l.entityType)).length;
+    const financialOps = logs.filter(l => l.domain === 'Financial' || ['FinancialRecord', 'PettyCash', 'PcTopUp', 'Offering', 'BankAccount', 'Budget', 'Liability'].includes(l.entityType)).length;
+    const assetOps = logs.filter(l => l.domain === 'Asset' || ['ChurchAsset', 'AssetMaintenance', 'AssetLoan', 'RoomBooking', 'BuildingProject'].includes(l.entityType)).length;
+
+    const criticalLogs = logs.filter(isCriticalAuditEntryServer);
+    const roleCount = criticalLogs.filter(l => classifyAuditEntryServer(l) === 'role_access').length;
+    const deletionCount = criticalLogs.filter(l => classifyAuditEntryServer(l) === 'deletion').length;
+    const financialCriticalCount = criticalLogs.filter(l => classifyAuditEntryServer(l) === 'financial_critical').length;
+    const distinctCriticalUsers = new Set(criticalLogs.map(l => l.userName)).size;
+
+    const uniqueUsersMap = new Map<string, string>();
+    logs.forEach(l => { if (l.userId && l.userName) uniqueUsersMap.set(l.userId, l.userName); });
+    const uniqueUsers = Array.from(uniqueUsersMap.entries()).map(([id, name]) => ({ id, name }));
+
+    const uniqueCriticalEntities = Array.from(new Set(criticalLogs.map(l => l.entityType).filter(Boolean))).sort();
+
+    res.json({
+      total, sensitiveCount, memberOps, financialOps, assetOps,
+      criticalTotal: criticalLogs.length, roleCount, deletionCount, financialCriticalCount, distinctCriticalUsers,
+      uniqueUsers, uniqueCriticalEntities,
+    });
+  } catch (err) {
+    logger.error('GET activityLogs/stats', { message: String(err) });
+    res.status(500).json({ error: 'Gagal mengambil ringkasan log aktivitas' });
+  }
+});
+
+// GET /api/data/activityLogs/query -- filter + pagination di server, dipakai
+// ActivityLog.tsx ("Log Aktivitas Sistem") & AuditLog.tsx ("Audit Log
+// Perubahan Kritis"). Tanpa ?page=/&pageSize= mengembalikan SEMUA baris yang
+// cocok filter (dipakai khusus untuk ekspor Excel/PDF, memakai filter yang
+// sama tapi tanpa dipotong per halaman).
+router.get('/activityLogs/query', requireAuth, requirePermission('activityLogs'), async (req: AuthRequest, res: Response) => {
+  try {
+    let logs = await getAll<any>('activityLogs');
+
+    if (req.query.critical === 'true') {
+      logs = logs.filter(isCriticalAuditEntryServer);
+    }
+    const category = req.query.category as string | undefined;
+    if (category && category !== 'all') {
+      logs = logs.filter(l => classifyAuditEntryServer(l) === category);
+    }
+    const domain = req.query.domain as string | undefined;
+    if (domain && domain !== 'all') {
+      logs = logs.filter(l => matchesDomainGroup(l, domain));
+    }
+    const entityType = req.query.entityType as string | undefined;
+    if (entityType && entityType !== 'all') {
+      logs = logs.filter(l => l.entityType === entityType);
+    }
+    const action = req.query.action as string | undefined;
+    if (action && action !== 'all') {
+      logs = logs.filter(l => l.action === action);
+    }
+    const severity = req.query.severity as string | undefined;
+    if (severity && severity !== 'all') {
+      logs = logs.filter(l => (l.severity || 'normal') === severity);
+    }
+    const userId = req.query.userId as string | undefined;
+    if (userId && userId !== 'all') {
+      logs = logs.filter(l => l.userId === userId);
+    }
+    const timeframe = req.query.timeframe as string | undefined;
+    if (timeframe && timeframe !== 'all') {
+      logs = logs.filter(l => withinTimeframe(l, timeframe));
+    }
+    const search = (req.query.search as string | undefined)?.trim().toLowerCase();
+    if (search) {
+      logs = logs.filter(l => matchesActivityLogSearch(l, search));
+    }
+
+    const sortAsc = req.query.sort === 'asc';
+    logs.sort((a: any, b: any) => {
+      const diff = new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      return sortAsc ? -diff : diff;
+    });
+
+    const total = logs.length;
+    const hasPaginationParams = req.query.page !== undefined || req.query.pageSize !== undefined;
+    if (!hasPaginationParams) {
+      res.json({ data: logs, meta: paginationMeta(total, 1, Math.max(total, 1)) });
+      return;
+    }
+    const { page, pageSize } = parsePagination(req, 20, 100);
+    const offset = (page - 1) * pageSize;
+    const items = logs.slice(offset, offset + pageSize);
+    res.json({ data: items, meta: paginationMeta(total, page, pageSize) });
+  } catch (err) {
+    logger.error('GET activityLogs/query', { message: String(err) });
+    res.status(500).json({ error: 'Gagal mengambil data log aktivitas' });
+  }
+});
+
+// POST /api/data/activityLogs/purge -- SATU-SATUNYA cara sah menghapus log
+// aktivitas (blockAuditLogTamper tetap menolak keras hapus per-item lewat
+// endpoint DELETE generik). Hanya Admin, dan hanya log yang SUDAH lebih tua
+// dari AUDIT_LOG_MIN_RETENTION_DAYS -- berapa pun tanggal "before" yang
+// diminta klien, server memaksa mundur ke ambang retensi kalau perlu
+// (effectiveBeforeMs selalu tanggal yang PALING LAMA/konservatif di antara
+// keduanya). dryRun:true hanya menghitung tanpa menghapus (dipakai UI untuk
+// pratinjau sebelum konfirmasi). Purge yang benar-benar terjadi otomatis
+// dicatat sebagai entri log BARU (siapa, kapan, berapa record, rentang
+// tanggal) -- supaya tetap ada jejak bahwa pembersihan terjadi, walau detail
+// log yang dihapus sendiri sudah hilang.
+router.post('/activityLogs/purge', requireAuth, requirePermission('activityLogs'), async (req: AuthRequest, res: Response) => {
+  if (req.user?.role !== 'Admin') {
+    res.status(403).json({ error: 'Hanya Admin yang bisa membersihkan log aktivitas' });
+    return;
+  }
+  try {
+    const beforeRaw = req.body?.before;
+    if (!beforeRaw) {
+      res.status(400).json({ error: 'Tanggal batas (before) wajib diisi' });
+      return;
+    }
+    const requestedBefore = new Date(beforeRaw);
+    if (isNaN(requestedBefore.getTime())) {
+      res.status(400).json({ error: 'Format tanggal tidak valid' });
+      return;
+    }
+    const retentionFloorMs = Date.now() - AUDIT_LOG_MIN_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const effectiveBeforeMs = Math.min(requestedBefore.getTime(), retentionFloorMs);
+    const effectiveBeforeIso = new Date(effectiveBeforeMs).toISOString();
+
+    const logs = await getAll<any>('activityLogs');
+    const toDelete = logs.filter(l => new Date((l as any).timestamp).getTime() < effectiveBeforeMs);
+    const count = toDelete.length;
+
+    if (req.body?.dryRun) {
+      res.json({ count, effectiveBefore: effectiveBeforeIso });
+      return;
+    }
+    if (count === 0) {
+      res.json({ count: 0, effectiveBefore: effectiveBeforeIso });
+      return;
+    }
+
+    for (const log of toDelete) {
+      await remove('activityLogs', (log as any).id);
+    }
+
+    const user = req.user;
+    const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket.remoteAddress || '127.0.0.1';
+    const metaLog = {
+      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+      userId: user?.id || 'system',
+      userName: user?.name || 'Administrator',
+      userRole: user?.role || 'Admin',
+      action: 'Membersihkan Log',
+      domain: 'System',
+      entityType: 'ActivityLog',
+      entityId: `purge-${Date.now()}`,
+      entityName: 'Log Aktivitas',
+      timestamp: new Date().toISOString(),
+      details: `Pembersihan retensi: ${count} log aktivitas sebelum ${new Date(effectiveBeforeMs).toLocaleDateString('id-ID')} dihapus permanen (retensi minimum ${AUDIT_LOG_MIN_RETENTION_DAYS} hari tetap dijaga).`,
+      ipAddress,
+      severity: 'critical' as const,
+    };
+    await upsert('activityLogs', metaLog.id, metaLog);
+
+    res.json({ count, effectiveBefore: effectiveBeforeIso, metaLog });
+  } catch (err) {
+    logger.error('POST activityLogs/purge', { message: String(err) });
+    res.status(500).json({ error: 'Gagal membersihkan log aktivitas' });
+  }
+});
 
 // GET /api/data/:collection
 router.get('/:collection', requireAuth, requirePermission(), async (req: AuthRequest, res: Response) => {

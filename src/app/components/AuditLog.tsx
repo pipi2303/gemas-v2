@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useApp } from '../context/AppContext';
+import React, { useState, useEffect } from 'react';
+import { useActivityLogQuery, fetchAllActivityLogsForExport, fetchActivityLogStats, ActivityLogStats } from '../hooks/useActivityLogQuery';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import {
@@ -104,86 +104,47 @@ export function AuditLog({
   initialCategory = 'all',
   onViewAll,
 }: AuditLogProps) {
-  const { activityLogs, activityLogsLoaded, ensureActivityLogsLoaded } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<AuditCategoryFilter>(initialCategory);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterEntity, setFilterEntity] = useState<string>('all');
   const [filterTimeframe, setFilterTimeframe] = useState<string>('all');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = limit && limit > 0 ? limit : 20;
+  const [statsData, setStatsData] = useState<ActivityLogStats | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
-  // Filter only critical logs
-  const allCriticalLogs = useMemo(() => {
-    return activityLogs.filter(isCriticalAuditEntry);
-  }, [activityLogs]);
+  // Perf fix (2026-09-20): angka ringkasan (kartu KPI) diambil sekali lewat
+  // endpoint stats khusus, bukan dihitung dari seluruh koleksi di browser.
+  useEffect(() => {
+    fetchActivityLogStats().then(setStatsData).catch(() => {});
+  }, []);
 
-  // Statistics
-  const stats = useMemo(() => {
-    const total = allCriticalLogs.length;
-    const roleCount = allCriticalLogs.filter(l => classifyAuditEntry(l) === 'role_access').length;
-    const deletionCount = allCriticalLogs.filter(l => classifyAuditEntry(l) === 'deletion').length;
-    const financialCount = allCriticalLogs.filter(l => classifyAuditEntry(l) === 'financial_critical').length;
-    const distinctUsers = new Set(allCriticalLogs.map(l => l.userName)).size;
+  // Filter berubah -> kembali ke halaman 1 (mode widget/limit selalu di halaman 1).
+  useEffect(() => {
+    if (!limit) setPage(1);
+  }, [selectedCategory, filterEntity, filterTimeframe, searchTerm, limit]);
 
-    return { total, roleCount, deletionCount, financialCount, distinctUsers };
-  }, [allCriticalLogs]);
+  const queryFilters = {
+    critical: true,
+    category: selectedCategory,
+    entityType: filterEntity,
+    timeframe: filterTimeframe,
+    search: searchTerm,
+  };
+  const { data: filteredCriticalLogs, total: filteredTotal, totalPages, loading: logsLoading } = useActivityLogQuery(queryFilters, page, PAGE_SIZE);
 
-  // Filtered dataset
-  const filteredCriticalLogs = useMemo(() => {
-    let list = [...allCriticalLogs];
+  // Statistics (dari endpoint stats -- lihat useEffect fetchActivityLogStats di atas)
+  const stats = {
+    total: statsData?.criticalTotal ?? 0,
+    roleCount: statsData?.roleCount ?? 0,
+    deletionCount: statsData?.deletionCount ?? 0,
+    financialCount: statsData?.financialCriticalCount ?? 0,
+    distinctUsers: statsData?.distinctCriticalUsers ?? 0,
+  };
 
-    // Category Filter
-    if (selectedCategory !== 'all') {
-      list = list.filter(l => classifyAuditEntry(l) === selectedCategory);
-    }
-
-    // Entity Filter
-    if (filterEntity !== 'all') {
-      list = list.filter(l => l.entityType === filterEntity);
-    }
-
-    // Timeframe filter
-    if (filterTimeframe !== 'all') {
-      const now = Date.now();
-      const oneDayMs = 24 * 60 * 60 * 1000;
-      if (filterTimeframe === '24h') {
-        list = list.filter(l => now - new Date(l.timestamp).getTime() <= oneDayMs);
-      } else if (filterTimeframe === '7d') {
-        list = list.filter(l => now - new Date(l.timestamp).getTime() <= 7 * oneDayMs);
-      } else if (filterTimeframe === '30d') {
-        list = list.filter(l => now - new Date(l.timestamp).getTime() <= 30 * oneDayMs);
-      }
-    }
-
-    // Search query
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      list = list.filter(l =>
-        (l.userName && l.userName.toLowerCase().includes(q)) ||
-        (l.entityName && l.entityName.toLowerCase().includes(q)) ||
-        (l.entityType && l.entityType.toLowerCase().includes(q)) ||
-        (l.details && l.details.toLowerCase().includes(q)) ||
-        (l.userRole && l.userRole.toLowerCase().includes(q)) ||
-        (l.ipAddress && l.ipAddress.toLowerCase().includes(q))
-      );
-    }
-
-    // Sort newest first
-    list.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-    if (limit && limit > 0) {
-      return list.slice(0, limit);
-    }
-    return list;
-  }, [allCriticalLogs, selectedCategory, filterEntity, filterTimeframe, searchTerm, limit]);
-
-  // Unique entities for filtering
-  const uniqueEntities = useMemo(() => {
-    const set = new Set<string>();
-    allCriticalLogs.forEach(l => {
-      if (l.entityType) set.add(l.entityType);
-    });
-    return Array.from(set).sort();
-  }, [allCriticalLogs]);
+  // Unique entities for filtering (dari endpoint stats, dibatasi ke entri kritis)
+  const uniqueEntities = statsData?.uniqueCriticalEntities || [];
 
   const formatTimestamp = (timestamp: string) => {
     const d = new Date(timestamp);
@@ -209,8 +170,18 @@ export function AuditLog({
   };
 
   // Export to Excel
-  const exportToExcel = () => {
-    const exportData = filteredCriticalLogs.map((l, i) => ({
+  const exportToExcel = async () => {
+    let exportRows: ActivityLogType[];
+    try {
+      setIsExporting(true);
+      exportRows = await fetchAllActivityLogsForExport(queryFilters);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengambil data untuk diekspor');
+      setIsExporting(false);
+      return;
+    }
+    setIsExporting(false);
+    const exportData = exportRows.map((l, i) => ({
       No: i + 1,
       Waktu: formatTimestamp(l.timestamp),
       'Kategori Audit': classifyAuditEntry(l) === 'role_access' ? 'Perubahan Role / Akses' : classifyAuditEntry(l) === 'deletion' ? 'Penghapusan Data' : 'Finansial / Sistem Kritis',
@@ -232,14 +203,24 @@ export function AuditLog({
   };
 
   // Export to PDF
-  const exportToPDF = () => {
+  const exportToPDF = async () => {
+    let exportRows: ActivityLogType[];
+    try {
+      setIsExporting(true);
+      exportRows = await fetchAllActivityLogsForExport(queryFilters);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengambil data untuk diekspor');
+      setIsExporting(false);
+      return;
+    }
+    setIsExporting(false);
     const doc = new jsPDF('landscape');
     doc.setFontSize(16);
     doc.text('GPIB Jemaat — Laporan Audit Log Perubahan Kritis Sistem', 14, 15);
     doc.setFontSize(9);
-    doc.text(`Waktu cetak: ${new Date().toLocaleString('id-ID')} | Total rekaman kritis: ${filteredCriticalLogs.length}`, 14, 22);
+    doc.text(`Waktu cetak: ${new Date().toLocaleString('id-ID')} | Total rekaman kritis: ${exportRows.length}`, 14, 22);
 
-    const rows = filteredCriticalLogs.map((l, idx) => [
+    const rows = exportRows.map((l, idx) => [
       idx + 1,
       formatTimestamp(l.timestamp),
       `${l.userName} (${l.userRole || 'Admin'})`,
@@ -288,26 +269,25 @@ export function AuditLog({
 
         {/* Action Controls */}
         <div className="flex items-center gap-2">
-          {!activityLogsLoaded && (
-            <button
-              onClick={() => ensureActivityLogsLoaded()}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs"
-            >
+          {logsLoading && (
+            <span className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-500">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               Memuat data
-            </button>
+            </span>
           )}
 
           <button
             onClick={exportToExcel}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors shadow-2xs"
+            disabled={isExporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             Ekspor Excel
           </button>
           <button
             onClick={exportToPDF}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors shadow-2xs"
+            disabled={isExporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FileText className="w-3.5 h-3.5" />
             Ekspor PDF
@@ -463,7 +443,7 @@ export function AuditLog({
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-rose-700" />
             <span className="text-xs font-bold text-slate-800">
-              Daftar Rekaman Audit Kritis ({filteredCriticalLogs.length})
+              Daftar Rekaman Audit Kritis ({filteredTotal})
             </span>
           </div>
           <span className="text-[11px] text-slate-500">
@@ -471,7 +451,7 @@ export function AuditLog({
           </span>
         </div>
 
-        {filteredCriticalLogs.length === 0 ? (
+        {!logsLoading && filteredTotal === 0 ? (
           <div className="text-center py-12 px-4">
             <ShieldCheck className="w-10 h-10 text-emerald-400 mx-auto mb-2" />
             <p className="text-sm font-semibold text-slate-800">Tidak ada rekaman kritis yang ditemukan</p>
@@ -731,6 +711,31 @@ export function AuditLog({
           </div>
         )}
       </Card>
+
+      {/* Pagination Controls */}
+      {!limit && totalPages > 1 && (
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] text-slate-500">
+            Halaman {page} dari {totalPages} &middot; {filteredTotal} rekaman kritis
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+            >
+              Sebelumnya
+            </button>
+            <button
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

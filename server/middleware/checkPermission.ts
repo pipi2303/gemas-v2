@@ -28,13 +28,18 @@ import { logger } from '../lib/logger.js';
 // blockCrossUserNotificationWrite/blockNotificationOwnershipViolation).
 const NO_PAGE_GATING_COLLECTIONS = new Set(['notifications']);
 
-export function requirePermission() {
+export function requirePermission(explicitCollection?: string) {
   return async (req: AuthRequest, res: Response, next: NextFunction) => {
     const role = req.user?.role;
     if (!role) { res.status(401).json({ error: 'Unauthorized' }); return; }
     if (role === 'Admin') { next(); return; }
 
-    const collection = req.params.collection as string;
+    // Perf fix (2026-09-20): endpoint activityLogs/stats & activityLogs/query
+    // di server/routes/data.ts punya path literal (bukan /:collection), jadi
+    // req.params.collection selalu undefined di situ -- tanpa override ini,
+    // fail-closed default di bawah akan menolak (403) SEMUA pengguna
+    // non-Admin ke kedua endpoint baru itu.
+    const collection = explicitCollection || (req.params.collection as string);
     if (collection && NO_PAGE_GATING_COLLECTIONS.has(collection)) { next(); return; }
     if (!collection || !(collection in COLLECTION_PAGE)) {
       logger.warn('Permission denied (collection tidak terdaftar / fail-closed)', {

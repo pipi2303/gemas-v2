@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useActivityLogQuery, fetchAllActivityLogsForExport, fetchActivityLogStats, purgeActivityLogs, ActivityLogStats } from '../hooks/useActivityLogQuery';
 import { useApp } from '../context/AppContext';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
@@ -44,14 +45,14 @@ import {
 } from 'lucide-react';
 import { ActivityLog as ActivityLogType, AuditDiffField } from '../types';
 import { AUDIT_FIELD_LABELS } from '../lib/auditUtils';
-import { AuditLog, isCriticalAuditEntry } from './AuditLog';
+import { AuditLog } from './AuditLog';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
 
 export function ActivityLog() {
-  const { activityLogs, activityLogsLoaded, ensureActivityLogsLoaded } = useApp();
+  const { currentUser } = useApp();
   const [activeSection, setActiveSection] = useState<'all' | 'audit_log'>('all');
   const [filterDomain, setFilterDomain] = useState<string>('all');
   const [filterAction, setFilterAction] = useState<string>('all');
@@ -59,84 +60,105 @@ export function ActivityLog() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedUser, setSelectedUser] = useState<string>('all');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
+  const [statsData, setStatsData] = useState<ActivityLogStats | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [purgeVersion, setPurgeVersion] = useState(0);
+  const [showPurgePanel, setShowPurgePanel] = useState(false);
+  const [purgePreset, setPurgePreset] = useState<'365' | '730' | '1825' | 'custom'>('365');
+  const [purgeCustomDate, setPurgeCustomDate] = useState('');
+  const [purgePreview, setPurgePreview] = useState<{ count: number; effectiveBefore: string } | null>(null);
+  const [isPreviewingPurge, setIsPreviewingPurge] = useState(false);
+  const [isPurging, setIsPurging] = useState(false);
 
-  // activityLogs tidak lagi dimuat otomatis saat boot aplikasi (lihat AppContext) —
-  // ambil seluruh histori sekali saat halaman ini dibuka.
+  // Perf fix (2026-09-20): angka ringkasan (badge/kartu KPI) diambil sekali
+  // lewat endpoint stats khusus, bukan dihitung dari seluruh koleksi di browser.
   useEffect(() => {
-    ensureActivityLogsLoaded();
-  }, [ensureActivityLogsLoaded]);
+    fetchActivityLogStats().then(setStatsData).catch(() => {});
+  }, []);
+
+  // Filter berubah -> selalu kembali ke halaman 1.
+  useEffect(() => {
+    setPage(1);
+  }, [filterDomain, filterAction, filterSeverity, selectedUser, searchTerm]);
+
+  const queryFilters = {
+    domain: filterDomain,
+    action: filterAction,
+    severity: filterSeverity,
+    userId: selectedUser,
+    search: searchTerm,
+  };
+  const { data: filteredLogs, total: filteredTotal, totalPages, loading: logsLoading, refetch: refetchLogs } = useActivityLogQuery(queryFilters, page, PAGE_SIZE);
+
+  // Ambang retensi minimum untuk purge (HARUS sama dengan
+  // AUDIT_LOG_MIN_RETENTION_DAYS di server/routes/data.ts) -- server akan
+  // selalu menolak menghapus log yang lebih baru dari ini, berapa pun
+  // tanggal yang dikirim dari sini, jadi label ini murni informasi UI.
+  const PURGE_MIN_RETENTION_LABEL = '1 tahun';
+
+  const getPurgeBeforeDate = (): string | null => {
+    if (purgePreset === 'custom') {
+      if (!purgeCustomDate) return null;
+      return new Date(purgeCustomDate).toISOString();
+    }
+    const days = parseInt(purgePreset, 10);
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  };
+
+  const handlePurgePreview = async () => {
+    const before = getPurgeBeforeDate();
+    if (!before) {
+      toast.error('Pilih tanggal batas terlebih dahulu');
+      return;
+    }
+    try {
+      setIsPreviewingPurge(true);
+      const result = await purgeActivityLogs(before, true);
+      setPurgePreview(result);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memuat pratinjau pembersihan');
+    } finally {
+      setIsPreviewingPurge(false);
+    }
+  };
+
+  const handlePurgeExecute = async () => {
+    if (!purgePreview || purgePreview.count === 0) return;
+    const beforeLabel = new Date(purgePreview.effectiveBefore).toLocaleDateString('id-ID');
+    const ok = window.confirm(
+      `Anda akan menghapus PERMANEN ${purgePreview.count} log aktivitas sebelum ${beforeLabel}. Tindakan ini TIDAK BISA dibatalkan. Lanjutkan?`
+    );
+    if (!ok) return;
+    try {
+      setIsPurging(true);
+      const result = await purgeActivityLogs(purgePreview.effectiveBefore, false);
+      toast.success(`${result.count} log aktivitas berhasil dihapus`);
+      setPurgePreview(null);
+      setPurgeVersion(v => v + 1);
+      refetchLogs();
+      fetchActivityLogStats().then(setStatsData).catch(() => {});
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal membersihkan log aktivitas');
+    } finally {
+      setIsPurging(false);
+    }
+  };
 
   // Extract unique users
-  const uniqueUsers = useMemo(() => {
-    const userMap = new Map<string, string>();
-    activityLogs.forEach(l => {
-      if (l.userId && l.userName) {
-        userMap.set(l.userId, l.userName);
-      }
-    });
-    return Array.from(userMap.entries()).map(([id, name]) => ({ id, name }));
-  }, [activityLogs]);
+  const uniqueUsers = statsData?.uniqueUsers || [];
 
-  // Summary Metrics
-  const stats = useMemo(() => {
-    const total = activityLogs.length;
-    const sensitiveCount = activityLogs.filter(l => l.severity === 'sensitive' || l.severity === 'critical').length;
-    const memberOps = activityLogs.filter(l => l.domain === 'Member' || ['Member', 'Family', 'Sector', 'Baptism', 'Sidi', 'Marriage', 'Attestation'].includes(l.entityType)).length;
-    const financialOps = activityLogs.filter(l => l.domain === 'Financial' || ['FinancialRecord', 'PettyCash', 'PcTopUp', 'Offering', 'BankAccount', 'Budget', 'Liability'].includes(l.entityType)).length;
-    const assetOps = activityLogs.filter(l => l.domain === 'Asset' || ['ChurchAsset', 'AssetMaintenance', 'AssetLoan', 'RoomBooking', 'BuildingProject'].includes(l.entityType)).length;
+  // Summary Metrics (dari endpoint stats -- lihat useEffect fetchActivityLogStats di atas)
+  const stats = {
+    total: statsData?.total ?? 0,
+    sensitiveCount: statsData?.sensitiveCount ?? 0,
+    memberOps: statsData?.memberOps ?? 0,
+    financialOps: statsData?.financialOps ?? 0,
+    assetOps: statsData?.assetOps ?? 0,
+  };
 
-    return { total, sensitiveCount, memberOps, financialOps, assetOps };
-  }, [activityLogs]);
-
-  const criticalLogsCount = useMemo(() => {
-    return activityLogs.filter(isCriticalAuditEntry).length;
-  }, [activityLogs]);
-
-  const filteredLogs = useMemo(() => {
-    let list = [...activityLogs];
-
-    // Filter by Domain (Member, Financial, Asset, System, etc.)
-    if (filterDomain !== 'all') {
-      list = list.filter(l => {
-        if (l.domain) return l.domain === filterDomain;
-        if (filterDomain === 'Member') return ['Member', 'Family', 'Sector', 'Baptism', 'Sidi', 'Marriage', 'Attestation', 'SectorTransfer'].includes(l.entityType);
-        if (filterDomain === 'Financial') return ['FinancialRecord', 'FinancialCategory', 'Offering', 'PettyCash', 'PcTopUp', 'BankAccount', 'Budget', 'Liability'].includes(l.entityType);
-        if (filterDomain === 'Asset') return ['ChurchAsset', 'AssetMaintenance', 'AssetLoan', 'RoomBooking', 'BuildingProject'].includes(l.entityType);
-        if (filterDomain === 'System') return ['User', 'MasterData'].includes(l.entityType);
-        if (filterDomain === 'Correspondence') return ['OutgoingLetter', 'OutgoingLetterAttachment', 'IncomingLetter', 'IncomingLetterAttachment', 'OrgLetterhead', 'LetterTemplate', 'LetterNumberFormat', 'SignatureAsset'].includes(l.entityType);
-        return true;
-      });
-    }
-
-    // Filter by Action
-    if (filterAction !== 'all') {
-      list = list.filter(l => l.action === filterAction);
-    }
-
-    // Filter by Severity
-    if (filterSeverity !== 'all') {
-      list = list.filter(l => (l.severity || 'normal') === filterSeverity);
-    }
-
-    // Filter by User
-    if (selectedUser !== 'all') {
-      list = list.filter(l => l.userId === selectedUser);
-    }
-
-    // Search keyword
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      list = list.filter(l =>
-        l.userName.toLowerCase().includes(q) ||
-        l.entityName.toLowerCase().includes(q) ||
-        (l.details && l.details.toLowerCase().includes(q)) ||
-        (l.entityType && l.entityType.toLowerCase().includes(q)) ||
-        (l.userRole && l.userRole.toLowerCase().includes(q))
-      );
-    }
-
-    return list.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  }, [activityLogs, filterDomain, filterAction, filterSeverity, selectedUser, searchTerm]);
+  const criticalLogsCount = statsData?.criticalTotal ?? 0;
 
   const getActionIcon = (action: string) => {
     switch (action) {
@@ -220,8 +242,18 @@ export function ActivityLog() {
   };
 
   // Export to Excel
-  const exportToExcel = () => {
-    const dataToExport = filteredLogs.map((l, i) => ({
+  const exportToExcel = async () => {
+    let exportRows: ActivityLogType[];
+    try {
+      setIsExporting(true);
+      exportRows = await fetchAllActivityLogsForExport(queryFilters);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengambil data untuk diekspor');
+      setIsExporting(false);
+      return;
+    }
+    setIsExporting(false);
+    const dataToExport = exportRows.map((l, i) => ({
       No: i + 1,
       Waktu: formatTimestamp(l.timestamp),
       Pengguna: l.userName,
@@ -243,14 +275,24 @@ export function ActivityLog() {
   };
 
   // Export to PDF
-  const exportToPDF = () => {
+  const exportToPDF = async () => {
+    let exportRows: ActivityLogType[];
+    try {
+      setIsExporting(true);
+      exportRows = await fetchAllActivityLogsForExport(queryFilters);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengambil data untuk diekspor');
+      setIsExporting(false);
+      return;
+    }
+    setIsExporting(false);
     const doc = new jsPDF('landscape');
     doc.setFontSize(16);
     doc.text('GPIB Jemaat — Laporan Audit Trail & Akuntabilitas Data', 14, 15);
     doc.setFontSize(9);
-    doc.text(`Dicetak pada: ${new Date().toLocaleString('id-ID')} | Total entri: ${filteredLogs.length}`, 14, 22);
+    doc.text(`Dicetak pada: ${new Date().toLocaleString('id-ID')} | Total entri: ${exportRows.length}`, 14, 22);
 
-    const rows = filteredLogs.map((l, idx) => [
+    const rows = exportRows.map((l, idx) => [
       idx + 1,
       formatTimestamp(l.timestamp),
       `${l.userName} (${l.userRole || 'User'})`,
@@ -276,10 +318,10 @@ export function ActivityLog() {
 
   return (
     <div className="space-y-6">
-      {!activityLogsLoaded && (
+      {logsLoading && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          Memuat seluruh riwayat aktivitas...
+          Memuat log aktivitas...
         </div>
       )}
 
@@ -316,8 +358,92 @@ export function ActivityLog() {
         </button>
       </div>
 
+      {currentUser?.role === 'Admin' && (
+        <Card className="p-4 border-amber-200 bg-amber-50/40 shadow-sm">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-amber-700" />
+              <span className="text-sm font-bold text-amber-900">Retensi & Pembersihan Log</span>
+            </div>
+            <button
+              onClick={() => setShowPurgePanel(v => !v)}
+              className="text-xs font-semibold text-amber-800 hover:underline"
+            >
+              {showPurgePanel ? 'Tutup' : 'Buka'}
+            </button>
+          </div>
+          <p className="text-xs text-amber-700/90 mt-1.5">
+            Log aktivitas tidak bisa dihapus satu per satu (append-only demi integritas audit). Yang tersedia hanya pembersihan retensi: menghapus permanen log yang sudah lebih tua dari {PURGE_MIN_RETENTION_LABEL} — log yang lebih baru dari itu tidak akan pernah bisa dihapus lewat sini, berapa pun periode yang dipilih. Sebaiknya ekspor Excel/PDF dari tab ini dulu sebelum menghapus.
+          </p>
+
+          {showPurgePanel && (
+            <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { v: '365', l: 'Lebih dari 1 tahun' },
+                  { v: '730', l: 'Lebih dari 2 tahun' },
+                  { v: '1825', l: 'Lebih dari 5 tahun' },
+                  { v: 'custom', l: 'Tanggal khusus' },
+                ].map(opt => (
+                  <button
+                    key={opt.v}
+                    onClick={() => { setPurgePreset(opt.v as '365' | '730' | '1825' | 'custom'); setPurgePreview(null); }}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
+                      purgePreset === opt.v
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
+                    }`}
+                  >
+                    {opt.l}
+                  </button>
+                ))}
+              </div>
+
+              {purgePreset === 'custom' && (
+                <input
+                  type="date"
+                  value={purgeCustomDate}
+                  onChange={e => { setPurgeCustomDate(e.target.value); setPurgePreview(null); }}
+                  className="px-3 py-1.5 text-xs border border-amber-300 rounded-lg"
+                />
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={handlePurgePreview}
+                  disabled={isPreviewingPurge || (purgePreset === 'custom' && !purgeCustomDate)}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-white text-amber-800 hover:bg-amber-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isPreviewingPurge ? 'Menghitung...' : 'Pratinjau'}
+                </button>
+
+                {purgePreview && (
+                  <span className="text-xs text-amber-900">
+                    {purgePreview.count > 0 ? (
+                      <>Akan menghapus <strong>{purgePreview.count}</strong> log sebelum {new Date(purgePreview.effectiveBefore).toLocaleDateString('id-ID')}</>
+                    ) : (
+                      'Tidak ada log yang memenuhi kriteria (semua masih dalam masa retensi minimum)'
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {purgePreview && purgePreview.count > 0 && (
+                <button
+                  onClick={handlePurgeExecute}
+                  disabled={isPurging}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isPurging ? 'Menghapus...' : `Hapus ${purgePreview.count} Log Ini Sekarang`}
+                </button>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
       {activeSection === 'audit_log' ? (
-        <AuditLog onViewAll={() => setActiveSection('all')} />
+        <AuditLog key={purgeVersion} onViewAll={() => setActiveSection('all')} />
       ) : (
         <>
           {/* Critical Audit Notification Banner inside General Log */}
@@ -367,14 +493,16 @@ export function ActivityLog() {
         <div className="flex items-center gap-2">
           <button
             onClick={exportToExcel}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors shadow-sm"
+            disabled={isExporting}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             Ekspor Excel
           </button>
           <button
             onClick={exportToPDF}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#144f6b] bg-[#f0ede5] hover:bg-[#e4dfd3] border border-[#144f6b]/20 rounded-xl transition-colors shadow-sm"
+            disabled={isExporting}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#144f6b] bg-[#f0ede5] hover:bg-[#e4dfd3] border border-[#144f6b]/20 rounded-xl transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FileText className="w-3.5 h-3.5" />
             Ekspor PDF
@@ -516,12 +644,12 @@ export function ActivityLog() {
         <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-slate-500" />
-            <span className="text-xs font-bold text-slate-700">Daftar Rekaman Audit ({filteredLogs.length})</span>
+            <span className="text-xs font-bold text-slate-700">Daftar Rekaman Audit ({filteredTotal})</span>
           </div>
           <span className="text-[11px] text-slate-500">Klik baris entri untuk melihat rincian sebelum & sesudah</span>
         </div>
 
-        {filteredLogs.length === 0 ? (
+        {!logsLoading && filteredTotal === 0 ? (
           <div className="text-center py-12 px-4">
             <Info className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-sm font-semibold text-slate-700">Tidak ada catatan audit yang cocok</p>
@@ -679,6 +807,31 @@ export function ActivityLog() {
           </div>
         )}
       </Card>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] text-slate-500">
+            Halaman {page} dari {totalPages} &middot; {filteredTotal} rekaman
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+            >
+              Sebelumnya
+            </button>
+            <button
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      )}
       </>
       )}
     </div>
