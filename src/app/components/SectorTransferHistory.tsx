@@ -569,7 +569,7 @@ export function SectorTransferHistory() {
             <p style={{fontSize:'13px',color:'#64748b',marginBottom:24}}>Permohonan perpindahan sektor <strong>{deleteTarget.memberName}</strong> akan dihapus permanen.</p>
             <div className="flex gap-3">
               <button onClick={()=>setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{borderColor:'#e2e8f0'}}>Batal</button>
-              <button onClick={()=>{deleteSectorTransfer(deleteTarget.id);setDeleteTarget(null);}} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90" style={{background:'#ef4444'}}>Hapus</button>
+              <button onClick={async ()=>{ try { await deleteSectorTransfer(deleteTarget.id); toast.success('Permohonan berhasil dihapus'); setDeleteTarget(null); } catch (err: any) { toast.error(err?.message || 'Gagal menghapus permohonan'); } }} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90" style={{background:'#ef4444'}}>Hapus</button>
             </div>
           </div>
         </div>

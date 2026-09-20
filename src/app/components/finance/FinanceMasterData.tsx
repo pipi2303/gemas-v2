@@ -1250,7 +1250,14 @@ function OfferingCategorySection({ category, entityLabel, checkUsage }: { catego
   };
 
   const applyRename = (item: any, label: string) => { updateMasterDataItem(item.id, { label, value: label }); setEditingId(null); };
-  const applyDelete = (item: any) => { deleteMasterDataItem(item.id); };
+  const applyDelete = async (item: any) => {
+    try {
+      await deleteMasterDataItem(item.id);
+      toast.success('Item berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus item');
+    }
+  };
   const applyToggle = (item: any) => { updateMasterDataItem(item.id, { isActive: !item.isActive }); };
   const applyToggleQris = (item: any) => { updateMasterDataItem(item.id, { isQrisEligible: !item.isQrisEligible }); };
   // Hanya relevan untuk tab Metode Pembayaran -- menandai metode mana yang menampilkan

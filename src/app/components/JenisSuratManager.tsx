@@ -257,7 +257,7 @@ export function JenisSuratManager({
             )}
             <div className="flex gap-3">
               <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{ borderColor: '#e2e8f0' }}>Batal</button>
-              <button onClick={() => { deleteMasterDataItem(deleteTarget.id); setDeleteTarget(null); }} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90" style={{ background: '#ef4444' }}>Hapus</button>
+              <button onClick={async () => { try { await deleteMasterDataItem(deleteTarget.id); toast.success('Item berhasil dihapus'); setDeleteTarget(null); } catch (err: any) { toast.error(err?.message || 'Gagal menghapus item'); } }} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90" style={{ background: '#ef4444' }}>Hapus</button>
             </div>
           </div>
         </div>

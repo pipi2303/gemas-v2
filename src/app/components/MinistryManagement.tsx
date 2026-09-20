@@ -167,10 +167,15 @@ export function MinistryManagement() {
     setEditingId(null);
   };
 
-  const handleDelete = (m: Ministry) => {
-    deleteMinistry(m.id);
-    setShowDeleteConfirm(null);
-    if (selectedMinistry?.id === m.id) { setShowDetail(false); setSelectedMinistry(null); }
+  const handleDelete = async (m: Ministry) => {
+    try {
+      await deleteMinistry(m.id);
+      toast.success('Pelayanan berhasil dihapus');
+      setShowDeleteConfirm(null);
+      if (selectedMinistry?.id === m.id) { setShowDetail(false); setSelectedMinistry(null); }
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus pelayanan');
+    }
   };
 
   const toggleMember = (id: string) => {
@@ -1116,7 +1121,7 @@ export function MinistryManagement() {
                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm hover:bg-[#f2f0ea] transition-colors">
                 Batal
               </button>
-              <button onClick={() => { deleteMinistrySchedule(scheduleDeleteTarget.id); setScheduleDeleteTarget(null); }}
+              <button onClick={async () => { try { await deleteMinistrySchedule(scheduleDeleteTarget.id); toast.success('Jadwal pelayanan berhasil dihapus'); setScheduleDeleteTarget(null); } catch (err: any) { toast.error(err?.message || 'Gagal menghapus jadwal pelayanan'); } }}
                 className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 transition-colors">
                 Hapus
               </button>

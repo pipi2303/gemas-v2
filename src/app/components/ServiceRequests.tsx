@@ -156,8 +156,13 @@ export function ServiceRequestsComponent({ onNavigate }: { onNavigate?: (page: s
       ? `\n\nPERINGATAN: permohonan ini masih tertaut ke data lain:\n${warnLines.join('\n')}\nData tertaut TIDAK ikut terhapus dan referensinya akan jadi yatim (tidak bisa dilacak balik ke permohonan ini).`
       : '';
     if (!window.confirm(`Hapus permohonan:\n\n${request.type} - ${request.requestedBy}${warning}\n\nData tidak dapat dikembalikan.`)) return;
-    deleteServiceRequest(request.id);
-    setIsDetailDialogOpen(false);
+    try {
+      await deleteServiceRequest(request.id);
+      toast.success('Permohonan berhasil dihapus');
+      setIsDetailDialogOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus permohonan');
+    }
   };
 
   const handleStatusChange = (request: ServiceRequest, newStatus: ServiceStatus) => {

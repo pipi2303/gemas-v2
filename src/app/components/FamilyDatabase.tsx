@@ -954,12 +954,16 @@ export function FamilyDatabase() {
   };
 
   const [showMerge, setShowMerge] = useState(false);
-  const handleMergeFamilies = (sourceId: string, targetId: string) => {
+  const handleMergeFamilies = async (sourceId: string, targetId: string) => {
     const sourceFamily = families.find(f => f.id === sourceId);
     const affectedMembers = members.filter(m => m.familyId === sourceId);
     affectedMembers.forEach(m => updateMember(m.id, { familyId: targetId }));
-    deleteFamily(sourceId);
-    toast.success(`Keluarga "${sourceFamily?.headOfFamily || ''}" berhasil digabungkan (${affectedMembers.length} anggota dipindahkan).`);
+    try {
+      await deleteFamily(sourceId);
+      toast.success(`Keluarga "${sourceFamily?.headOfFamily || ''}" berhasil digabungkan (${affectedMembers.length} anggota dipindahkan).`);
+    } catch (err: any) {
+      toast.error(err?.message || `Anggota sudah dipindahkan, tapi keluarga lama "${sourceFamily?.headOfFamily || ''}" gagal dihapus`);
+    }
   };
 
   const [searchQ, setSearchQ] = useState('');
@@ -1438,14 +1442,20 @@ export function FamilyDatabase() {
             <p style={{fontSize:'13px',color:'#64748b',marginBottom:24}}>Data keluarga <strong>{deleteTarget.headOfFamily}</strong> akan dihapus permanen.</p>
             <div className="flex gap-3">
               <button onClick={()=>setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{borderColor:'#e2e8f0'}}>Batal</button>
-              <button onClick={()=>{
+              <button onClick={async ()=>{
                 const membersInFamily = members.filter(m => m.familyId === deleteTarget.id);
                 if (membersInFamily.length > 0) {
                   toast.warning(`Keluarga ini masih memiliki ${membersInFamily.length} anggota. Pindahkan anggota terlebih dahulu.`);
                   setDeleteTarget(null);
                   return;
                 }
-                deleteFamily(deleteTarget.id);setDeleteTarget(null);
+                try {
+                  await deleteFamily(deleteTarget.id);
+                  toast.success('Keluarga berhasil dihapus');
+                  setDeleteTarget(null);
+                } catch (err: any) {
+                  toast.error(err?.message || 'Gagal menghapus keluarga');
+                }
               }} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90" style={{background:'#ef4444'}}>Hapus</button>
             </div>
           </div>

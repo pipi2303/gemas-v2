@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { getModalRootEl } from '../../lib/modalRoot';
@@ -148,8 +149,11 @@ export function NotificationCenter({ isOpen, onClose }: { isOpen: boolean; onClo
     return n.type === filter;
   }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const handleDeleteRead = () => {
-    sanitizedNotifications.filter(n => n.read).forEach(n => deleteNotification(n.id));
+  const handleDeleteRead = async () => {
+    const readOnes = sanitizedNotifications.filter(n => n.read);
+    const results = await Promise.allSettled(readOnes.map(n => deleteNotification(n.id)));
+    const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed > 0) toast.error(`${failed} notifikasi gagal dihapus`);
   };
 
   if (!isOpen) return null;
@@ -363,7 +367,7 @@ export function NotificationCenter({ isOpen, onClose }: { isOpen: boolean; onClo
 
                     {/* Delete button */}
                     <button
-                      onClick={e => { e.stopPropagation(); deleteNotification(notif.id); }}
+                      onClick={async e => { e.stopPropagation(); try { await deleteNotification(notif.id); } catch (err: any) { toast.error(err?.message || 'Gagal menghapus notifikasi'); } }}
                       title="Hapus notifikasi"
                       style={{
                         position: 'absolute', top: 10, right: 10,

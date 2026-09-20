@@ -421,7 +421,13 @@ export function AssetManagement() {
   };
 
   const deleteAsset = async (id: string) => {
-    deleteChurchAsset(id);
+    try {
+      await deleteChurchAsset(id);
+      toast.success('Aset berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus aset');
+      return;
+    }
     // Audit gap fix: sebelumnya menghapus aset TIDAK membersihkan dokumen
     // (assetDocuments, base64) yang sudah diupload untuk aset itu -- jadi
     // dokumen jadi sampah permanen di database, tidak pernah bisa dihapus

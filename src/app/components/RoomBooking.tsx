@@ -103,14 +103,20 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
     updateRoom(r.id, { isActive: !r.isActive });
   };
 
-  const handleDeleteRoom = (r: Room) => {
+  const handleDeleteRoom = async (r: Room) => {
     const usedInBooking = roomBookings.some(b => b.roomName === r.name);
     if (usedInBooking) {
       toast.error(`Ruangan "${r.name}" masih punya riwayat booking -- nonaktifkan saja (bukan hapus) supaya riwayat booking lama tidak kehilangan referensi nama ruangan.`);
       return;
     }
     const confirmDelete = window.confirm(`Hapus ruangan "${r.name}"? Tindakan ini tidak bisa dibatalkan.`);
-    if (confirmDelete) deleteRoom(r.id);
+    if (!confirmDelete) return;
+    try {
+      await deleteRoom(r.id);
+      toast.success('Ruangan berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus ruangan');
+    }
   };
 
   // Fasilitas dari ruangan yang dipilih, fallback ke semua fasilitas unik dari semua ruangan
@@ -331,8 +337,13 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
     );
 
     if (confirmDelete) {
-      deleteRoomBooking(booking.id);
-      setIsDetailDialogOpen(false);
+      try {
+        await deleteRoomBooking(booking.id);
+        toast.success('Booking berhasil dihapus');
+        setIsDetailDialogOpen(false);
+      } catch (err: any) {
+        toast.error(err?.message || 'Gagal menghapus booking');
+      }
     }
   };
 

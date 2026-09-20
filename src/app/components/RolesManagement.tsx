@@ -229,9 +229,13 @@ export function RolesManagement() {
     setShowRoleModal(false);
     toast.success(roleModalMode === 'edit' ? `Role "${name}" diperbarui` : `Role "${name}" ditambahkan`);
   };
-  const handleDeleteCustomRole = (id: string) => {
-    deleteCustomRole(id);
-    toast.success('Role dihapus');
+  const handleDeleteCustomRole = async (id: string) => {
+    try {
+      await deleteCustomRole(id);
+      toast.success('Role dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus role');
+    }
   };
 
   // ── User handlers ──

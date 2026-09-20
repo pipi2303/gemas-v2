@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
 import { useDraggable } from '../../lib/useDraggable';
 import { Card } from './ui/card';
@@ -115,7 +116,16 @@ export function LivestreamReminder() {
   };
 
   const confirmDeleteLink = (id: string) => setDeleteLinkId(id);
-  const doDeleteLink = () => { if (deleteLinkId) { deleteLivestreamLink(deleteLinkId); setDeleteLinkId(null); } };
+  const doDeleteLink = async () => {
+    if (!deleteLinkId) return;
+    try {
+      await deleteLivestreamLink(deleteLinkId);
+      toast.success('Link berhasil dihapus');
+      setDeleteLinkId(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus link');
+    }
+  };
 
   // ── Reminder handlers ───────────────────────────────────────────────────────
   const openAddReminder = () => {
@@ -160,7 +170,16 @@ export function LivestreamReminder() {
   const toggleEnabled = (r: ReminderSetting) => updateReminderSetting(r.id, { enabled: !r.enabled });
 
   const confirmDeleteReminder = (id: string) => setDeleteReminderId(id);
-  const doDeleteReminder = () => { if (deleteReminderId) { deleteReminderSetting(deleteReminderId); setDeleteReminderId(null); } };
+  const doDeleteReminder = async () => {
+    if (!deleteReminderId) return;
+    try {
+      await deleteReminderSetting(deleteReminderId);
+      toast.success('Pengingat berhasil dihapus');
+      setDeleteReminderId(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus pengingat');
+    }
+  };
 
   // Kirim notifikasi in-app nyata (bukan cuma toggle UI) supaya tombol "Test" benar-benar
   // menunjukkan hasil notifikasi di NotificationCenter, dengan link unik per klik agar tidak

@@ -373,7 +373,13 @@ export function ResourceLibrary() {
 
   const handleDelete = async (resource: Resource) => {
     if (!window.confirm(`Hapus materi:\n\n${resource.title}\n\nData tidak dapat dikembalikan.`)) return;
-    deleteResource(resource.id);
+    try {
+      await deleteResource(resource.id);
+      toast.success('Materi berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus materi');
+      return;
+    }
     // Bersihkan juga file fisik (base64) yang tersimpan di resourceFiles, kalau ada
     if (resource.fileId) {
       try {

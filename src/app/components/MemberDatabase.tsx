@@ -2171,10 +2171,16 @@ export function MemberDatabase() {
     setShowForm(false); setSelected(null);
   };
   const deleteBlocked = !!(deleteLinked && (deleteLinked.attestations>0 || deleteLinked.assetsManaged>0 || deleteLinked.assetsBorrowed>0 || deleteLinked.documents>0 || deleteLinked.sacraments>0 || deleteLinked.prayerRequests>0 || deleteLinked.serviceRequests>0 || deleteLinked.aidDistributions>0 || deleteLinked.letters>0));
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
     if (deleteBlocked) { toast.error('Tidak dapat menghapus, masih ada data terkait yang harus diselesaikan terlebih dahulu'); return; }
-    deleteMember(deleteTarget.id); setDeleteTarget(null); setShowDetail(false);
+    try {
+      await deleteMember(deleteTarget.id);
+      toast.success('Jemaat berhasil dihapus');
+      setDeleteTarget(null); setShowDetail(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus jemaat');
+    }
   };
 
   const handleImportMembers = async (

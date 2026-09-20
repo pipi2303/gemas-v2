@@ -195,10 +195,15 @@ export function EventCalendar() {
     setEditingId(null);
   };
 
-  const handleDelete = (e: Event) => {
-    deleteEvent(e.id);
-    if (selectedEvent?.id === e.id) { setShowDetail(false); setSelectedEvent(null); }
-    setShowDeleteConfirm(null);
+  const handleDelete = async (e: Event) => {
+    try {
+      await deleteEvent(e.id);
+      toast.success('Event berhasil dihapus');
+      if (selectedEvent?.id === e.id) { setShowDetail(false); setSelectedEvent(null); }
+      setShowDeleteConfirm(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus event');
+    }
   };
 
   const openDetail = (e: Event) => { setSelectedEvent(e); setShowDetail(true); };

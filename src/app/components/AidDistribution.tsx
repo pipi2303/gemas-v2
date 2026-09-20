@@ -236,7 +236,13 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
       ? `\n\nPERINGATAN: ${linkedLetterCount} Surat Keluar sudah dibuat terkait pengajuan ini. Data tertaut TIDAK ikut terhapus dan referensinya akan jadi yatim (tidak bisa dilacak balik ke pengajuan ini).`
       : '';
     if (!window.confirm(`Hapus pengajuan bantuan:\n\n${aid.type} - ${aid.recipientName}${warning}\n\nData tidak dapat dikembalikan.`)) return;
-    deleteAidDistribution(aid.id);
+    try {
+      await deleteAidDistribution(aid.id);
+      toast.success('Pengajuan bantuan berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus pengajuan bantuan');
+      return;
+    }
     // Audit gap fix: sebelumnya dokumen pendukung (aidDistributionDocuments,
     // mis. bukti transfer) TIDAK PERNAH dibersihkan saat pengajuan induknya
     // dihapus -- jadi jadi sampah base64 permanen, sama seperti bug yang

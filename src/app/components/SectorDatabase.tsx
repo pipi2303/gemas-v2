@@ -768,7 +768,7 @@ export function SectorDatabase() {
                 Batal
               </button>
               <button
-                onClick={()=>{
+                onClick={async ()=>{
                   if (!canManageSector(deleteTarget)) {
                     toast.error('Anda hanya dapat menghapus sektor yang ditugaskan kepada Anda.');
                     setDeleteTarget(null);
@@ -779,8 +779,13 @@ export function SectorDatabase() {
                     toast.warning(`Sektor ini masih memiliki ${membersInSector.length} anggota. Pindahkan anggota terlebih dahulu sebelum menghapus sektor.`);
                     return;
                   }
-                  deleteSector(deleteTarget.id);
-                  setDeleteTarget(null);
+                  try {
+                    await deleteSector(deleteTarget.id);
+                    toast.success('Sektor berhasil dihapus');
+                    setDeleteTarget(null);
+                  } catch (err: any) {
+                    toast.error(err?.message || 'Gagal menghapus sektor');
+                  }
                 }}
                 className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm transition-colors hover:opacity-90"
                 style={{background:'#ef4444'}}>

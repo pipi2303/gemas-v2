@@ -383,10 +383,15 @@ export function LiturgyDigital() {
     setEditingId(null);
   };
 
-  const handleDelete = (l: Liturgy) => {
-    deleteLiturgy(l.id);
-    if (selectedLiturgy?.id === l.id) { setSelectedLiturgy(null); setView('grid'); }
-    setShowDeleteConfirm(null);
+  const handleDelete = async (l: Liturgy) => {
+    try {
+      await deleteLiturgy(l.id);
+      toast.success('Liturgi berhasil dihapus');
+      if (selectedLiturgy?.id === l.id) { setSelectedLiturgy(null); setView('grid'); }
+      setShowDeleteConfirm(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus liturgi');
+    }
   };
 
   const handleExportPDF = (l: Liturgy) => {

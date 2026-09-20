@@ -334,18 +334,30 @@ export function OfferingsQRIS() {
   // ── CRUD handlers ────────────────────────────────────────────────────────────
   const openCreate = () => { resetForm(); setEditId(null); setShowForm(true); };
   const openEdit = (o: Offering) => {
+    if (o.depositedTransactionId) {
+      toast.error('Persembahan ini sudah disetor ke Finance Add-on dan tidak bisa diedit dari sini');
+      return;
+    }
     setEditId(o.id);
     setForm({ date: o.date, type: o.type, amount: o.amount.toString(), paymentMethod: o.paymentMethod, memberId: o.memberId||'', donorName: o.donorName||'', donorPhone: o.donorPhone||'', donorEmail: o.donorEmail||'', description: o.description||'', qrisReference: o.qrisReference||'', qrisCodeId: o.qrisCodeId||'', qrisCodeLabel: o.qrisCodeLabel||'' });
     setMemberSearch(o.memberId ? members.find(m => m.id === o.memberId)?.fullName || '' : '');
     setShowForm(true);
   };
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.amount || parseFloat(form.amount) <= 0) { toast.error('Masukkan jumlah yang valid'); return; }
     const payload = { ...form, amount: parseFloat(form.amount) };
-    if (editId) { updateOffering(editId, payload); }
-    else { addOffering(payload); }
-    setShowForm(false); resetForm(); setEditId(null);
+    try {
+      if (editId) {
+        await updateOffering(editId, payload);
+        toast.success('Persembahan berhasil diperbarui');
+      } else {
+        addOffering(payload);
+      }
+      setShowForm(false); resetForm(); setEditId(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menyimpan persembahan');
+    }
   };
   const handleDelete = async (o: Offering) => {
     if (o.depositedTransactionId) {
@@ -641,7 +653,13 @@ export function OfferingsQRIS() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
-                          <button onMouseDown={e=>e.preventDefault()} onClick={() => openEdit(o)} data-tooltip="Edit" className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[#f0f7fb] transition-colors">
+                          <button
+                            onMouseDown={e=>e.preventDefault()}
+                            onClick={() => openEdit(o)}
+                            disabled={!!o.depositedTransactionId}
+                            data-tooltip={o.depositedTransactionId ? 'Sudah disetor, tidak bisa diedit' : 'Edit'}
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${o.depositedTransactionId ? 'opacity-30 cursor-not-allowed' : 'hover:bg-[#f0f7fb]'}`}
+                          >
                             <Pencil className="w-3.5 h-3.5 text-blue-500" />
                           </button>
                           <button

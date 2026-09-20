@@ -111,10 +111,14 @@ export function AnnouncementManagement() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Yakin ingin menghapus pengumuman ini?')) {
-      deleteAnnouncement(id);
-      toast.success('Pengumuman berhasil dihapus!');
+      try {
+        await deleteAnnouncement(id);
+        toast.success('Pengumuman berhasil dihapus!');
+      } catch (err: any) {
+        toast.error(err?.message || 'Gagal menghapus pengumuman');
+      }
     }
   };
 

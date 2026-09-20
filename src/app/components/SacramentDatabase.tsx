@@ -771,9 +771,14 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
       const proceed = window.confirm(`PERINGATAN: ${linkedLetterCount} Surat Keluar sudah dibuat terkait data ini. Data tertaut TIDAK ikut terhapus dan referensinya akan jadi yatim (tidak bisa dilacak balik). Tetap hapus?`);
       if (!proceed) return;
     }
-    if(tab==='baptism') deleteBaptism(deleteTarget.id);
-    else if(tab==='sidi') deleteSidi(deleteTarget.id);
-    else deleteMarriage(deleteTarget.id);
+    try {
+      if(tab==='baptism') await deleteBaptism(deleteTarget.id);
+      else if(tab==='sidi') await deleteSidi(deleteTarget.id);
+      else await deleteMarriage(deleteTarget.id);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus data');
+      return;
+    }
     // Bersihkan juga dokumen pendukung (base64) yang tersimpan di
     // sacramentDocuments, kalau ada -- sama seperti pola AssetManagement/
     // AidDistribution/ResourceLibrary.

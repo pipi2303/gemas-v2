@@ -200,9 +200,14 @@ export function PrayerRequests() {
                         size="sm"
                         variant="outline"
                         className="text-red-600 border-red-300 hover:bg-red-50"
-                        onClick={() => {
+                        onClick={async () => {
                           if (window.confirm('Hapus pokok doa ini? Data tidak dapat dikembalikan.')) {
-                            deletePrayerRequest(request.id);
+                            try {
+                              await deletePrayerRequest(request.id);
+                              toast.success('Pokok doa berhasil dihapus');
+                            } catch (err: any) {
+                              toast.error(err?.message || 'Gagal menghapus pokok doa');
+                            }
                           }
                         }}
                       >

@@ -314,10 +314,15 @@ export function EWarta() {
     setEditingId(null);
   };
 
-  const handleDelete = (warta: Warta) => {
-    deleteWarta(warta.id);
-    setShowDeleteConfirm(null);
-    if (view === 'detail') setView('grid');
+  const handleDelete = async (warta: Warta) => {
+    try {
+      await deleteWarta(warta.id);
+      toast.success('E-Warta berhasil dihapus');
+      setShowDeleteConfirm(null);
+      if (view === 'detail') setView('grid');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus E-Warta');
+    }
   };
 
   // ── Auto-generate from worship schedule ─────────────────────────────────────

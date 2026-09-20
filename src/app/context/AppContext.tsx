@@ -78,19 +78,19 @@ interface AppContextType {
   liturgies: Liturgy[];
   addWorshipSchedule: (schedule: Omit<WorshipSchedule, 'id' | 'createdAt'>) => void;
   updateWorshipSchedule: (id: string, schedule: Partial<WorshipSchedule>) => void;
-  deleteWorshipSchedule: (id: string) => void;
+  deleteWorshipSchedule: (id: string) => Promise<void>;
   addWarta: (warta: Omit<Warta, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateWarta: (id: string, warta: Partial<Warta>) => void;
-  deleteWarta: (id: string) => void;
+  deleteWarta: (id: string) => Promise<void>;
   addLiturgy: (liturgy: Omit<Liturgy, 'id' | 'createdAt'>) => void;
   updateLiturgy: (id: string, liturgy: Partial<Liturgy>) => void;
-  deleteLiturgy: (id: string) => void;
+  deleteLiturgy: (id: string) => Promise<void>;
   
   // NEW: Modul 3 - Keuangan & Persembahan
   offerings: Offering[];
   buildingProjects: BuildingProject[];
   addOffering: (offering: Omit<Offering, 'id' | 'createdAt'>) => void;
-  updateOffering: (id: string, offering: Partial<Offering>) => void;
+  updateOffering: (id: string, offering: Partial<Offering>) => Promise<void>;
   deleteOffering: (id: string) => Promise<void>;
   markOfferingsDeposited: (updates: { id: string; transactionId: string; depositedAt: string }[]) => void;
   
@@ -120,21 +120,21 @@ interface AppContextType {
   masterDataItems: MasterDataItem[];
   addMasterDataItem: (item: Omit<MasterDataItem, 'id' | 'createdAt'>) => void;
   updateMasterDataItem: (id: string, item: Partial<MasterDataItem>) => void;
-  deleteMasterDataItem: (id: string) => void;
+  deleteMasterDataItem: (id: string) => Promise<void>;
   getMasterDataByCategory: (category: MasterDataCategory) => MasterDataItem[];
   
   // Existing Actions
   addMember: (member: Omit<Member, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateMember: (id: string, member: Partial<Member>) => void;
-  deleteMember: (id: string) => void;
+  deleteMember: (id: string) => Promise<void>;
   
   addFamily: (family: Omit<Family, 'id'> & { id?: string }) => void;
   updateFamily: (id: string, family: Partial<Family>) => void;
-  deleteFamily: (id: string) => void;
+  deleteFamily: (id: string) => Promise<void>;
 
   addSector: (sector: Omit<Sector, 'id' | 'memberCount'>) => void;
   updateSector: (id: string, sector: Partial<Sector>) => void;
-  deleteSector: (id: string) => void;
+  deleteSector: (id: string) => Promise<void>;
   
   addUser: (user: Omit<User, 'id'>) => void;
   updateUser: (id: string, user: Partial<User>) => void;
@@ -142,26 +142,26 @@ interface AppContextType {
   
   addMinistry: (ministry: Omit<Ministry, 'id'>) => void;
   updateMinistry: (id: string, ministry: Partial<Ministry>) => void;
-  deleteMinistry: (id: string) => void;
+  deleteMinistry: (id: string) => Promise<void>;
   
   addEvent: (event: Omit<Event, 'id'>) => void;
   updateEvent: (id: string, event: Partial<Event>) => void;
-  deleteEvent: (id: string) => void;
+  deleteEvent: (id: string) => Promise<void>;
   
   addPrayerRequest: (request: Omit<PrayerRequest, 'id' | 'createdAt'>) => void;
   updatePrayerRequest: (id: string, request: Partial<PrayerRequest>) => void;
-  deletePrayerRequest: (id: string) => void;
+  deletePrayerRequest: (id: string) => Promise<void>;
   
   addAttendance: (attendance: Omit<Attendance, 'id'>) => void;
   
   addNotification: (notification: Omit<Notification, 'id' | 'createdAt'>) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
-  deleteNotification: (id: string) => void;
+  deleteNotification: (id: string) => Promise<void>;
   
   addAnnouncement: (announcement: Omit<Announcement, 'id' | 'createdAt'>) => void;
   updateAnnouncement: (id: string, announcement: Partial<Announcement>) => void;
-  deleteAnnouncement: (id: string) => void;
+  deleteAnnouncement: (id: string) => Promise<void>;
   
   addFinancialRecord: (record: Omit<FinancialRecord, 'id' | 'createdAt'>) => void;
   updateFinancialRecord: (id: string, record: Partial<FinancialRecord>) => void;
@@ -169,40 +169,40 @@ interface AppContextType {
   
   addMinistrySchedule: (schedule: Omit<MinistrySchedule, 'id'>) => void;
   updateMinistrySchedule: (id: string, schedule: Partial<MinistrySchedule>) => void;
-  deleteMinistrySchedule: (id: string) => void;
+  deleteMinistrySchedule: (id: string) => Promise<void>;
   
   // NEW: Baptism, Sidi, Marriage CRUD
   addBaptism: (baptism: Omit<Baptism, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateBaptism: (id: string, baptism: Partial<Baptism>) => void;
-  deleteBaptism: (id: string) => void;
+  deleteBaptism: (id: string) => Promise<void>;
 
   addSidi: (sidi: Omit<Sidi, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateSidi: (id: string, sidi: Partial<Sidi>) => void;
-  deleteSidi: (id: string) => void;
+  deleteSidi: (id: string) => Promise<void>;
 
   addMarriage: (marriage: Omit<Marriage, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateMarriage: (id: string, marriage: Partial<Marriage>) => void;
-  deleteMarriage: (id: string) => void;
+  deleteMarriage: (id: string) => Promise<void>;
 
   // ServiceRequest CRUD
   addServiceRequest: (req: Omit<ServiceRequest, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateServiceRequest: (id: string, req: Partial<ServiceRequest>) => void;
-  deleteServiceRequest: (id: string) => void;
+  deleteServiceRequest: (id: string) => Promise<void>;
 
   // AidDistribution CRUD
   addAidDistribution: (aid: Omit<AidDistribution, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateAidDistribution: (id: string, aid: Partial<AidDistribution>) => void;
-  deleteAidDistribution: (id: string) => void;
+  deleteAidDistribution: (id: string) => Promise<void>;
 
   // Resource CRUD
   addResource: (resource: Omit<Resource, 'id' | 'createdAt'>) => void;
   updateResource: (id: string, resource: Partial<Resource>) => void;
-  deleteResource: (id: string) => void;
+  deleteResource: (id: string) => Promise<void>;
 
   // RoomBooking CRUD
   addRoomBooking: (booking: Omit<RoomBooking, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateRoomBooking: (id: string, booking: Partial<RoomBooking>) => void;
-  deleteRoomBooking: (id: string) => void;
+  deleteRoomBooking: (id: string) => Promise<void>;
 
   // BuildingProject CRUD
   addBuildingProject: (project: Omit<BuildingProject, 'id' | 'createdAt' | 'updatedAt'>) => void;
@@ -234,7 +234,7 @@ interface AppContextType {
   assetLoanHistories: LoanHistoryRecord[];
   addChurchAsset: (asset: Omit<ChurchAsset, 'id' | 'createdAt' | 'updatedAt'>) => ChurchAsset;
   updateChurchAsset: (id: string, data: Partial<ChurchAsset>) => void;
-  deleteChurchAsset: (id: string) => void;
+  deleteChurchAsset: (id: string) => Promise<void>;
   addAssetMaintenance: (rec: Omit<MaintenanceRecord, 'id'>) => void;
   addAssetLoanHistory: (rec: Omit<LoanHistoryRecord, 'id'>) => void;
   updateAssetLoanHistory: (id: string, data: Partial<LoanHistoryRecord>) => void;
@@ -255,13 +255,13 @@ interface AppContextType {
   livestreamLinks: LivestreamLink[];
   addLivestreamLink: (link: Omit<LivestreamLink, 'id'>) => void;
   updateLivestreamLink: (id: string, link: Partial<LivestreamLink>) => void;
-  deleteLivestreamLink: (id: string) => void;
+  deleteLivestreamLink: (id: string) => Promise<void>;
 
   // ReminderSetting CRUD
   reminderSettings: ReminderSetting[];
   addReminderSetting: (r: Omit<ReminderSetting, 'id'>) => void;
   updateReminderSetting: (id: string, r: Partial<ReminderSetting>) => void;
-  deleteReminderSetting: (id: string) => void;
+  deleteReminderSetting: (id: string) => Promise<void>;
 
   liabilities: Liability[];
   addLiability: (l: Omit<Liability, 'id'>) => void;
@@ -276,12 +276,12 @@ interface AppContextType {
   rooms: Room[];
   addRoom: (r: Omit<Room, 'id'>) => void;
   updateRoom: (id: string, r: Partial<Room>) => void;
-  deleteRoom: (id: string) => void;
+  deleteRoom: (id: string) => Promise<void>;
 
   customRoles: CustomRole[];
   addCustomRole: (r: Omit<CustomRole, 'id'>) => void;
   updateCustomRole: (id: string, r: Partial<CustomRole>) => void;
-  deleteCustomRole: (id: string) => void;
+  deleteCustomRole: (id: string) => Promise<void>;
 
   builtinRoleOverrides: BuiltinRoleOverride[];
   upsertBuiltinRoleOverride: (override: BuiltinRoleOverride) => void;
@@ -290,7 +290,7 @@ interface AppContextType {
   addSectorTransfer: (transfer: Omit<SectorTransfer, 'id'>) => void;
   addSectorTransferBatch: (transfers: Omit<SectorTransfer, 'id'>[]) => void;
   updateSectorTransfer: (id: string, transfer: Partial<SectorTransfer>) => void;
-  deleteSectorTransfer: (id: string) => void;
+  deleteSectorTransfer: (id: string) => Promise<void>;
 
   logActivity: (log: Omit<ActivityLog, 'id' | 'timestamp'>) => void;
 
@@ -1289,10 +1289,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteMasterDataItem = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): pola sama seperti deleteUser/deleteOffering --
+  // dulu item master data dihapus dari tampilan SEBELUM tahu hasil server.
+  // Server bisa menolak (blockMasterDataDeletionInUse -- item masih dirujuk
+  // template surat/format nomor/surat keluar/masuk), tapi penolakan itu tidak
+  // pernah sampai ke UI. Sekarang menunggu hasil API dulu.
+  const deleteMasterDataItem = async (id: string) => {
     const existing = masterDataItems.find(m => m.id === id);
+    await api.delete(`/api/data/masterData/${id}`);
     setMasterDataItems(prev => prev.filter(m => m.id !== id));
-    apiRemove('masterData', id);
     if (currentUser && existing) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'MasterData', entityId: id, entityName: existing.label, details: `Master data dihapus — kategori: ${existing.category}` });
     }
@@ -1405,11 +1410,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteMember = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): dulu member dihapus dari tampilan & SEMUA
+  // efek sampingnya (sinkron memberCount sektor/keluarga, cascade hapus
+  // baptis/sidi) langsung dijalankan SEBELUM tahu apakah server mengizinkan
+  // penghapusan member itu sendiri. Kalau server menolak (blockMemberDeletionInUse
+  // -- member masih punya attestasi/aset/dokumen/nikah/doa/pelayanan/bantuan/surat
+  // terkait), member tetap muncul lagi setelah reload, TAPI cascade hapus
+  // baptis/sidi-nya sudah kadung terkirim & bisa saja berhasil di server --
+  // hasilnya data baptis/sidi jemaat itu hilang sungguhan padahal jemaatnya
+  // sendiri gagal terhapus. Sekarang menunggu konfirmasi server dulu untuk
+  // member-nya; cascade & sinkronisasi baru jalan kalau itu benar-benar berhasil.
+  const deleteMember = async (id: string) => {
     const member = members.find(m => m.id === id);
     if (!member) return;
+    await api.delete(`/api/data/members/${id}`);
+
     setMembers(prev => prev.filter(m => m.id !== id));
-    apiRemove('members', id);
 
     // Sync sector.memberCount
     if (member.sectorId) {
@@ -1432,7 +1448,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
     }
 
-    // Cascade delete: hapus data sakramen terkait
+    // Cascade delete: hapus data sakramen terkait (aman dilakukan sekarang
+    // karena penghapusan member sudah dikonfirmasi berhasil oleh server)
     baptisms.filter(b => b.memberId === id).forEach(b => {
       setBaptisms(prev => prev.filter(x => x.id !== b.id));
       apiRemove('baptisms', b.id);
@@ -1473,10 +1490,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteFamily = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): pola sama seperti deleteUser/deleteOffering --
+  // dulu keluarga dihapus dari tampilan SEBELUM tahu hasil server. Server bisa
+  // menolak (blockFamilyDeletionInUse -- keluarga masih punya anggota), tapi
+  // penolakan itu tidak pernah sampai ke UI. Sekarang menunggu hasil API dulu.
+  const deleteFamily = async (id: string) => {
     const fam = families.find(f => f.id === id);
+    await api.delete(`/api/data/families/${id}`);
     setFamilies(families.filter(f => f.id !== id));
-    apiRemove('families', id);
     if (currentUser && fam) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Family', entityId: id, entityName: fam.headOfFamily, details: 'Data keluarga dihapus' });
     }
@@ -1494,9 +1515,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (sec) apiSave('sectors', id, { ...sec, ...sectorData });
   };
 
-  const deleteSector = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): dulu sektor dihapus dari tampilan lalu
+  // LANGSUNG mengosongkan sectorId pada semua member/keluarga terkait --
+  // dan perubahan sectorId itu SUNGGUHAN dikirim & tersimpan ke server
+  // (bukan cuma tampilan). Kalau server menolak hapus sektor (blockSectorDeletionInUse
+  // -- justru karena sektor ini MASIH punya anggota), member/keluarga yang
+  // masih di sektor itu tetap kehilangan keterkaitan sektornya secara permanen
+  // di database, padahal sektornya sendiri gagal terhapus. Sekarang menunggu
+  // konfirmasi server dulu; sinkronisasi sectorId baru jalan kalau penghapusan
+  // sektor benar-benar berhasil.
+  const deleteSector = async (id: string) => {
+    await api.delete(`/api/data/sectors/${id}`);
+
     setSectors(sectors.filter(s => s.id !== id));
-    apiRemove('sectors', id);
     // Clear sectorId pada member dan keluarga yang terkait
     const now = new Date().toISOString();
     setMembers(prev => prev.map(m => {
@@ -1634,10 +1665,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteMinistry = (id: string) => {
+  const deleteMinistry = async (id: string) => {
     const min = ministries.find(m => m.id === id);
+    await api.delete(`/api/data/ministries/${id}`);
     setMinistries(ministries.filter(m => m.id !== id));
-    apiRemove('ministries', id);
     if (currentUser && min) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Ministry', entityId: id, entityName: min.name, details: 'Pelayanan dihapus' });
     }
@@ -1675,9 +1706,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteSectorTransfer = (id: string) => {
+  const deleteSectorTransfer = async (id: string) => {
+    await api.delete(`/api/data/sectorTransfers/${id}`);
     setSectorTransfers(sectorTransfers.filter(t => t.id !== id));
-    apiRemove('sectorTransfers', id);
   };
 
   const addEvent = (eventData: Omit<Event, 'id'>) => {
@@ -1707,10 +1738,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteEvent = (id: string) => {
+  const deleteEvent = async (id: string) => {
     const ev = events.find(e => e.id === id);
+    await api.delete(`/api/data/events/${id}`);
     setEvents(events.filter(e => e.id !== id));
-    apiRemove('events', id);
     if (currentUser && ev) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Event', entityId: id, entityName: ev.title, details: 'Event dihapus' });
     }
@@ -1738,10 +1769,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // role Majelis per matrix default (CRD) sudah punya izin delete untuk
   // modul Pelayanan Kasih & Komunikasi, cuma tidak ada cara memakainya
   // sama sekali dari UI karena fungsinya memang belum pernah dibuat.
-  const deletePrayerRequest = (id: string) => {
+  const deletePrayerRequest = async (id: string) => {
     const existing = prayerRequests.find(r => r.id === id);
+    await api.delete(`/api/data/prayerRequests/${id}`);
     setPrayerRequests(prev => prev.filter(r => r.id !== id));
-    apiRemove('prayerRequests', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'PrayerRequest', entityId: id, entityName: existing.category, details: `Pokok doa dihapus` });
   };
 
@@ -1785,9 +1816,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const deleteNotification = (id: string) => {
+  const deleteNotification = async (id: string) => {
+    await api.delete(`/api/data/notifications/${id}`);
     setNotifications(prev => prev.filter(n => n.id !== id));
-    apiRemove('notifications', id);
   };
 
   const addAnnouncement = (announcementData: Omit<Announcement, 'id' | 'createdAt'>) => {
@@ -1808,10 +1839,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteAnnouncement = (id: string) => {
+  const deleteAnnouncement = async (id: string) => {
     const ann = announcements.find(a => a.id === id);
+    await api.delete(`/api/data/announcements/${id}`);
     setAnnouncements(announcements.filter(a => a.id !== id));
-    apiRemove('announcements', id);
     if (currentUser && ann) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Announcement', entityId: id, entityName: ann.title, details: 'Pengumuman dihapus' });
     }
@@ -1862,10 +1893,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteMinistrySchedule = (id: string) => {
+  const deleteMinistrySchedule = async (id: string) => {
     const sch = ministrySchedules.find(s => s.id === id);
+    await api.delete(`/api/data/ministrySchedules/${id}`);
     setMinistrySchedules(ministrySchedules.filter(s => s.id !== id));
-    apiRemove('ministrySchedules', id);
     if (currentUser && sch) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'MinistrySchedule', entityId: id, entityName: sch.serviceType, details: `Jadwal pelayanan dihapus — ${sch.date}` });
     }
@@ -1958,10 +1989,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteBaptism = (id: string) => {
+  const deleteBaptism = async (id: string) => {
     const baptism = baptisms.find(b => b.id === id);
+    await api.delete(`/api/data/baptisms/${id}`);
     setBaptisms(baptisms.filter(b => b.id !== id));
-    apiRemove('baptisms', id);
     if (currentUser && baptism) {
       logActivity({
         userId: currentUser.id,
@@ -2032,10 +2063,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteSidi = (id: string) => {
+  const deleteSidi = async (id: string) => {
     const sidiItem = sidis.find(s => s.id === id);
+    await api.delete(`/api/data/sidis/${id}`);
     setSidis(sidis.filter(s => s.id !== id));
-    apiRemove('sidis', id);
     if (currentUser && sidiItem) {
       logActivity({
         userId: currentUser.id,
@@ -2098,10 +2129,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteMarriage = (id: string) => {
+  const deleteMarriage = async (id: string) => {
     const marriage = marriages.find(m => m.id === id);
+    await api.delete(`/api/data/marriages/${id}`);
     setMarriages(marriages.filter(m => m.id !== id));
-    apiRemove('marriages', id);
     if (currentUser && marriage) {
       logActivity({
         userId: currentUser.id,
@@ -2172,10 +2203,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'ServiceRequest', entityId: id, entityName: existing.requestedBy, details: `Permohonan layanan diperbarui — ${data.status ?? existing.status}` });
   };
 
-  const deleteServiceRequest = (id: string) => {
+  const deleteServiceRequest = async (id: string) => {
     const existing = serviceRequests.find(r => r.id === id);
+    await api.delete(`/api/data/serviceRequests/${id}`);
     setServiceRequests(prev => prev.filter(r => r.id !== id));
-    apiRemove('serviceRequests', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'ServiceRequest', entityId: id, entityName: existing.requestedBy, details: `Permohonan layanan dihapus — ${existing.type}` });
   };
 
@@ -2216,10 +2247,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // ke jurnal Finance klasik yang sudah tidak aktif.
   };
 
-  const deleteAidDistribution = (id: string) => {
+  const deleteAidDistribution = async (id: string) => {
     const existing = aidDistributions.find(a => a.id === id);
+    await api.delete(`/api/data/aidDistributions/${id}`);
     setAidDistributions(prev => prev.filter(a => a.id !== id));
-    apiRemove('aidDistributions', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'AidDistribution', entityId: id, amount: existing.amount, entityName: existing.recipientName, details: `Bantuan ${existing.type} dihapus` });
   };
 
@@ -2239,10 +2270,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Resource', entityId: id, entityName: existing.title, details: `Materi diperbarui — ${existing.type}` });
   };
 
-  const deleteResource = (id: string) => {
+  const deleteResource = async (id: string) => {
     const existing = resources.find(r => r.id === id);
+    await api.delete(`/api/data/resources/${id}`);
     setResources(prev => prev.filter(r => r.id !== id));
-    apiRemove('resources', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Resource', entityId: id, entityName: existing.title, details: `Materi ${existing.type} dihapus` });
   };
 
@@ -2262,10 +2293,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'RoomBooking', entityId: id, entityName: `${existing.roomName} — ${existing.bookedBy}`, details: `Booking diperbarui — status: ${data.status ?? existing.status}` });
   };
 
-  const deleteRoomBooking = (id: string) => {
+  const deleteRoomBooking = async (id: string) => {
     const existing = roomBookings.find(b => b.id === id);
+    await api.delete(`/api/data/roomBookings/${id}`);
     setRoomBookings(prev => prev.filter(b => b.id !== id));
-    apiRemove('roomBookings', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'RoomBooking', entityId: id, entityName: `${existing.roomName} — ${existing.bookedBy}`, details: `Booking ${existing.date} dihapus` });
   };
 
@@ -2392,10 +2423,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'ChurchAsset', entityId: id, entityName: existing.name, details: `Aset diperbarui — kondisi: ${data.condition ?? existing.condition}` });
   };
 
-  const deleteChurchAsset = (id: string) => {
+  const deleteChurchAsset = async (id: string) => {
     const existing = churchAssets.find(a => a.id === id);
+    await api.delete(`/api/data/churchAssets/${id}`);
     setChurchAssets(prev => prev.filter(a => a.id !== id));
-    apiRemove('churchAssets', id);
     const relatedMaints = assetMaintenances.filter(m => m.assetId === id);
     relatedMaints.forEach(m => apiRemove('assetMaintenances', m.id));
     setAssetMaintenances(prev => prev.filter(m => m.assetId !== id));
@@ -2496,9 +2527,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const deleteLivestreamLink = (id: string) => {
+  const deleteLivestreamLink = async (id: string) => {
+    await api.delete(`/api/data/livestreamLinks/${id}`);
     setLivestreamLinks(prev => prev.filter(l => l.id !== id));
-    apiRemove('livestreamLinks', id);
   };
 
   // ── ReminderSetting CRUD ──────────────────────────────────────────────────────
@@ -2517,9 +2548,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const deleteReminderSetting = (id: string) => {
+  const deleteReminderSetting = async (id: string) => {
+    await api.delete(`/api/data/reminderSettings/${id}`);
     setReminderSettings(prev => prev.filter(r => r.id !== id));
-    apiRemove('reminderSettings', id);
   };
 
   // ── Liability CRUD ────────────────────────────────────────────────────────────
@@ -2588,10 +2619,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Room', entityId: id, entityName: existing.name, details: `Data ruangan diperbarui` });
   };
 
-  const deleteRoom = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): pola sama seperti deleteUser/deleteOffering --
+  // dulu ruangan dihapus dari tampilan SEBELUM tahu hasil server. Server bisa
+  // menolak (blockRoomDeletionWithBookings -- ruangan masih punya riwayat
+  // booking), tapi penolakan itu tidak pernah sampai ke UI. Sekarang menunggu
+  // hasil API dulu.
+  const deleteRoom = async (id: string) => {
     const existing = rooms.find(r => r.id === id);
+    await api.delete(`/api/data/rooms/${id}`);
     setRooms(prev => prev.filter(r => r.id !== id));
-    apiRemove('rooms', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Room', entityId: id, entityName: existing.name, details: `Ruangan dihapus dari daftar` });
   };
 
@@ -2640,10 +2676,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteCustomRole = (id: string) => {
+  const deleteCustomRole = async (id: string) => {
     const existing = customRoles.find(r => r.id === id);
+    await api.delete(`/api/data/customRoles/${id}`);
     setCustomRoles(prev => prev.filter(r => r.id !== id));
-    apiRemove('customRoles', id);
     if (currentUser && existing) {
       logActivity({
         userId: currentUser.id,
@@ -2692,10 +2728,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateOffering = (id: string, offeringData: Partial<Offering>) => {
+  // Bug fix (QA pass 2026-09-20): pola sama seperti deleteOffering() -- dulu
+  // tampilan diperbarui SEBELUM tahu hasil server (apiSave fire-and-forget).
+  // Server menolak PUT untuk persembahan yang sudah disetor ke Finance Add-on
+  // (blockNonEditableOfferingWrite), tapi penolakan itu tidak pernah sampai ke
+  // UI. Sekarang menunggu hasil API dulu; kalau gagal, error dilempar ke
+  // pemanggil (OfferingsQRIS.tsx) supaya bisa ditampilkan ke pengguna.
+  const updateOffering = async (id: string, offeringData: Partial<Offering>) => {
     const off = offerings.find(o => o.id === id);
+    if (off) await api.put(`/api/data/offerings/${id}`, { ...off, ...offeringData });
     setOfferings(offerings.map(o => o.id === id ? { ...o, ...offeringData } : o));
-    if (off) apiSave('offerings', id, { ...off, ...offeringData });
     if (currentUser && off) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Offering', entityId: id, amount: offeringData.amount ?? off.amount, entityName: off.donorName || 'Anonim', details: `Data persembahan diperbarui — ${off.type}` });
     }
@@ -2777,10 +2819,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteWarta = (id: string) => {
+  const deleteWarta = async (id: string) => {
     const warta = wartas.find(w => w.id === id);
+    await api.delete(`/api/data/wartas/${id}`);
     setWartas(wartas.filter(w => w.id !== id));
-    apiRemove('wartas', id);
     if (currentUser && warta) {
       logActivity({
         userId: currentUser.id,
@@ -2832,10 +2874,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteLiturgy = (id: string) => {
+  const deleteLiturgy = async (id: string) => {
     const liturgy = liturgies.find(l => l.id === id);
+    await api.delete(`/api/data/liturgies/${id}`);
     setLiturgies(prev => prev.filter(l => l.id !== id));
-    apiRemove('liturgies', id);
     if (currentUser && liturgy) {
       logActivity({
         userId: currentUser.id,
@@ -2871,10 +2913,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteWorshipSchedule = (id: string) => {
+  const deleteWorshipSchedule = async (id: string) => {
     const ws = worshipSchedules.find(s => s.id === id);
+    await api.delete(`/api/data/worshipSchedules/${id}`);
     setWorshipSchedules(worshipSchedules.filter(s => s.id !== id));
-    apiRemove('worshipSchedules', id);
     if (currentUser && ws) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'WorshipSchedule', entityId: id, entityName: ws.title, details: `Jadwal ibadah dihapus — ${ws.date}` });
     }

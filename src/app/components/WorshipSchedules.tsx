@@ -327,8 +327,14 @@ export function WorshipSchedules() {
     setFormData({ ...EMPTY_FORM });
   };
 
-  const handleDelete = (schedule: WorshipSchedule) => {
-    deleteWorshipSchedule(schedule.id);
+  const handleDelete = async (schedule: WorshipSchedule) => {
+    try {
+      await deleteWorshipSchedule(schedule.id);
+      toast.success('Jadwal ibadah berhasil dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus jadwal ibadah');
+      return;
+    }
     if (currentUser) {
       logActivity({
         userId: currentUser.id,
