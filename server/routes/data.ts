@@ -553,6 +553,24 @@ function validateLetterTemplateData(data: Record<string, any>): string | null {
   return null;
 }
 
+// Audit gap fix (deep-analysis grup Surat Menyurat): letterNumberFormats
+// (Pengaturan Surat Menyurat > Format Nomor) sebelumnya TIDAK ADA validator
+// server sama sekali -- dikonfirmasi lewat smoke test: pola nomor KOSONG bisa
+// disimpan lewat API langsung, lalu generateLetterNumber() (letterNumbers.ts)
+// menghasilkan letterNumber: "" (kosong) untuk surat resmi begitu format itu
+// dipakai -- padahal nomor surat adalah identitas resmi dokumen gereja.
+// resetPeriod AMAN divalidasi terhadap daftar tetap (bukan trap master-data
+// seperti type/value/category di tempat lain) karena union type ini memang
+// ditentukan di level kode (ResetPeriod di letterNumbers.ts), bukan item
+// Master Data yang bisa diedit admin.
+const LETTER_NUMBER_RESET_PERIODS = new Set(['tahunan', 'bulanan', 'tidak_pernah']);
+function validateLetterNumberFormatData(data: Record<string, any>): string | null {
+  if (!data.jenisSuratId || typeof data.jenisSuratId !== 'string' || !data.jenisSuratId.trim()) return 'Jenis surat wajib dipilih';
+  if (!data.pattern || typeof data.pattern !== 'string' || !data.pattern.trim()) return 'Pola nomor surat wajib diisi';
+  if (!data.resetPeriod || !LETTER_NUMBER_RESET_PERIODS.has(data.resetPeriod)) return 'Periode reset nomor surat tidak valid';
+  return null;
+}
+
 // Audit gap fix (Fasilitas & Inventaris): validasi field inti roomBookings,
 // rooms, assets -- sebelumnya TIDAK ADA validator sama sekali untuk
 // ketiganya, baik di PUT maupun POST.
@@ -995,6 +1013,7 @@ function runCollectionValidation(collection: string, data: Record<string, any>):
   if (collection === 'users') return validateUserData(data);
   if (collection === 'customRoles') return validateCustomRoleData(data);
   if (collection === 'masterData') return validateMasterDataItemData(data);
+  if (collection === 'letterNumberFormats') return validateLetterNumberFormatData(data);
   return null;
 }
 
@@ -1018,6 +1037,27 @@ async function blockNonEditableLetterWrite(collection: string, id: string): Prom
   if (!editableStatus) return false;
   const existing = await getOne<any>(collection, id).catch(() => null);
   return !!existing && existing.status !== editableStatus;
+}
+
+// Audit gap fix (deep-analysis grup Surat Menyurat): blockNonEditableLetterWrite()
+// di atas cuma melindungi RECORD SURAT itu sendiri (outgoingLetters/incomingLetters)
+// -- lampirannya (outgoingLetterAttachments/incomingLetterAttachments) TIDAK ikut
+// terkunci, sehingga scan/PDF pendukung surat yang SUDAH DIARSIPKAN (dokumen resmi,
+// bagian jejak audit) masih bisa ditambah/dihapus langsung lewat API, walau tombol
+// upload/hapus lampiran di UI sudah disembunyikan begitu status lewat tahap awal.
+// Dikonfirmasi lewat smoke test langsung sebelum fix ini dibuat.
+const ATTACHMENT_PARENT_LETTER_COLLECTION: Record<string, string> = {
+  outgoingLetterAttachments: 'outgoingLetters',
+  incomingLetterAttachments: 'incomingLetters',
+};
+
+async function blockNonEditableLetterAttachmentWrite(collection: string, letterId: string | undefined): Promise<string | null> {
+  const parentCollection = ATTACHMENT_PARENT_LETTER_COLLECTION[collection];
+  if (!parentCollection || !letterId) return null;
+  const editableStatus = LETTER_EDITABLE_STATUS[parentCollection];
+  const letter = await getOne<any>(parentCollection, letterId).catch(() => null);
+  if (!letter || letter.status === editableStatus) return null;
+  return 'Surat ini sudah diproses lebih lanjut -- lampirannya tidak bisa ditambah/dihapus lagi. Gunakan aksi alur kerja di halaman Surat Keluar/Surat Masuk kalau perlu koreksi.';
 }
 
 // Persembahan (`offerings`) yang sudah "Setor ke Buku Besar" (lihat
@@ -1548,6 +1588,12 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
     if (ownershipErr) { res.status(403).json({ error: ownershipErr }); return; }
   }
 
+  if (collection === 'outgoingLetterAttachments' || collection === 'incomingLetterAttachments') {
+    const existingAtt = await getOne<any>(collection, id).catch(() => null);
+    const attachErr = await blockNonEditableLetterAttachmentWrite(collection, existingAtt?.letterId);
+    if (attachErr) { res.status(403).json({ error: attachErr }); return; }
+  }
+
   if (await blockNonEditableLetterWrite(collection, id)) {
     res.status(403).json({ error: 'Surat ini sudah diproses lebih lanjut dan tidak bisa diedit langsung — gunakan aksi alur kerja di halaman Surat Keluar/Surat Masuk' });
     return;
@@ -1669,6 +1715,11 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
     if (dupRoleErr) { res.status(400).json({ error: dupRoleErr }); return; }
   }
 
+  if (collection === 'outgoingLetterAttachments' || collection === 'incomingLetterAttachments') {
+    const attachErr = await blockNonEditableLetterAttachmentWrite(collection, data.letterId);
+    if (attachErr) { res.status(403).json({ error: attachErr }); return; }
+  }
+
   // Surat Keluar baru SELALU dibuat sebagai Draft polos — field yang berhubungan
   // dengan tahap lanjut (nomor surat, checked/signed/sent/archived by&at, PDF final)
   // hanya boleh terisi lewat endpoint transisi khusus, tidak lewat create generik ini,
@@ -1752,6 +1803,12 @@ router.delete('/:collection/:id', requireAuth, requirePermission(), async (req: 
   if (await blockNonEditableLetterWrite(collection, id)) {
     res.status(403).json({ error: 'Surat ini sudah diproses lebih lanjut dan tidak bisa dihapus langsung — gunakan aksi alur kerja di halaman Surat Keluar/Surat Masuk' });
     return;
+  }
+
+  if (collection === 'outgoingLetterAttachments' || collection === 'incomingLetterAttachments') {
+    const existingAtt = await getOne<any>(collection, id).catch(() => null);
+    const attachErr = await blockNonEditableLetterAttachmentWrite(collection, existingAtt?.letterId);
+    if (attachErr) { res.status(403).json({ error: attachErr }); return; }
   }
 
   if (await blockNonEditableOfferingWrite(collection, id)) {

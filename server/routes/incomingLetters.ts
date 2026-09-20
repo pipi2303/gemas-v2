@@ -171,6 +171,14 @@ router.put('/:id/disposisikan', requireAuth, async (req: AuthRequest, res: Respo
     const users = await getAll<any>('users').catch(() => []);
     const assignee = users.find((u: any) => u.id === assignedToUserId);
     if (!assignee) { res.status(400).json({ error: 'Staf yang dipilih tidak ditemukan' }); return; }
+    // Audit gap fix (deep-analysis grup Surat Menyurat): sebelumnya tidak ada
+    // pengecekan status aktif staf yang didisposisikan -- surat bisa "nyangkut"
+    // ditugaskan ke staf yang sudah dinonaktifkan (tidak bisa login sama sekali
+    // untuk menindaklanjuti), tanpa peringatan apa pun saat disposisi dibuat.
+    if (assignee.isActive === false) {
+      res.status(400).json({ error: `Staf "${assignee.name || assignee.username}" sudah dinonaktifkan -- pilih staf lain yang masih aktif.` });
+      return;
+    }
 
     const now = new Date().toISOString();
     const disposisi: IncomingLetterDisposition = {
