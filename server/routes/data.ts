@@ -645,6 +645,33 @@ async function blockSectorDeletionInUse(id: string): Promise<string | null> {
   return null;
 }
 
+// Audit gap fix (QA pass 2026-09-20, smoke test Fasilitas & Inventaris): hapus
+// aset sebelumnya tidak dijaga sama sekali -- aset yang sedang dipinjam aktif
+// (LoanHistoryRecord.status === 'Aktif') atau punya pemeliharaan yang belum
+// tuntas (MaintenanceRecord.result 'Perlu Tindak Lanjut'/'Dalam Proses') bisa
+// dihapus begitu saja, membuat riwayat itu yatim (assetId-nya menunjuk ke
+// aset yang sudah tidak ada) dan peminjaman aktifnya jadi tidak pernah bisa
+// "dikembalikan" resmi lagi. Riwayat yang SUDAH selesai (Dikembalikan/
+// Terlambat/Selesai) sengaja TIDAK diblokir -- sama seperti guard family/
+// sector/ministry lain, cuma relasi yang masih aktif yang dicegah, riwayat
+// lama tetap boleh jadi jejak audit yatim yang harmless (UI sudah defensif
+// terhadap asset yang tidak ditemukan).
+async function blockAssetDeletionInUse(id: string): Promise<string | null> {
+  const asset = await getOne<any>('churchAssets', id).catch(() => null);
+  if (!asset) return null;
+  const loans = await getAll<any>('assetLoanHistories').catch(() => []);
+  const activeLoan = (loans || []).find((h: any) => h.assetId === id && h.status === 'Aktif');
+  if (activeLoan) {
+    return `Aset "${asset.name}" masih dalam status dipinjam oleh ${activeLoan.borrowedByName || 'seseorang'} -- catat pengembaliannya terlebih dahulu sebelum menghapus aset ini.`;
+  }
+  const maints = await getAll<any>('assetMaintenances').catch(() => []);
+  const pendingCount = (maints || []).filter((m: any) => m.assetId === id && (m.result === 'Perlu Tindak Lanjut' || m.result === 'Dalam Proses')).length;
+  if (pendingCount > 0) {
+    return `Aset "${asset.name}" masih punya ${pendingCount} catatan pemeliharaan yang belum tuntas -- selesaikan pemeliharaannya terlebih dahulu sebelum menghapus aset ini.`;
+  }
+  return null;
+}
+
 // Audit gap fix (QA pass 2026-09-20, smoke test Peribadahan & Kegiatan):
 // ministries sebelumnya tidak punya guard penghapusan sama sekali -- dibuktikan
 // langsung: menghapus komisi yang masih punya ministrySchedule (jadwal
@@ -1659,6 +1686,11 @@ router.delete('/:collection/:id', requireAuth, requirePermission(), async (req: 
   if (collection === 'ministries') {
     const ministryErr = await blockMinistryDeletionInUse(id);
     if (ministryErr) { res.status(403).json({ error: ministryErr }); return; }
+  }
+
+  if (collection === 'churchAssets' || collection === 'assets') {
+    const assetErr = await blockAssetDeletionInUse(id);
+    if (assetErr) { res.status(403).json({ error: assetErr }); return; }
   }
 
   if (collection === 'masterData') {

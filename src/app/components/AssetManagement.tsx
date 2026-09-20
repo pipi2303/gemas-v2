@@ -2826,7 +2826,7 @@ export function AssetManagement() {
             </div>
             <h2 style={{ fontSize:15,fontWeight:800,color:'#0f172a',textAlign:'center',marginBottom:4 }}>Hapus Aset?</h2>
             <p style={{ fontSize:12,color:'#64748b',textAlign:'center',marginBottom:20 }}>
-              Aset "<strong>{assets.find(a=>a.id===deleteConfirmId)?.name}</strong>" dan seluruh riwayat pemeliharaannya akan dihapus permanen.
+              Aset "<strong>{assets.find(a=>a.id===deleteConfirmId)?.name}</strong>" akan dihapus permanen beserta dokumen pendukung yang diupload. Riwayat peminjaman & pemeliharaan yang sudah selesai tetap tersimpan sebagai jejak audit (tidak ikut terhapus).
             </p>
             <div className="flex gap-2">
               <button onClick={()=>setDeleteConfirmId(null)} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
