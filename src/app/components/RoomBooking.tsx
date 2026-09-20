@@ -607,7 +607,14 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label htmlFor="roomFormName">Nama Ruangan *</Label>
-                  <Input id="roomFormName" value={roomForm.name} onChange={(e) => setRoomForm(prev => ({ ...prev, name: e.target.value }))} placeholder="Contoh: Ruang Sekolah Minggu" />
+                  <Input id="roomFormName" value={roomForm.name} onChange={(e) => setRoomForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Contoh: Ruang Sekolah Minggu" disabled={!!editingRoomId}
+                    className={editingRoomId ? 'bg-gray-50 text-gray-400 cursor-not-allowed' : ''} />
+                  {editingRoomId && (
+                    <p className="mt-1" style={{fontSize:'11px',color:'#94a3b8'}}>
+                      Nama ruangan yang sudah ada tidak bisa diubah lagi -- riwayat booking lama hanya menyimpan nama ruangan sebagai teks (bukan ID), jadi mengganti nama di sini akan memutus keterkaitannya ke booking-booking sebelumnya. Kalau memang perlu nama baru, nonaktifkan ruangan ini dan buat ruangan baru.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="roomFormType">Jenis Ruangan</Label>
