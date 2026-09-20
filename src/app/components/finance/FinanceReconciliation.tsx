@@ -251,16 +251,29 @@ function NewSessionModal({ bankAccountId, statements, periods, onClose, onCreate
 
 // ── Modal: Cocokkan manual satu baris rekening koran ke transaksi sistem ────────
 function ManualMatchModal({ line, candidates, onClose, onMatched }: {
-  line: any; candidates: any[]; onClose: () => void; onMatched: (transactionId: string) => Promise<void>;
+  line: any; candidates: any[]; onClose: () => void; onMatched: (transactionId: string, amount?: number) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState('');
+  const [amount, setAmount] = useState('');
   const lineAmount = Number(line.credit) > 0 ? Number(line.credit) : Number(line.debit);
+  const lineRemaining = line.remaining_amount !== undefined ? Number(line.remaining_amount) : lineAmount;
+  const selectedCandidate = candidates.find(c => c.transaction_id === selected);
+
+  useEffect(() => {
+    if (!selectedCandidate) { setAmount(''); return; }
+    const candFull = Number(selectedCandidate.debit) > 0 ? Number(selectedCandidate.debit) : Number(selectedCandidate.credit);
+    const candRemaining = selectedCandidate.remaining_amount !== undefined ? Number(selectedCandidate.remaining_amount) : candFull;
+    setAmount(String(Math.min(lineRemaining, candRemaining)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
 
   const handleConfirm = async () => {
     if (!selected) { toast.error('Pilih transaksi yang akan dicocokkan'); return; }
+    const amt = Number(amount);
+    if (!(amt > 0) || Number.isNaN(amt)) { toast.error('Jumlah pencocokan harus lebih besar dari 0'); return; }
     setSaving(true);
-    try { await onMatched(selected); } finally { setSaving(false); }
+    try { await onMatched(selected, amt); } finally { setSaving(false); }
   };
 
   return (
@@ -273,11 +286,13 @@ function ManualMatchModal({ line, candidates, onClose, onMatched }: {
         <div className="text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5">
           <p className="text-slate-500">{line.transaction_date} — {line.description || '—'}</p>
           <p className="font-medium text-slate-800 mt-0.5">{Number(line.credit) > 0 ? 'Kredit (Setoran)' : 'Debit (Penarikan)'}: {formatRp(lineAmount)}</p>
+          {lineRemaining < lineAmount - 0.01 && <p className="text-amber-600 mt-0.5">Sisa belum cocok: {formatRp(lineRemaining)}</p>}
         </div>
         <div className="space-y-1.5 max-h-64 overflow-y-auto">
           {candidates.length === 0 && <p className="text-xs text-slate-400 py-4 text-center">Tidak ada transaksi sistem yang belum cocok untuk rekening ini.</p>}
           {candidates.map(c => {
-            const amount = Number(c.debit) > 0 ? Number(c.debit) : Number(c.credit);
+            const amountFull = Number(c.debit) > 0 ? Number(c.debit) : Number(c.credit);
+            const candRemaining = c.remaining_amount !== undefined ? Number(c.remaining_amount) : amountFull;
             const isSelected = selected === c.transaction_id;
             return (
               <label key={c.transaction_id} className={`flex items-center justify-between gap-2 p-2 rounded-lg border cursor-pointer text-xs ${isSelected ? 'border-[#144f6b] bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50'}`}>
@@ -288,15 +303,100 @@ function ManualMatchModal({ line, candidates, onClose, onMatched }: {
                     <p className="text-slate-500">{c.transaction_date} — {c.description}</p>
                   </div>
                 </div>
-                <span className="font-medium text-slate-700 whitespace-nowrap">{formatRp(amount)}</span>
+                <span className="font-medium text-slate-700 whitespace-nowrap">
+                  {formatRp(candRemaining)}
+                  {candRemaining < amountFull - 0.01 && <span className="text-slate-400"> / {formatRp(amountFull)}</span>}
+                </span>
               </label>
             );
           })}
         </div>
+        {selected && (
+          <div>
+            <label className={labelCls}>Jumlah Dicocokkan</label>
+            <input type="number" className={inputCls} value={amount} onChange={e => setAmount(e.target.value)} min={0} step="1" />
+            <p className="text-xs text-slate-400 mt-1">Boleh diisi kurang dari sisa di atas untuk pencocokan sebagian (mis. satu transaksi mencakup beberapa baris rekening koran).</p>
+          </div>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <button onClick={onClose} disabled={saving} className={btnSecondary}>Batal</button>
           <button onClick={handleConfirm} disabled={saving || !selected} className={btnPrimary} style={{ background: '#144f6b' }}>
             {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Cocokkan
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Modal Buat Jurnal Penyesuaian (Fase A) ───────────────────────────────────────
+function AdjustmentModal({ line, onClose, onCreated }: {
+  line: any; onClose: () => void; onCreated: (mapKey: string, description: string) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [mapKey, setMapKey] = useState('');
+  const [description, setDescription] = useState('');
+  const [options, setOptions] = useState<{ map_key: string; account_id: string | null }[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const amount = Number(line.credit) > 0 ? Number(line.credit) : Number(line.debit);
+  const isBankIn = Number(line.credit) > 0;
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await callApiPaged<any[]>('/api/v1/finance/bank-adjustment-map?pageSize=100');
+        setOptions(data || []);
+      } catch {
+        setOptions([]);
+      } finally {
+        setLoadingOptions(false);
+      }
+    })();
+  }, []);
+
+  const selectedOption = options.find(o => o.map_key === mapKey);
+  const isUnmapped = !!mapKey && !!selectedOption && !selectedOption.account_id;
+
+  const handleConfirm = async () => {
+    if (!mapKey) { toast.error('Pilih alasan penyesuaian'); return; }
+    setSaving(true);
+    try { await onCreated(mapKey, description); } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,0.45)' }} onClick={() => !saving && onClose()}>
+      <div className="bg-white rounded-xl w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-800">Buat Jurnal Penyesuaian</h3>
+          <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
+        </div>
+        <div className="text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+          <p className="text-slate-500">{line.transaction_date} — {line.description || '—'}</p>
+          <p className="font-medium text-slate-800 mt-0.5">{isBankIn ? 'Kredit (Setoran)' : 'Debit (Penarikan)'}: {formatRp(amount)}</p>
+        </div>
+        <p className="text-xs text-slate-500">
+          Membuat draft transaksi {isBankIn ? 'Bukti Bank Masuk' : 'Bukti Bank Keluar'} 2 baris (mis. biaya admin/bunga bank) langsung dari baris ini. Baris rekening koran ini tetap belum cocok — cocokkan lagi (otomatis/manual) setelah transaksi ini diproses & diposting.
+        </p>
+        <div>
+          <label className={labelCls}>Alasan Penyesuaian</label>
+          <select className={inputCls} value={mapKey} onChange={e => setMapKey(e.target.value)} disabled={loadingOptions}>
+            <option value="">— Pilih alasan —</option>
+            {options.map(o => (
+              <option key={o.map_key} value={o.map_key}>{o.map_key}{!o.account_id ? ' (belum dipetakan)' : ''}</option>
+            ))}
+          </select>
+          {isUnmapped && (
+            <p className="text-xs text-amber-600 mt-1">Alasan ini belum dipetakan ke akun GL — atur dulu di Master Data &gt; Peta Penyesuaian Bank sebelum bisa dipakai.</p>
+          )}
+        </div>
+        <div>
+          <label className={labelCls}>Keterangan (opsional)</label>
+          <textarea className={inputCls} rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder={`Penyesuaian Rekonsiliasi: ${line.description || ''}`} />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button onClick={onClose} disabled={saving} className={btnSecondary}>Batal</button>
+          <button onClick={handleConfirm} disabled={saving || !mapKey || !!isUnmapped} className={btnPrimary} style={{ background: '#144f6b' }}>
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Buat Transaksi
           </button>
         </div>
       </div>
@@ -312,6 +412,7 @@ function SessionDetail({ sessionId, canApprove, currentUserId, onBack, onChanged
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [matchLine, setMatchLine] = useState<any | null>(null);
+  const [adjustmentLine, setAdjustmentLine] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -349,16 +450,30 @@ function SessionDetail({ sessionId, canApprove, currentUserId, onBack, onChanged
     } finally { setBusy(null); }
   };
 
-  const confirmManualMatch = async (transactionId: string) => {
+  const confirmManualMatch = async (transactionId: string, amount?: number) => {
     try {
       await callApi('post', `/api/v1/finance/reconciliation/${sessionId}/matches`, {
         statement_line_id: matchLine.id, transaction_id: transactionId,
+        ...(amount !== undefined ? { matched_amount: amount } : {}),
       });
       toast.success('Baris berhasil dicocokkan');
       setMatchLine(null);
       await load(); onChanged();
     } catch (err: any) {
       toast.error(err?.message || 'Gagal mencocokkan baris');
+    }
+  };
+
+  const createAdjustment = async (mapKey: string, description: string) => {
+    try {
+      const r = await callApi<any>('post', `/api/v1/finance/reconciliation/${sessionId}/statement-lines/${adjustmentLine.id}/create-adjustment`, {
+        map_key: mapKey, description: description || undefined,
+      });
+      toast.success(`Draft transaksi ${r.voucherNumber} dibuat — lanjutkan proses submit/approve/posting di menu Transaksi & Voucher, lalu cocokkan di sini`);
+      setAdjustmentLine(null);
+      await load(); onChanged();
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal membuat transaksi penyesuaian');
     }
   };
 
@@ -422,25 +537,39 @@ function SessionDetail({ sessionId, canApprove, currentUserId, onBack, onChanged
             {statementLines.map((l: any) => {
               const amount = Number(l.credit) > 0 ? Number(l.credit) : Number(l.debit);
               const isCredit = Number(l.credit) > 0;
+              const matches: any[] = l.matches ?? [];
+              const remaining = l.remaining_amount !== undefined ? Number(l.remaining_amount) : amount;
+              const isPartial = matches.length > 0 && remaining > 0.01;
               return (
-                <div key={l.id} className="p-2.5 text-xs flex items-center justify-between gap-2">
-                  <div className="min-w-0">
+                <div key={l.id} className="p-2.5 text-xs flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
                     <p className="text-slate-700 truncate">{l.transaction_date} — {l.description || '—'}</p>
                     <p className={isCredit ? 'text-emerald-600 font-medium' : 'text-red-500 font-medium'}>{isCredit ? '+ ' : '– '}{formatRp(amount)}</p>
-                    {l.voucher_number && <p className="text-slate-400">↔ {l.voucher_number}</p>}
+                    {matches.map((m: any) => (
+                      <div key={m.id} className="flex items-center gap-1.5 text-slate-400 mt-0.5">
+                        <span className="truncate">↔ {m.voucher_number || '—'} ({formatRp(m.matched_amount)})</span>
+                        {isDraftOrProgress && (
+                          <button onClick={() => unmatch(m.id)} disabled={busy !== null} className="text-red-500 shrink-0" title="Lepas pencocokan">
+                            <Unlink className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {isPartial && <p className="text-amber-600 mt-0.5">Sisa belum cocok: {formatRp(remaining)}</p>}
                   </div>
-                  {isDraftOrProgress && (
-                    l.match_id ? (
-                      <button onClick={() => unmatch(l.match_id)} disabled={busy !== null} className="flex items-center gap-1 text-red-500 whitespace-nowrap" title="Lepas pencocokan">
-                        <Unlink className="w-3.5 h-3.5" /> Lepas
-                      </button>
-                    ) : (
+                  {isDraftOrProgress && remaining > 0.01 && (
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       <button onClick={() => setMatchLine(l)} disabled={busy !== null} className="flex items-center gap-1 text-[#144f6b] whitespace-nowrap" title="Cocokkan manual">
                         <Link2 className="w-3.5 h-3.5" /> Cocokkan
                       </button>
-                    )
+                      {matches.length === 0 && (
+                        <button onClick={() => setAdjustmentLine(l)} disabled={busy !== null} className="flex items-center gap-1 text-slate-500 whitespace-nowrap" title="Buat jurnal penyesuaian">
+                          <FileText className="w-3.5 h-3.5" /> Penyesuaian
+                        </button>
+                      )}
+                    </div>
                   )}
-                  {!isDraftOrProgress && l.match_id && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                  {!isDraftOrProgress && matches.length > 0 && remaining <= 0.01 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
                 </div>
               );
             })}
@@ -454,11 +583,16 @@ function SessionDetail({ sessionId, canApprove, currentUserId, onBack, onChanged
             {unmatchedBookTransactions.map((t: any) => {
               const amount = Number(t.debit) > 0 ? Number(t.debit) : Number(t.credit);
               const isBookDebit = Number(t.debit) > 0;
+              const remaining = t.remaining_amount !== undefined ? Number(t.remaining_amount) : amount;
+              const isPartial = remaining < amount - 0.01;
               return (
                 <div key={t.transaction_id} className="p-2.5 text-xs">
                   <p className="text-slate-700">{t.transaction_date} — {t.voucher_number}</p>
                   <p className="text-slate-500 truncate">{t.description}</p>
-                  <p className={isBookDebit ? 'text-emerald-600 font-medium' : 'text-red-500 font-medium'}>{isBookDebit ? 'Setoran dalam perjalanan: +' : 'Belum cair di bank: –'}{formatRp(amount)}</p>
+                  <p className={isBookDebit ? 'text-emerald-600 font-medium' : 'text-red-500 font-medium'}>
+                    {isBookDebit ? 'Setoran dalam perjalanan: +' : 'Belum cair di bank: –'}{formatRp(remaining)}
+                    {isPartial && <span className="text-slate-400 font-normal"> (dari {formatRp(amount)}, sebagian sudah cocok)</span>}
+                  </p>
                 </div>
               );
             })}
@@ -497,6 +631,9 @@ function SessionDetail({ sessionId, canApprove, currentUserId, onBack, onChanged
 
       {matchLine && (
         <ManualMatchModal line={matchLine} candidates={unmatchedBookTransactions} onClose={() => setMatchLine(null)} onMatched={confirmManualMatch} />
+      )}
+      {adjustmentLine && (
+        <AdjustmentModal line={adjustmentLine} onClose={() => setAdjustmentLine(null)} onCreated={createAdjustment} />
       )}
     </div>
   );

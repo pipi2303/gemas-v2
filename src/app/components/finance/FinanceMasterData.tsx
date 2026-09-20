@@ -123,11 +123,12 @@ interface Lookups {
   vendors: any[];
   donors: any[];
   offeringDepositMap: any[];
+  bankAdjustmentMap: any[];
   fiscalYears: any[];
   qrisCodes: any[];
 }
 
-function buildConfigs(lk: Lookups): EntityConfig[] {
+function buildConfigs(lk: Lookups, churchName?: string): EntityConfig[] {
   const accountGroupOptions = lk.accountGroups.map(g => ({ value: g.id, label: `${g.code} — ${g.name}` }));
   const fieldOptions = lk.fields.map(f => ({ value: f.id, label: `${f.code} — ${f.name}` }));
   const programOptions = lk.programs.map(p => ({ value: p.id, label: `${p.code} — ${p.name}` }));
@@ -302,7 +303,7 @@ function buildConfigs(lk: Lookups): EntityConfig[] {
         { key: 'bank_name', label: 'Nama Bank', type: 'text', required: true, placeholder: 'BCA' },
         { key: 'bank_code', label: 'Kode Bank', type: 'text' },
         { key: 'account_number', label: 'Nomor Rekening', type: 'text', required: true },
-        { key: 'account_name', label: 'Atas Nama', type: 'text', required: true, placeholder: 'GPIB Bahtera Kasih' },
+        { key: 'account_name', label: 'Atas Nama', type: 'text', required: true, placeholder: churchName || 'Nama Gereja' },
         { key: 'currency', label: 'Mata Uang', type: 'text', defaultValue: 'IDR', placeholder: 'IDR' },
         { key: 'opening_balance', label: 'Saldo Awal', type: 'number', defaultValue: 0 },
       ],
@@ -328,6 +329,27 @@ function buildConfigs(lk: Lookups): EntityConfig[] {
         { key: 'account_id', label: 'Akun GL (postable)', type: 'select', required: true, options: postableAccountOptions },
         { key: 'fund_id', label: 'Dana (opsional)', type: 'select', options: fundOptions },
         { key: 'cash_account_id', label: 'Kas (opsional, khusus CASH_DEBIT)', type: 'select', options: cashAccountOptions },
+      ],
+    },
+    {
+      id: 'bank-adjustment-map',
+      label: 'Peta Penyesuaian Bank',
+      endpoint: '/api/v1/finance/bank-adjustment-map',
+      emptyHint: 'Belum ada Peta Penyesuaian Bank. Tambahkan pemetaan akun GL untuk tiap alasan penyesuaian (mis. BANK_ADMIN_FEE) supaya fitur "Buat Jurnal Penyesuaian" di Rekonsiliasi Bank bisa dipakai.',
+      getLabel: row => row.map_key,
+      columns: [
+        { key: 'map_key', label: 'Alasan / Kunci' },
+        { key: 'account_id', label: 'Akun GL', render: row => lk.accounts.find(a => a.id === row.account_id)?.name ?? '—' },
+        { key: 'fund_id', label: 'Dana', render: row => lk.funds.find(f => f.id === row.fund_id)?.name ?? '—' },
+      ],
+      fields: [
+        {
+          key: 'map_key', label: 'Alasan / Kunci', type: 'text', required: true,
+          placeholder: 'mis. BANK_ADMIN_FEE, BANK_INTEREST_INCOME',
+          hint: 'Kunci bebas (huruf besar dianjurkan) yang dipilih bendahara di dropdown alasan penyesuaian saat Rekonsiliasi Bank. Tiga kunci awal (BANK_ADMIN_FEE, BANK_INTEREST_INCOME, BANK_TAX_WITHHOLDING) sudah tersedia lewat seed -- tambahkan sendiri kalau perlu alasan lain.',
+        },
+        { key: 'account_id', label: 'Akun GL (postable)', type: 'select', required: true, options: postableAccountOptions },
+        { key: 'fund_id', label: 'Dana (opsional)', type: 'select', options: fundOptions },
       ],
     },
     {
@@ -1404,6 +1426,7 @@ const TAB_GROUPS: { label: string; icon: React.ElementType; color: string; tabs:
   { label: 'Operasional', icon: Wallet, color: '#0f766e', tabs: [
     { id: 'cash-accounts', label: 'Kas', icon: Wallet },
     { id: 'bank-accounts', label: 'Bank', icon: Building2 },
+    { id: 'bank-adjustment-map', label: 'Peta Penyesuaian Bank', icon: Layers },
     { id: 'voucher-types', label: 'Jenis Voucher', icon: Ticket },
   ] },
   { label: 'Pihak Terkait', icon: Users, color: '#b45309', tabs: [
@@ -1422,19 +1445,19 @@ const TAB_GROUPS: { label: string; icon: React.ElementType; color: string; tabs:
 ];
 
 export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) => void }) {
-  const { can: canFn, masterDataItems } = useApp();
+  const { can: canFn, masterDataItems, churchName } = useApp();
   const canEdit = canFn(FINANCE_MODULE, 'edit');
   const [activeTab, setActiveTab] = useState<string>('account-groups');
   const [lookups, setLookups] = useState<Lookups>({
     accountGroups: [], fields: [], programs: [], activities: [], funds: [], accounts: [], costCenters: [], cashAccounts: [],
-    bankAccounts: [], voucherTypes: [], vendors: [], donors: [], offeringDepositMap: [], fiscalYears: [], qrisCodes: [],
+    bankAccounts: [], voucherTypes: [], vendors: [], donors: [], offeringDepositMap: [], bankAdjustmentMap: [], fiscalYears: [], qrisCodes: [],
   });
 
   const loadLookups = useCallback(async () => {
     try {
       const [
         accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
-        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, fiscalYears, qrisCodes,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, fiscalYears, qrisCodes,
       ] = await Promise.all([
         fetchList<any>('/api/v1/finance/account-groups').catch(() => []),
         fetchList<any>('/api/v1/finance/fields').catch(() => []),
@@ -1449,12 +1472,13 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
         fetchList<any>('/api/v1/finance/vendors').catch(() => []),
         fetchList<any>('/api/v1/finance/donors').catch(() => []),
         fetchList<any>('/api/v1/finance/offering-deposit-map').catch(() => []),
+        fetchList<any>('/api/v1/finance/bank-adjustment-map').catch(() => []),
         fetchList<any>('/api/v1/finance/fiscal-years').catch(() => []),
         fetchList<any>('/api/v1/finance/qris-codes?all=1').catch(() => []),
       ]);
       setLookups({
         accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
-        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, fiscalYears, qrisCodes,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, fiscalYears, qrisCodes,
       });
     } catch {
       // Skema belum aktif — masing-masing tab akan menampilkan pesan errornya sendiri.
@@ -1463,7 +1487,7 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
 
   useEffect(() => { loadLookups(); }, [loadLookups]);
 
-  const configs = useMemo(() => buildConfigs(lookups), [lookups]);
+  const configs = useMemo(() => buildConfigs(lookups, churchName), [lookups, churchName]);
   const activeConfig = configs.find(c => c.id === activeTab);
 
   // Jumlah data per tab utk badge di sidebar kategori -- semua endpoint di atas
@@ -1484,6 +1508,7 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
     'vendors': lookups.vendors.length,
     'donors': lookups.donors.length,
     'offering-deposit-map': lookups.offeringDepositMap.length,
+    'bank-adjustment-map': lookups.bankAdjustmentMap.length,
     'fiscal-years': lookups.fiscalYears.length,
     'qris-codes': lookups.qrisCodes.length,
     'jenis-persembahan': masterDataItems.filter((m: any) => m.category === 'jenis_persembahan').length,

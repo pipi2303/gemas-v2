@@ -739,8 +739,17 @@ CREATE INDEX IF NOT EXISTS idx_recon_matches_transaction ON finance.reconciliati
 -- & /auto-match hanya snapshot read, bukan lock lintas-sesi. NULL (baris
 -- penyesuaian tanpa transaksi GL) tetap boleh berulang seperti biasa --
 -- Postgres tidak menganggap NULL "sama" pada unique index biasa.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_recon_matches_transaction
-  ON finance.reconciliation_matches (transaction_id);
+--
+-- Fase B (pencocokan sebagian/split) SENGAJA MELEPAS keunikan ini: 1
+-- transaksi sekarang boleh muncul di lebih dari 1 baris reconciliation_matches
+-- kalau dicocokkan sebagian ke beberapa baris rekening koran. Invariant "tidak
+-- boleh over-allocated melebihi total transaksi" sekarang dijaga di kode
+-- (financeReconciliation.ts: lock baris transaksi + jumlahkan matched_amount
+-- sebelum insert), bukan lagi lewat constraint database. DROP eksplisit di
+-- sini diperlukan karena index ini kadung dibuat di database yang sudah
+-- berjalan sebelum Fase B (CREATE UNIQUE INDEX IF NOT EXISTS saja tidak akan
+-- menghapusnya lagi).
+DROP INDEX IF EXISTS finance.uq_recon_matches_transaction;
 
 -- ── PERIOD CLOSING ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.period_closings (
@@ -861,6 +870,27 @@ CREATE TABLE IF NOT EXISTS finance.offering_deposit_map (
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_by        TEXT,
   CONSTRAINT uq_offering_deposit_map_key UNIQUE (organization_id, map_key)
+);
+
+-- ── BANK ADJUSTMENT MAP (dipakai fitur "Buat Jurnal Penyesuaian" di Rekonsiliasi
+-- Bank) ──────────────────────────────────────────────────────────────────────
+-- Sama polanya dengan finance.offering_deposit_map di atas: memetakan "alasan"
+-- penyesuaian (BANK_ADMIN_FEE, BANK_INTEREST_INCOME, BANK_TAX_WITHHOLDING, dst)
+-- ke akun GL/dana lewat REFERENSI ID, bukan kode akun. account_id BOLEH NULL
+-- (alasan tersedia di dropdown tapi belum dikonfigurasi -- endpoint pemakainya
+-- akan menolak dgn pesan jelas "belum dipetakan" alih-alih memakai akun yang
+-- salah). Dikonfigurasi lewat Master Data > Peta Penyesuaian Bank.
+CREATE TABLE IF NOT EXISTS finance.bank_adjustment_map (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
+  map_key           VARCHAR(40) NOT NULL,
+  account_id        UUID REFERENCES finance.accounts(id) ON DELETE SET NULL,
+  fund_id           UUID REFERENCES finance.funds(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by        TEXT NOT NULL,
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by        TEXT,
+  CONSTRAINT uq_bank_adjustment_map_key UNIQUE (organization_id, map_key)
 );
 
 
@@ -1040,6 +1070,17 @@ FROM (VALUES
 ) AS x(category, account_code, fund_code)
 JOIN finance.accounts a ON a.organization_id = 'gpib-bahtera-kasih' AND a.code = x.account_code
 JOIN finance.funds f ON f.organization_id = 'gpib-bahtera-kasih' AND f.code = x.fund_code
+ON CONFLICT (organization_id, map_key) DO NOTHING;
+
+-- Peta penyesuaian rekonsiliasi bank -- alasan tersedia di dropdown sejak
+-- awal, account_id sengaja NULL (belum dikonfigurasi -- kode akun Biaya
+-- Admin Bank/Pendapatan Bunga bervariasi per gereja, jadi tidak ditebak di
+-- sini). Bendahara mengisi akunnya lewat Master Data > Peta Penyesuaian Bank.
+INSERT INTO finance.bank_adjustment_map (organization_id, map_key, created_by)
+VALUES
+  ('gpib-bahtera-kasih', 'BANK_ADMIN_FEE', 'system'),
+  ('gpib-bahtera-kasih', 'BANK_INTEREST_INCOME', 'system'),
+  ('gpib-bahtera-kasih', 'BANK_TAX_WITHHOLDING', 'system')
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 `;
 

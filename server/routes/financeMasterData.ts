@@ -143,6 +143,20 @@ router.use('/offering-deposit-map', createMasterDataRouter({
   entityLabel: 'Peta Setoran Persembahan',
 }));
 
+// ── Bank Adjustment Map (Fase 6.1 -- dipakai fitur "Buat Jurnal Penyesuaian"
+// di Rekonsiliasi Bank) -- polanya sama dengan offering-deposit-map di atas:
+// account_id boleh NULL (alasan tersedia di dropdown tapi belum dipetakan --
+// endpoint pemakainya menolak dgn pesan jelas alih-alih memakai akun salah).
+// deleteMode 'none' disengaja dgn alasan yang sama seperti offering-deposit-map.
+router.use('/bank-adjustment-map', createMasterDataRouter({
+  table: 'finance.bank_adjustment_map',
+  fields: ['map_key', 'account_id', 'fund_id'],
+  requiredFields: ['map_key'],
+  orderBy: 'map_key ASC',
+  deleteMode: 'none',
+  entityLabel: 'Peta Penyesuaian Bank',
+}));
+
 // ── Bank Accounts ─────────────────────────────────────────────────────────────
 router.use('/bank-accounts', createMasterDataRouter({
   table: 'finance.bank_accounts',
