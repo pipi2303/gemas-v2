@@ -138,7 +138,7 @@ interface AppContextType {
   
   addUser: (user: Omit<User, 'id'>) => void;
   updateUser: (id: string, user: Partial<User>) => void;
-  deleteUser: (id: string) => void;
+  deleteUser: (id: string) => Promise<void>;
   
   addMinistry: (ministry: Omit<Ministry, 'id'>) => void;
   updateMinistry: (id: string, ministry: Partial<Ministry>) => void;
@@ -1586,10 +1586,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteUser = (id: string) => {
+  // Bug fix (QA pass 2026-09-20): sebelumnya baris pengguna dihapus dari
+  // tampilan SEBELUM tahu hasil dari server (apiRemove bersifat
+  // fire-and-forget -- kalau ditolak, cuma console.warn, tidak pernah
+  // sampai ke UI). Akibatnya kalau server menolak (mis. blockLastAdminRemoval
+  // karena ini admin terakhir), toast "berhasil dihapus" tetap muncul &
+  // barisnya hilang dari layar, padahal di database masih ada -- baru
+  // ketahuan aneh setelah reload. Sekarang deleteUser() menunggu hasil API
+  // dulu: tampilan & log aktivitas cuma berubah kalau server benar2
+  // mengonfirmasi berhasil; kalau gagal, error dilempar ke pemanggil
+  // (UserManagement.tsx / RolesManagement.tsx) supaya bisa ditampilkan.
+  const deleteUser = async (id: string) => {
     const usr = users.find(u => u.id === id);
+    await api.delete(`/api/data/users/${id}`);
     setUsers(users.filter(u => u.id !== id));
-    apiRemove('users', id);
     if (currentUser && usr) {
       logActivity({
         userId: currentUser.id,

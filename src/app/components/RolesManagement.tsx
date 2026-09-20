@@ -285,10 +285,15 @@ export function RolesManagement() {
     updateUser(userId, { isActive: !isActive });
     toast.success(isActive ? 'Pengguna dinonaktifkan' : 'Pengguna diaktifkan');
   };
-  const handleDelete = (userId: string) => {
-    deleteUser(userId);
-    setDeleteConfirm(null);
-    toast.success('Pengguna dihapus');
+  const handleDelete = async (userId: string) => {
+    try {
+      await deleteUser(userId);
+      toast.success('Pengguna dihapus');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus pengguna');
+    } finally {
+      setDeleteConfirm(null);
+    }
   };
   const handleResetPassword = (userId: string) => {
     if (!newPassword || newPassword.length < 6) { toast.error('Password minimal 6 karakter'); return; }

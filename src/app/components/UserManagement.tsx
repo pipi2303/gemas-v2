@@ -146,11 +146,16 @@ export function UserManagement() {
   // (403) kalau ini admin terakhir (blockLastAdminRemoval), & tombol ini
   // disembunyikan untuk akun sendiri supaya tidak ada yang tidak sengaja
   // menghapus akunnya sendiri.
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    deleteUser(deleteTarget.id);
-    toast.success(`Pengguna ${deleteTarget.name} berhasil dihapus`);
-    setDeleteTarget(null);
+    try {
+      await deleteUser(deleteTarget.id);
+      toast.success(`Pengguna ${deleteTarget.name} berhasil dihapus`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus pengguna');
+    } finally {
+      setDeleteTarget(null);
+    }
   };
 
   const getRoleBadgeProps = (role: UserRole): { className: string; style?: React.CSSProperties } => {
