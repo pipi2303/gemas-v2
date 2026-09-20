@@ -852,11 +852,25 @@ function FamilyForm({ mode, initial, sectors, members, families, onSave, onClose
           </div>
           <div>
             <label className="block mb-1" style={{fontSize:'12px',color:'#64748b',fontWeight:600}}>Sektor <span className="text-red-400">*</span></label>
-            <select value={form.sectorId||''} onChange={e=>h('sectorId',e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" style={{borderColor:'#e2e8f0'}}>
+            {/* Gap fix (QA pass 2026-09-20): dulu field ini bebas diubah saat
+                mode edit, tapi menyimpan hanya memperbarui record Family --
+                sectorId semua anggota yang sudah ada (incl. Kepala Keluarga)
+                TIDAK ikut pindah, jadi keluarga tampak pindah sektor padahal
+                anggotanya di Data Jemaat/Laporan Sensus masih di sektor lama
+                (memberCount sektor lama/baru pun jadi tidak akurat). Dikunci
+                saat edit -- perpindahan sektor keluarga yang sudah ada wajib
+                lewat menu Pindah Sektor (per-anggota, tercatat riwayat & alasan
+                resminya), bukan lewat sini. */}
+            <select value={form.sectorId||''} onChange={e=>h('sectorId',e.target.value)} disabled={mode==='edit'}
+              className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b] disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed" style={{borderColor:'#e2e8f0'}}>
               <option value="">— Pilih Sektor —</option>
               {[...sectors].sort((a,b)=>a.name.localeCompare(b.name,'id',{numeric:true})).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
+            {mode==='edit' && (
+              <p className="mt-1" style={{fontSize:'11px',color:'#94a3b8'}}>
+                Sektor keluarga yang sudah ada tidak bisa diubah dari sini — pindahkan anggotanya satu per satu lewat menu Pindah Sektor (Sektor Pelayanan) supaya riwayat & alasan perpindahan tercatat dengan benar.
+              </p>
+            )}
           </div>
           {sectorMembers.length>0 && (
             <div>
@@ -1050,6 +1064,20 @@ export function FamilyDatabase() {
       });
     } else if(selected){
       updateFamily(selected.id,data);
+      // Gap fix (QA pass 2026-09-20): kalau Kepala Keluarga diganti saat edit,
+      // tautkan familyId anggota yang baru dipilih ke keluarga ini (mirror
+      // perilaku saat Tambah Keluarga baru) -- supaya kepala keluarga baru
+      // benar2 terhitung sbg anggota keluarga ini, bukan cuma namanya
+      // tercatat di record Family tanpa keterkaitan nyata. Kepala keluarga
+      // LAMA sengaja tidak diubah/dilepas familyId-nya -- ia bisa saja tetap
+      // tinggal & tercatat sbg anggota keluarga yang sama, hanya bukan lagi
+      // kepala keluarga secara formal.
+      if (data.headMemberId && data.headMemberId !== selected.headMemberId) {
+        const newHead = members.find(m => m.id === data.headMemberId);
+        if (newHead && newHead.familyId !== selected.id) {
+          updateMember(newHead.id, { familyId: selected.id });
+        }
+      }
     }
     setShowForm(false);setSelected(null);
   };

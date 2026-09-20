@@ -240,6 +240,22 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9+\-()./ ]{7,25}$/;
 
 function validateMemberData(data: Record<string, any>): string | null {
+  // Audit gap fix (QA pass 2026-09-20, smoke test Database Jemaat): validator
+  // ini sebelumnya HANYA mengecek format email/telepon KALAU diisi -- tidak
+  // ada satu field wajib pun ditegakkan di server, beda dgn seluruh collection
+  // tetangga di modul Database Jemaat (families/sectors/baptisms/sidis/
+  // marriages/attestations/sectorTransfers) yang semuanya sudah punya
+  // validator wajib-isi. Dibuktikan langsung: POST body {} kosong berhasil
+  // membuat member tanpa nama sama sekali. fullName wajib diisi -- field ini
+  // SELALU tersedia di alur manual (MemberDatabase.tsx menyusunnya dari
+  // firstName+lastName sebelum kirim, dan firstName sudah wajib di validate()
+  // klien) maupun impor massal Excel (mapGemasFmt/mapJemaatFmt keduanya skip
+  // baris tanpa nama). gender/birthDate/sectorId sengaja TIDAK diwajibkan di
+  // sini walau form manual mewajibkannya -- data impor jemaat lama yang
+  // riwayatnya tidak lengkap (tgl lahir tidak diketahui, dst) sudah lolos
+  // dengan field itu kosong; mewajibkannya di server akan mematahkan impor
+  // massal yang sudah berjalan, bukan cuma menutup celah.
+  if (!data.fullName || typeof data.fullName !== 'string' || !data.fullName.trim()) return 'Nama jemaat wajib diisi';
   if (data.email && !EMAIL_RE.test(String(data.email))) return 'Format email tidak valid';
   if (data.phone && !PHONE_RE.test(String(data.phone))) return 'Format nomor telepon tidak valid';
   if (data.homePhone && !PHONE_RE.test(String(data.homePhone))) return 'Format nomor telepon rumah tidak valid';
