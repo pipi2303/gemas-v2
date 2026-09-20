@@ -263,7 +263,7 @@ export function RolesManagement() {
     setEditUserForm({ name: u.name, username: u.username, email: u.email ?? '', role: u.role });
     setEditUserError('');
   };
-  const handleSaveEditUser = () => {
+  const handleSaveEditUser = async () => {
     if (!editUserTarget) return;
     setEditUserError('');
     if (!editUserForm.name.trim() || !editUserForm.username.trim()) {
@@ -272,22 +272,34 @@ export function RolesManagement() {
     if (users.find(u => u.username === editUserForm.username.trim() && u.id !== editUserTarget.id)) {
       setEditUserError('Username sudah digunakan.'); return;
     }
-    updateUser(editUserTarget.id, {
-      name: editUserForm.name.trim(),
-      username: editUserForm.username.trim(),
-      email: editUserForm.email.trim(),
-      role: editUserForm.role,
-    });
-    setEditUserTarget(null);
-    toast.success('Data pengguna diperbarui');
+    try {
+      await updateUser(editUserTarget.id, {
+        name: editUserForm.name.trim(),
+        username: editUserForm.username.trim(),
+        email: editUserForm.email.trim(),
+        role: editUserForm.role,
+      });
+      setEditUserTarget(null);
+      toast.success('Data pengguna diperbarui');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memperbarui data pengguna');
+    }
   };
-  const handleRoleChange = (userId: string, role: UserRole) => {
-    updateUser(userId, { role });
-    toast.success('Role pengguna diperbarui');
+  const handleRoleChange = async (userId: string, role: UserRole) => {
+    try {
+      await updateUser(userId, { role });
+      toast.success('Role pengguna diperbarui');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memperbarui role pengguna');
+    }
   };
-  const handleToggleActive = (userId: string, isActive: boolean) => {
-    updateUser(userId, { isActive: !isActive });
-    toast.success(isActive ? 'Pengguna dinonaktifkan' : 'Pengguna diaktifkan');
+  const handleToggleActive = async (userId: string, isActive: boolean) => {
+    try {
+      await updateUser(userId, { isActive: !isActive });
+      toast.success(isActive ? 'Pengguna dinonaktifkan' : 'Pengguna diaktifkan');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memperbarui status pengguna');
+    }
   };
   const handleDelete = async (userId: string) => {
     try {
@@ -299,12 +311,16 @@ export function RolesManagement() {
       setDeleteConfirm(null);
     }
   };
-  const handleResetPassword = (userId: string) => {
+  const handleResetPassword = async (userId: string) => {
     if (!newPassword || newPassword.length < 6) { toast.error('Password minimal 6 karakter'); return; }
-    updateUser(userId, { password: newPassword });
-    setResetPwConfirm(null);
-    setNewPassword('');
-    toast.success('Password berhasil diubah');
+    try {
+      await updateUser(userId, { password: newPassword });
+      setResetPwConfirm(null);
+      setNewPassword('');
+      toast.success('Password berhasil diubah');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengubah password');
+    }
   };
 
   // ── Render ────────────────────────────────────────────────────────────────

@@ -94,7 +94,7 @@ export function UserManagement() {
     setIsFormOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const assignedSectorId = formData.role === 'Ketua Sektor' ? (formData.assignedSectorId || undefined) : undefined;
@@ -102,6 +102,7 @@ export function UserManagement() {
     if (formMode === 'add') {
       addUser({ ...formData, assignedSectorId } as any);
       toast.success(`Pengguna ${formData.name} berhasil ditambahkan`);
+      setIsFormOpen(false);
     } else if (selectedUser) {
       const updateData: Partial<User> & { assignedSectorId?: string } = {
         name: formData.name,
@@ -111,26 +112,35 @@ export function UserManagement() {
         isActive: formData.isActive,
         assignedSectorId
       };
-      
+
       if (formData.password) {
         updateData.password = formData.password;
       }
 
-        updateUser(selectedUser.id, updateData);
-      toast.success('Data pengguna berhasil diperbarui');
+      try {
+        await updateUser(selectedUser.id, updateData);
+        toast.success('Data pengguna berhasil diperbarui');
+        setIsFormOpen(false);
+      } catch (err: any) {
+        toast.error(err?.message || 'Gagal memperbarui data pengguna');
+      }
+    } else {
+      setIsFormOpen(false);
     }
-
-    setIsFormOpen(false);
   };
 
-  const handleResetPassword = () => {
+  const handleResetPassword = async () => {
     if (resetPasswordUser) {
       const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
       const tempPassword = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-      updateUser(resetPasswordUser.id, { password: tempPassword });
-      setResetPasswordUser(null);
-      setGeneratedPassword(tempPassword);
-      setCopied(false);
+      try {
+        await updateUser(resetPasswordUser.id, { password: tempPassword });
+        setResetPasswordUser(null);
+        setGeneratedPassword(tempPassword);
+        setCopied(false);
+      } catch (err: any) {
+        toast.error(err?.message || 'Gagal mereset password');
+      }
     }
   };
 
@@ -262,9 +272,13 @@ export function UserManagement() {
                     <div className="flex items-center gap-2">
                       <Switch
                         checked={user.isActive}
-                        onCheckedChange={(checked) => {
-                          updateUser(user.id, { isActive: checked });
-                          toast.success(`${user.name} sekarang ${checked ? 'aktif' : 'nonaktif'}`);
+                        onCheckedChange={async (checked) => {
+                          try {
+                            await updateUser(user.id, { isActive: checked });
+                            toast.success(`${user.name} sekarang ${checked ? 'aktif' : 'nonaktif'}`);
+                          } catch (err: any) {
+                            toast.error(err?.message || 'Gagal memperbarui status pengguna');
+                          }
                         }}
                       />
                       <span className="text-sm text-gray-600">{user.isActive ? 'Aktif' : 'Nonaktif'}</span>

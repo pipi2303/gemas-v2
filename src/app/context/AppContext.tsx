@@ -137,7 +137,7 @@ interface AppContextType {
   deleteSector: (id: string) => Promise<void>;
   
   addUser: (user: Omit<User, 'id'>) => void;
-  updateUser: (id: string, user: Partial<User>) => void;
+  updateUser: (id: string, user: Partial<User>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
   
   addMinistry: (ministry: Omit<Ministry, 'id'>) => void;
@@ -1553,10 +1553,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateUser = (id: string, userData: Partial<User>) => {
+  // Bug fix (QA pass 2026-09-20): pola sama seperti deleteUser() -- dulu
+  // tampilan diperbarui SEBELUM tahu hasil server. Server bisa menolak
+  // (blockLastAdminRemoval berlaku juga untuk PUT, bukan cuma DELETE --
+  // mis. staf toggle status nonaktif atau ganti role Admin aktif
+  // satu-satunya yang tersisa), tapi penolakan itu tidak pernah sampai ke
+  // UI. Sekarang menunggu hasil API dulu.
+  const updateUser = async (id: string, userData: Partial<User>) => {
     const usr = users.find(u => u.id === id);
+    if (usr) await api.put(`/api/data/users/${id}`, { ...usr, ...userData });
     setUsers(users.map(u => u.id === id ? { ...u, ...userData } : u));
-    if (usr) apiSave('users', id, { ...usr, ...userData });
     if (currentUser && usr) {
       const isRoleChange = userData.role && userData.role !== usr.role;
       const isStatusChange = userData.isActive !== undefined && userData.isActive !== usr.isActive;
