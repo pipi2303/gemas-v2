@@ -352,9 +352,21 @@ function validatePrayerRequestData(data: Record<string, any>): string | null {
   return null;
 }
 
-const SERVICE_REQUEST_TYPES = new Set(['Kunjungan', 'Doa Khusus', 'Pelayanan Duka', 'Konseling', 'Lainnya']);
+// Audit gap fix (QA pass 2026-09-20, smoke test Pelayanan Kasih & Doa):
+// 'type' di sini SENGAJA bisa dikustomisasi admin lewat Master Data
+// ('jenis_pelayanan' utk serviceRequests, 'kategori_bantuan' utk
+// aidDistributions -- lihat MasterData.tsx) tapi sebelumnya divalidasi thd
+// Set tetap berisi cuma 5 opsi bawaan. Di sistem Master Data ini label =
+// value (catatan yang sama yang melahirkan normStatusBantuan() di
+// AidDistribution.tsx utk status), jadi begitu admin menambah jenis baru
+// ATAU mengedit label salah satu yang lama, submit dgn value itu ditolak
+// mentah2 oleh server ("tidak valid") walau di dropdown client terlihat
+// normal -- dibuktikan langsung lewat smoke test. Diselaraskan dgn pola
+// worshipSchedules.type di file ini: wajib diisi, tanpa daftar tetap.
+// Tidak ada logika penting yg bergantung pada teks jenis persis (cuma
+// dipakai utk warna badge kosmetik yg sudah punya fallback default).
 function validateServiceRequestData(data: Record<string, any>): string | null {
-  if (!data.type || !SERVICE_REQUEST_TYPES.has(data.type)) return 'Jenis layanan tidak valid';
+  if (!data.type || typeof data.type !== 'string' || !data.type.trim()) return 'Jenis layanan wajib diisi';
   if (!data.requestedBy || typeof data.requestedBy !== 'string' || !data.requestedBy.trim()) return 'Nama pemohon wajib diisi';
   if (!data.phone || typeof data.phone !== 'string') return 'Nomor telepon wajib diisi';
   if (!data.address || typeof data.address !== 'string') return 'Alamat wajib diisi';
@@ -362,9 +374,8 @@ function validateServiceRequestData(data: Record<string, any>): string | null {
   return null;
 }
 
-const AID_TYPES = new Set(['Ekonomi', 'Beasiswa', 'Kesehatan', 'Bencana', 'Lainnya']);
 function validateAidDistributionData(data: Record<string, any>): string | null {
-  if (!data.type || !AID_TYPES.has(data.type)) return 'Jenis bantuan tidak valid';
+  if (!data.type || typeof data.type !== 'string' || !data.type.trim()) return 'Jenis bantuan wajib diisi';
   if (!data.recipientName || typeof data.recipientName !== 'string' || !data.recipientName.trim()) return 'Nama penerima wajib diisi';
   if (!data.phone || typeof data.phone !== 'string') return 'Nomor telepon wajib diisi';
   if (!data.address || typeof data.address !== 'string') return 'Alamat wajib diisi';
