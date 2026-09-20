@@ -1613,7 +1613,28 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
   // saat create (POST) di bawah.
   if (collection === 'outgoingLetters') {
     data.status = 'Draft';
-    delete data.letterNumber;
+    // Audit gap fix (deep-analysis putaran ke-2 grup Surat Menyurat): letterNumber
+    // SEBELUMNYA selalu dihapus tanpa syarat di sini setiap draft disimpan ulang --
+    // dikonfirmasi lewat smoke test: surat yang sudah dapat nomor resmi (lolos tahap
+    // Diperiksa), lalu DIKEMBALIKAN untuk revisi kalimat/perihal, lalu diedit & disimpan
+    // ulang lewat "Simpan Draft" (PUT generik ini), nomornya hilang -- sistem generate
+    // nomor BARU saat diajukan+diperiksa lagi, dan nomor lama jadi CELAH PERMANEN di
+    // urutan nomor surat resmi gereja. Ini bertentangan dengan komentar desain di
+    // outgoingLetters.ts (endpoint /periksa) yang menyatakan proses ini seharusnya
+    // idempoten (reuse nomor lama) persis untuk kasus dikembalikan-lalu-diajukan-ulang
+    // ini. Root cause sebenarnya: letterNumber cuma PERLU dihapus kalau jenisSuratId
+    // atau sectorId benar-benar berubah -- itu satu-satunya hal yang menentukan
+    // scope/urutan penomoran (lihat scopeKeyFor() di letterNumbers.ts). Sekarang:
+    // nomor dipertahankan selama jenis surat & sektornya tidak berubah.
+    const existingOutLetter = await getOne<any>('outgoingLetters', id).catch(() => null);
+    const letterScopeChanged = !existingOutLetter
+      || String(data.jenisSuratId ?? '') !== String(existingOutLetter.jenisSuratId ?? '')
+      || String(data.sectorId ?? '') !== String(existingOutLetter.sectorId ?? '');
+    if (letterScopeChanged) {
+      delete data.letterNumber;
+    } else if (existingOutLetter.letterNumber) {
+      data.letterNumber = existingOutLetter.letterNumber;
+    }
     delete data.submittedBy; delete data.submittedAt;
     delete data.checkedBy; delete data.checkedAt;
     delete data.signedBy; delete data.signedAt;
