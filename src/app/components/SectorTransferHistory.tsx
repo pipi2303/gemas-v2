@@ -25,7 +25,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }>
 };
 
 export function SectorTransferHistory() {
-  const { members, sectors, families, attestations, sectorTransfers, addSectorTransfer, addSectorTransferBatch, updateSectorTransfer, deleteSectorTransfer, updateMember, currentUser, can } = useApp();
+  const { members, sectors, families, attestations, sectorTransfers, addSectorTransfer, addSectorTransferBatch, updateSectorTransfer, deleteSectorTransfer, updateMember, updateFamily, currentUser, can } = useApp();
   const { offset, onMouseDown } = useDraggable();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -544,6 +544,18 @@ export function SectorTransferHistory() {
                   <Button className="flex-1 bg-[#144f6b] hover:bg-[#0f2d41]" onClick={() => {
                     updateSectorTransfer(selectedTransfer.id, { status: 'Selesai', processedDate: new Date().toISOString().split('T')[0], processedBy: currentUser?.name || 'Admin' });
                     updateMember(selectedTransfer.memberId, { sectorId: selectedTransfer.toSectorId });
+                    // Gap fix (QA pass 2026-09-20): kalau yang dipindah adalah Kepala
+                    // Keluarga, ikut pindahkan sectorId keluarganya juga -- sejak field
+                    // Sektor di Edit Data Keluarga dikunci & diarahkan ke sini sebagai
+                    // satu-satunya jalur sah pindah sektor, jalur ini wajib benar2
+                    // menepatinya. Tanpa ini, families.sectorId basi & mencemari angka
+                    // "jumlah keluarga per sektor" di Laporan Sensus/Report Center.
+                    // Berlaku juga utk fitur batch "1 Keluarga" (tiap anggota diselesaikan
+                    // satu per satu lewat tombol yang sama ini).
+                    const headFamily = families.find(f => f.headMemberId === selectedTransfer.memberId);
+                    if (headFamily && headFamily.sectorId !== selectedTransfer.toSectorId) {
+                      updateFamily(headFamily.id, { sectorId: selectedTransfer.toSectorId });
+                    }
                     setSelectedTransfer(null);
                   }}>
                     <CheckCheck className="w-3.5 h-3.5 mr-1" />Selesaikan & Pindahkan
