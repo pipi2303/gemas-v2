@@ -7,7 +7,7 @@ import {
   Bell, Check, CheckCheck, X, Calendar, Gift,
   MessageSquare, AlertCircle, Info, AlertTriangle, Trash2, Heart, Send,
 } from 'lucide-react';
-import { format, isToday, isTomorrow, differenceInDays } from 'date-fns';
+import { format, isToday, isTomorrow, differenceInDays, isValid } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import { liveAge } from '../../lib/age';
 
@@ -64,7 +64,17 @@ export function NotificationCenter({ isOpen, onClose }: { isOpen: boolean; onClo
     const today = format(new Date(), 'MM-dd');
     members.forEach(member => {
       if (!member.birthDate) return;
-      if (format(new Date(member.birthDate), 'MM-dd') !== today) return;
+      const birthDateObj = new Date(member.birthDate);
+      // Bug fix (2026-09-29, insiden produksi GPIB Bahtera Kasih): data anggota dari
+      // import/migrasi bisa saja punya birthDate yang bukan tanggal valid (mis. "-"
+      // dari sel Excel yang diisi tanda strip alih-alih dikosongkan). date-fns
+      // `format()` MELEMPAR RangeError kalau tanggalnya invalid -- dan karena widget
+      // ini dimuat di header (tampil di SEMUA halaman utk SEMUA pengguna), satu data
+      // anggota yang rusak dulu sempat menjatuhkan SELURUH aplikasi. Sekarang anggota
+      // dgn birthDate tidak valid dilewati saja (tanpa notifikasi ulang tahun),
+      // bukan meng-crash seluruh halaman.
+      if (!isValid(birthDateObj)) return;
+      if (format(birthDateObj, 'MM-dd') !== today) return;
       const exists = notifications.find(
         n => (n.link === `bday-${member.id}-${today}`) || (n.type === 'birthday' && n.message.includes(member.fullName) && isToday(new Date(n.createdAt)))
       );
