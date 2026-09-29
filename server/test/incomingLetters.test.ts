@@ -278,11 +278,12 @@ describe('GET /mine & /:id/attachments — akses identity-based untuk assignee t
     expect(create.status).toBe(200);
     letterId = create.body.id;
 
-    const disposisikan = await request(app).put(`/api/incoming-letters/${letterId}/disposisikan`).set('Authorization', majelis).send({
-      assignedToUserId: assigneeUserId, instruction: 'Tolong cek surat ini',
-    });
-    expect(disposisikan.status).toBe(200);
-
+    // Urutan sengaja: upload lampiran DULU selagi surat masih berstatus awal
+    // ('Diterima'), baru setelah itu disposisikan. blockNonEditableLetterAttachmentWrite
+    // (server/routes/data.ts) sengaja mengunci lampiran begitu surat induknya
+    // berpindah dari status awal (lihat commit 19657b1) -- kalau upload dilakukan
+    // SETELAH disposisi seperti sebelumnya, endpoint ini akan (benar) menolaknya
+    // dengan 403, bukan mengizinkan seperti diasumsikan test ini semula.
     attachmentId = uniqueCode('inlatt-mine');
     const fakePdfBase64 = Buffer.from('%PDF-1.4 fake content for test').toString('base64');
     const upload = await request(app).post('/api/data/incomingLetterAttachments').set('Authorization', admin).send({
@@ -290,6 +291,11 @@ describe('GET /mine & /:id/attachments — akses identity-based untuk assignee t
       fileData: fakePdfBase64, uploadedAt: new Date().toISOString(), uploadedBy: 'tester-admin',
     });
     expect(upload.status).toBe(200);
+
+    const disposisikan = await request(app).put(`/api/incoming-letters/${letterId}/disposisikan`).set('Authorization', majelis).send({
+      assignedToUserId: assigneeUserId, instruction: 'Tolong cek surat ini',
+    });
+    expect(disposisikan.status).toBe(200);
   });
 
   afterAll(async () => {

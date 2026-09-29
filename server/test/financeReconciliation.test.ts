@@ -101,6 +101,20 @@ describe('Finance Reconciliation — segregation of duties pada complete/approve
       description: 'Transaksi untuk dicocokkan bersamaan',
     });
     const transactionId = txRes.body.data.id;
+    // Fase 6.1 (Rekonsiliasi Bank, lihat financeReconciliation.ts POST /:id/matches):
+    // sejak split matching, endpoint itu mensyaratkan transaksi punya baris yang
+    // ditandai bank_account_id = rekening bank sesi ini (dipakai utk menghitung
+    // sisa saldo transaksi) -- transaksi tanpa baris sama sekali (seperti sebelum
+    // fix ini) SELALU ditolak 400 utk KEDUA percobaan sekaligus, sehingga
+    // successCount selalu 0, bukan 1 -- menutupi race condition yg justru mau
+    // diuji test ini. Tambahkan baris seimbang (debit rekening bank, kredit akun
+    // beban) supaya transaksi benar-benar bisa dicocokkan seperti alur nyata.
+    await request(app).post(`/api/v1/finance/transactions/${transactionId}/lines`).set('Authorization', completer).send({
+      account_id: seed.assetAccountId, side: 'debit', amount: 100000, bank_account_id: bankAccountId,
+    });
+    await request(app).post(`/api/v1/finance/transactions/${transactionId}/lines`).set('Authorization', completer).send({
+      account_id: seed.expenseAccountId, side: 'credit', amount: 100000,
+    });
 
     const [matchX, matchY] = await Promise.all([
       request(app).post(`/api/v1/finance/reconciliation/${sessionX.id}/matches`).set('Authorization', completer).send({ statement_line_id: lineX, transaction_id: transactionId }),

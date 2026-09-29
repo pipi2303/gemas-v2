@@ -1046,9 +1046,15 @@ async function blockNonEditableLetterWrite(collection: string, id: string): Prom
 // Audit gap fix (deep-analysis grup Surat Menyurat): blockNonEditableLetterWrite()
 // di atas cuma melindungi RECORD SURAT itu sendiri (outgoingLetters/incomingLetters)
 // -- lampirannya (outgoingLetterAttachments/incomingLetterAttachments) TIDAK ikut
-// terkunci, sehingga scan/PDF pendukung surat yang SUDAH DIARSIPKAN (dokumen resmi,
-// bagian jejak audit) masih bisa ditambah/dihapus langsung lewat API, walau tombol
-// upload/hapus lampiran di UI sudah disembunyikan begitu status lewat tahap awal.
+// terkunci, sehingga scan/PDF pendukung surat yang SUDAH DIPROSES LEBIH LANJUT
+// dari status awal (Draft/Diterima) masih bisa ditambah/dihapus langsung lewat
+// API, walau tombol upload/hapus lampiran di UI sudah disembunyikan begitu
+// status lewat tahap awal. Konsisten dengan blockNonEditableLetterWrite() utk
+// field suratnya sendiri -- keduanya sengaja pakai ambang yang SAMA (bukan
+// cuma status arsip akhir), supaya begitu surat mulai diproses (didisposisikan/
+// diajukan dst), baik record suratnya maupun lampirannya SAMA-SAMA sudah
+// dianggap bagian dari jejak audit yang tidak boleh diam-diam berubah lagi --
+// koreksi lanjutan wajib lewat endpoint transisi resmi, bukan CRUD generik ini.
 // Dikonfirmasi lewat smoke test langsung sebelum fix ini dibuat.
 const ATTACHMENT_PARENT_LETTER_COLLECTION: Record<string, string> = {
   outgoingLetterAttachments: 'outgoingLetters',
