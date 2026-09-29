@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Attestation } from '../types';
 import { useDraggable } from '../../lib/useDraggable';
 import { api, apiSave, apiRemove } from '../../lib/apiClient';
-import { suggestNextMemberNumber, suggestNextFamilyNumber } from '../lib/attestationNumbering';
+import { suggestNextFamilyNumber } from '../lib/attestationNumbering';
 import { SectorTransferHistory } from './SectorTransferHistory';
 import { SearchDropdown } from './ui/SearchDropdown';
 import {
@@ -388,20 +388,28 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
   const { offset, onMouseDown } = useDraggable();
   const { getMasterDataByCategory, attestations: allAttestations, sectors, churchName } = useApp();
 
-  // Kode gereja untuk format No. Induk & No. KK (lihat src/app/lib/attestationNumbering.ts)
+  // Kode organisasi untuk format No. KK (lihat src/app/lib/attestationNumbering.ts)
   // -- diatur admin lewat Master Data (MemberNumberingSettings), record singleton
   // terpisah dari OrgLetterhead.churchCode yang dipakai untuk nomor Surat. Fetch
-  // sekali saat form dibuka; kalau belum pernah diisi, suggestNextMemberNumber/
-  // suggestNextFamilyNumber otomatis pakai fallback DEFAULT_CHURCH_CODE ('TRIN').
-  const [churchCode, setChurchCode] = useState<string>('');
+  // sekali saat form dibuka; kalau belum pernah diisi, suggestNextFamilyNumber
+  // otomatis pakai fallback DEFAULT_ORG_CODE ('13.02').
+  //
+  // Sept 2026: form ini HANYA menyarankan Kode Keluarga (No. KK) -- No. Induk
+  // TIDAK lagi disarankan/diisi di sini, karena suffix No. Induk sekarang
+  // ditentukan dari Hubungan Keluarga (lihat FAMILY_ROLE_CODE), dan form
+  // Atestasi Pindah Masuk ini belum tahu Hubungan Keluarga anggota yang
+  // bersangkutan (baru diisi nanti saat benar-benar didaftarkan di Database
+  // Warga). No. Induk final SELALU dihitung otomatis & terkunci di form
+  // Tambah Anggota (MemberDatabase.tsx) begitu Hubungan Keluarga dipilih.
+  const [orgCode, setOrgCode] = useState<string>('');
   useEffect(() => {
     let cancelled = false;
-    api.get<{ id: string; churchCode?: string }[]>('/api/data/memberNumberingSettings')
+    api.get<{ id: string; orgCode?: string }[]>('/api/data/memberNumberingSettings')
       .then(rows => {
         if (cancelled) return;
-        setChurchCode(rows.find(r => r.id === 'default')?.churchCode || '');
+        setOrgCode(rows.find(r => r.id === 'default')?.orgCode || '');
       })
-      .catch(() => { if (!cancelled) setChurchCode(''); });
+      .catch(() => { if (!cancelled) setOrgCode(''); });
     return () => { cancelled = true; };
   }, []);
   const statusSuratList = getMasterDataByCategory('status_permohonan_surat').map(m => m.value);
@@ -453,9 +461,9 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
     memberNumber: initial?.memberNumber||'',
     familyCode: initial?.familyCode||'',
   });
-  // Lacak nilai No. Induk/No. KK yang TERAKHIR disarankan otomatis, supaya kalau
-  // admin sudah mengedit manual nilainya, ganti sektor tidak menimpa balik.
-  const [lastSuggested, setLastSuggested] = useState<{memberNumber:string;familyCode:string}>({memberNumber:'',familyCode:''});
+  // Lacak nilai No. KK yang TERAKHIR disarankan otomatis, supaya kalau admin
+  // sudah mengedit manual nilainya, ganti sektor tidak menimpa balik.
+  const [lastSuggestedFamilyCode, setLastSuggestedFamilyCode] = useState('');
   const [err, setErr] = useState('');
   const h=(k:string,v:string)=>setF(p=>({...p,[k]:v}));
 
@@ -477,21 +485,19 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
     }));
   };
 
-  // Sektor dipilih -> otomatis saran No. Induk & No. KK berikutnya sesuai
-  // format per sektor (lihat src/app/lib/attestationNumbering.ts). Tidak
-  // menimpa kalau field-nya sudah diedit manual dari saran sebelumnya.
+  // Sektor dipilih -> otomatis saran No. KK berikutnya sesuai format per
+  // sektor (lihat src/app/lib/attestationNumbering.ts). Tidak menimpa kalau
+  // field-nya sudah diedit manual dari saran sebelumnya.
   const handleSector = (sectorId: string) => {
     const sector = sectors.find((s: any) => s.id === sectorId);
     if (!sector) { setF(p => ({ ...p, sectorId })); return; }
-    const suggestedMemberNumber = suggestNextMemberNumber(members, sector, churchCode);
-    const suggestedFamilyCode = suggestNextFamilyNumber(members, sector, churchCode);
+    const suggestedFamilyCode = suggestNextFamilyNumber(members, sector, orgCode);
     setF(p => ({
       ...p,
       sectorId,
-      memberNumber: (!p.memberNumber || p.memberNumber === lastSuggested.memberNumber) ? suggestedMemberNumber : p.memberNumber,
-      familyCode: (!p.familyCode || p.familyCode === lastSuggested.familyCode) ? suggestedFamilyCode : p.familyCode,
+      familyCode: (!p.familyCode || p.familyCode === lastSuggestedFamilyCode) ? suggestedFamilyCode : p.familyCode,
     }));
-    setLastSuggested({ memberNumber: suggestedMemberNumber, familyCode: suggestedFamilyCode });
+    setLastSuggestedFamilyCode(suggestedFamilyCode);
   };
 
   const submit=()=>{
@@ -694,23 +700,15 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
                       className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none resize-none" style={{borderColor:'#e2e8f0'}}/>
                   </div>
                   {f.sectorId && (
-                    <>
-                      <div>
-                        <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>No. Induk</label>
-                        <input value={f.memberNumber} onChange={e=>h('memberNumber',e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border text-sm font-mono focus:outline-none" style={{borderColor:'#e2e8f0'}}/>
-                        <p style={{fontSize:'10px',color:'#94a3b8',marginTop:3}}>Saran otomatis mengikuti format sektor terpilih, bisa diedit manual.</p>
-                      </div>
-                      <div>
-                        <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>No. KK</label>
-                        <input value={f.familyCode} onChange={e=>h('familyCode',e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border text-sm font-mono focus:outline-none" style={{borderColor:'#e2e8f0'}}/>
-                        <p style={{fontSize:'10px',color:'#94a3b8',marginTop:3}}>Saran otomatis mengikuti format sektor terpilih, bisa diedit manual.</p>
-                      </div>
-                    </>
+                    <div className="col-span-2">
+                      <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>No. KK (perkiraan)</label>
+                      <input value={f.familyCode} onChange={e=>h('familyCode',e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border text-sm font-mono focus:outline-none" style={{borderColor:'#e2e8f0'}}/>
+                      <p style={{fontSize:'10px',color:'#94a3b8',marginTop:3}}>Saran otomatis mengikuti format sektor terpilih, bisa diedit manual -- boleh diganti kalau anggota ini bergabung ke keluarga yang sudah ada.</p>
+                    </div>
                   )}
                 </div>
-                <p style={{fontSize:'10.5px',color:'#64748b',marginTop:6}}>Dipakai untuk pra-isi data saat mendaftarkan anggota ini di Database Warga, kalau belum terdaftar.</p>
+                <p style={{fontSize:'10.5px',color:'#64748b',marginTop:6}}>Dipakai untuk pra-isi Kode Keluarga saat mendaftarkan anggota ini di Database Warga (kalau belum terdaftar). No. Induk final akan otomatis dihitung &amp; dikunci di form Tambah Anggota begitu Hubungan Keluarga-nya dipilih di sana.</p>
               </div>
             )}
             <div className="col-span-2">

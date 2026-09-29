@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../../lib/apiClient';
 import { useDraggable } from '../../lib/useDraggable';
@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { MemberDetail } from './MemberDatabase';
 import { roleStyle, sortByRole, isKK } from '../../lib/familyRole';
 import { liveAge, calcAge } from '../../lib/age';
+import { suggestNextFamilyNumber, suggestNextMemberNumberForRole } from '../lib/attestationNumbering';
 
 // Hubungan Keluarga utk anggota tambahan (di luar Kepala Keluarga) -- disamakan
 // dengan opsi non-KK pada form Data Jemaat (MemberDatabase.tsx: MemberField
@@ -949,6 +950,23 @@ export function FamilyDatabase() {
   const { offset: offset2, onMouseDown: onMouseDown2 } = useDraggable();
   const { families, members, sectors, addFamily, updateFamily, deleteFamily, addMember, updateMember, can, reloadData, currentUser, churchName } = useApp();
 
+  // Bug fix (Sept 2026, sama dengan audit No. Induk/No. KK -- lihat
+  // attestationNumbering.ts): anggota yang dibuat lewat baris "anggota
+  // tambahan" di form Tambah Keluarga (extraMembers, lihat handleSave di
+  // bawah) sebelumnya TIDAK PERNAH diberi Kode Keluarga/No. Induk sama sekali
+  // -- salah satu sumber "orphan record" (No. Induk kosong/Kode Keluarga
+  // kosong) yang ditemukan waktu audit data. Sekarang keluarga baru yang dibuat
+  // dari sini otomatis dapat Kode Keluarga & No. Induk juga, konsisten dengan
+  // format yang sama dipakai di Data Jemaat (MemberDatabase.tsx).
+  const [orgCode, setOrgCode] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    api.get<{ id: string; orgCode?: string }[]>('/api/data/memberNumberingSettings')
+      .then(rows => { if (!cancelled) setOrgCode(rows.find(r => r.id === 'default')?.orgCode || ''); })
+      .catch(() => { if (!cancelled) setOrgCode(''); });
+    return () => { cancelled = true; };
+  }, []);
+
   const canCreate = can('families', 'create');
   const canEdit   = can('families', 'edit');
   const canDelete = can('families', 'delete');
@@ -1039,11 +1057,27 @@ export function FamilyDatabase() {
       // yang dipilih sbg Kepala Keluarga tidak ikut ditautkan (familyId) ke keluarga
       // barunya sendiri, jadi tidak terhitung di memberCount/family.members[]. Tautkan
       // di sini (hanya kalau familyId-nya belum pas ke keluarga baru ini).
-      if (data.headMemberId) {
-        const head = members.find(m => m.id === data.headMemberId);
-        if (head && head.familyId !== newFamilyId) {
-          updateMember(head.id, { familyId: newFamilyId, sectorId: data.sectorId, address: data.address });
-        }
+      const head = data.headMemberId ? members.find(m => m.id === data.headMemberId) : undefined;
+      // Kode Keluarga utk keluarga baru ini -- dihitung SEKALI di sini (bukan per
+      // anggota) supaya kepala keluarga & semua anggota tambahan pasti dapat Kode
+      // Keluarga yang SAMA. Kalau Kepala Keluarga yang dipilih sudah punya Kode
+      // Keluarga sendiri (mis. dipindah dari keluarga lain yang sudah terdaftar),
+      // itu SENGAJA tidak ditimpa di sini -- hindari mengubah No. Induk anggota yang
+      // sudah tercetak tanpa sepengetahuan admin; perbaikan manual lewat Edit
+      // Anggota kalau memang perlu dipindah.
+      const sector = sectors.find((s: any) => s.id === data.sectorId);
+      const newFamilyCode = (!head?.familyCode && sector) ? suggestNextFamilyNumber(members, sector, orgCode) : '';
+      // Nomor urut No. Induk dihitung berurutan dalam satu batch (kepala keluarga,
+      // lalu tiap anggota tambahan sesuai urutan baris) -- pakai daftar anggota
+      // "virtual" yang ikut bertambah tiap kali satu nomor dipakai, supaya anak
+      // pertama & kedua yg ditambahkan sekaligus tidak dapat No. Induk yang sama.
+      let virtualMembers = members;
+      if (head && newFamilyCode) {
+        const headNumber = suggestNextMemberNumberForRole(virtualMembers, newFamilyCode, head.familyRole || 'KK');
+        updateMember(head.id, { familyId: newFamilyId, sectorId: data.sectorId, address: data.address, familyCode: newFamilyCode, memberNumber: headNumber });
+        virtualMembers = [...virtualMembers, { ...head, familyCode: newFamilyCode, memberNumber: headNumber } as Member];
+      } else if (head && head.familyId !== newFamilyId) {
+        updateMember(head.id, { familyId: newFamilyId, sectorId: data.sectorId, address: data.address });
       }
       // Item 4 (QC 11 Sept 2026): anggota keluarga lain (istri, anak, dll) yang diisi
       // langsung di form Tambah Keluarga -- dibuat sbg Member baru, ditautkan ke
@@ -1054,13 +1088,18 @@ export function FamilyDatabase() {
         const nameParts = trimmed.split(/\s+/);
         const firstName = nameParts[0];
         const lastName = nameParts.slice(1).join(' ');
-        addMember({
+        const familyCode = newFamilyCode || head?.familyCode || '';
+        const memberNumber = familyCode ? suggestNextMemberNumberForRole(virtualMembers, familyCode, em.familyRole) : '';
+        const newMember = {
           firstName, lastName, fullName: trimmed,
           gender: em.gender, familyRole: em.familyRole,
           birthDate: em.birthDate, age: calcAge(em.birthDate),
           familyId: newFamilyId, sectorId: data.sectorId || '', address: data.address || '',
+          familyCode, memberNumber,
           membershipStatus: 'Aktif', membershipType: 'Warga Jemaat',
-        } as any);
+        };
+        addMember(newMember as any);
+        if (familyCode) virtualMembers = [...virtualMembers, newMember as any as Member];
       });
     } else if(selected){
       updateFamily(selected.id,data);

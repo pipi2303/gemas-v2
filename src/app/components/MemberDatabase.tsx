@@ -5,7 +5,7 @@ import { roleStyle } from '../../lib/familyRole';
 import { Member, Attestation } from '../types';
 import { ChurchAsset } from './AssetManagement';
 import { AttestationForm } from './AttestationDatabase';
-import { suggestNextMemberNumber, suggestNextFamilyNumber } from '../lib/attestationNumbering';
+import { suggestNextFamilyNumber, suggestNextMemberNumberForRole } from '../lib/attestationNumbering';
 import { FamilyCardModal } from './FamilyDatabase';
 import { SearchDropdown } from './ui/SearchDropdown';
 import { useDraggable } from '../../lib/useDraggable';
@@ -959,38 +959,77 @@ function MemberForm({ mode, initial, sectors, families, attestations, members, o
   const h = (k:string,v:any)=>{ setForm(p=>({...p,[k]:v})); setIsDirty(true); };
   useUnsavedChanges(isDirty);
 
-  // Auto-saran No. Induk & No. KK saat tambah anggota baru lewat form ini juga
-  // (sebelumnya HANYA tersambung di alur Atestasi/Pindah Masuk -- lihat
-  // AttestationDatabase.tsx -- sehingga anggota yang ditambah langsung dari
-  // Database Warga tidak pernah dapat nomor otomatis). Kode gereja sumbernya
-  // sama: Master Data > MemberNumberingSettings. HANYA aktif utk mode 'add' --
-  // di mode 'edit' TIDAK PERNAH menimpa No. Induk/KK anggota yang sudah ada.
-  const [churchCode, setChurchCode] = useState('');
+  // Auto-saran No. Induk & No. KK (Sept 2026 -- lihat attestationNumbering.ts).
+  // Kode organisasi sumbernya sama: Master Data > MemberNumberingSettings.
+  const [orgCode, setOrgCode] = useState('');
   useEffect(() => {
-    if (mode !== 'add') return;
     let cancelled = false;
-    api.get<{ id: string; churchCode?: string }[]>('/api/data/memberNumberingSettings')
-      .then(rows => { if (!cancelled) setChurchCode(rows.find(r => r.id === 'default')?.churchCode || ''); })
-      .catch(() => { if (!cancelled) setChurchCode(''); });
+    api.get<{ id: string; orgCode?: string }[]>('/api/data/memberNumberingSettings')
+      .then(rows => { if (!cancelled) setOrgCode(rows.find(r => r.id === 'default')?.orgCode || ''); })
+      .catch(() => { if (!cancelled) setOrgCode(''); });
     return () => { cancelled = true; };
-  }, [mode]);
-  const [lastSuggestedNumbering, setLastSuggestedNumbering] = useState<{memberNumber:string;familyCode:string}>({memberNumber:'',familyCode:''});
-  const handleSectorChange = (sectorId: string) => {
-    h('sectorId', sectorId);
-    if (mode !== 'add') return; // jangan pernah timpa nomor anggota yang sudah ada (mode edit)
-    const sector = sectors.find((s: any) => s.id === sectorId);
-    if (!sector) return;
-    const suggestedMemberNumber = suggestNextMemberNumber(members, sector, churchCode);
-    const suggestedFamilyCode = suggestNextFamilyNumber(members, sector, churchCode);
-    setForm(p => ({
-      ...p,
-      // Jangan timpa kalau admin sudah edit manual dari saran sebelumnya --
-      // pola sama persis dengan handleSector() di AttestationDatabase.tsx.
-      memberNumber: (!p.memberNumber || p.memberNumber === lastSuggestedNumbering.memberNumber) ? suggestedMemberNumber : p.memberNumber,
-      familyCode: (!p.familyCode || p.familyCode === lastSuggestedNumbering.familyCode) ? suggestedFamilyCode : p.familyCode,
-    }));
-    setLastSuggestedNumbering({ memberNumber: suggestedMemberNumber, familyCode: suggestedFamilyCode });
-  };
+  }, []);
+
+  // No. Induk & Kode Keluarga SEKARANG dikunci -- tidak bisa lagi diketik bebas
+  // (keputusan eksplisit Sept 2026, lihat MasterData.tsx), jadi form ini butuh
+  // cara baru utk memilih/mengganti keluarga tujuan anggota: 'new' = keluarga
+  // baru (kode di-generate dari sektor terpilih), 'existing' = gabung/pindah ke
+  // salah satu keluarga (Kode Keluarga) yang sudah dipakai anggota lain.
+  // existingFamiliesList dikumpulkan dari Member.familyCode (BUKAN dari koleksi
+  // `families`/Family.id -- keduanya konsep terpisah di app ini, lihat catatan
+  // di attestationNumbering.ts & audit data Sept 2026).
+  const existingFamiliesList = useMemo(() => {
+    const map = new Map<string, { familyCode:string; sectorId:string; memberCount:number; headName:string }>();
+    members.forEach(m => {
+      if (!m.familyCode) return;
+      const cur = map.get(m.familyCode);
+      if (!cur) map.set(m.familyCode, { familyCode: m.familyCode, sectorId: m.sectorId || '', memberCount: 1, headName: m.familyRole === 'KK' ? m.fullName : '' });
+      else { cur.memberCount += 1; if (m.familyRole === 'KK' && !cur.headName) cur.headName = m.fullName; }
+    });
+    return Array.from(map.values()).sort((a, b) => a.familyCode.localeCompare(b.familyCode, 'id', { numeric: true }));
+  }, [members]);
+
+  // Saat hitung ulang No. Induk anggota yang SEDANG diedit, diri sendiri harus
+  // dikeluarkan dari perhitungan "nomor urut tertinggi terpakai" -- kalau tidak,
+  // fungsi generator akan menganggap nomor anggota ini sendiri sbg nomor
+  // tertinggi lalu menyarankan nomor SETELAHNYA (bukan menyarankan nomor yg
+  // sama), yang akan membuat No. Induk berubah sendiri tiap form dibuka.
+  const membersForCompute = useMemo(
+    () => editMember ? members.filter(m => m.id !== editMember.id) : members,
+    [members, editMember]
+  );
+
+  const [familyMode, setFamilyMode] = useState<'new'|'existing'>(() => (initial?.familyCode ? 'existing' : 'new'));
+  const [existingFamilyCode, setExistingFamilyCode] = useState(() => initial?.familyCode || '');
+  const [familySearchQ, setFamilySearchQ] = useState(() => initial?.familyCode || '');
+  // Saran otomatis HANYA jalan setelah admin benar-benar menyentuh salah satu
+  // input yg relevan (sektor/keluarga/Hubungan Keluarga) -- supaya (a) di mode
+  // edit, No. Induk anggota yg sudah ada TIDAK diam-diam berubah begitu form
+  // dibuka, dan (b) prefill dari alur Atestasi/Pindah Masuk (PendingMemberDraft,
+  // sudah punya familyCode & memberNumber sendiri) tidak langsung ditimpa
+  // sebelum admin sempat pilih Hubungan Keluarga-nya.
+  const [familyTouched, setFamilyTouched] = useState(() => mode === 'add' && !initial?.familyCode);
+
+  useEffect(() => {
+    if (!familyTouched) return;
+    let resolvedFamilyCode = '';
+    let resolvedSectorId = form.sectorId;
+    if (familyMode === 'existing') {
+      const fam = existingFamiliesList.find(f => f.familyCode === existingFamilyCode);
+      if (!fam) return; // belum pilih keluarga dari daftar
+      resolvedFamilyCode = fam.familyCode;
+      resolvedSectorId = fam.sectorId;
+    } else {
+      const sector = sectors.find((s: any) => s.id === form.sectorId);
+      if (!sector) return; // belum pilih sektor
+      resolvedFamilyCode = suggestNextFamilyNumber(membersForCompute, sector, orgCode);
+    }
+    const suggestedMemberNumber = suggestNextMemberNumberForRole(membersForCompute, resolvedFamilyCode, form.familyRole);
+    setForm(p => (p.familyCode === resolvedFamilyCode && p.memberNumber === suggestedMemberNumber && p.sectorId === resolvedSectorId)
+      ? p
+      : { ...p, familyCode: resolvedFamilyCode, memberNumber: suggestedMemberNumber, sectorId: resolvedSectorId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [familyTouched, familyMode, existingFamilyCode, form.sectorId, form.familyRole, orgCode, membersForCompute, sectors, existingFamiliesList]);
 
   // ── Atestasi / Aset / Dokumentasi (mode edit) — sama seperti MemberDetail agar tampilan konsisten ──
   const memberAttestations = useMemo(() =>
@@ -1282,7 +1321,7 @@ function MemberForm({ mode, initial, sectors, families, attestations, members, o
               <MemberField label="Nama Belakang" value={form.lastName} onChange={v=>h('lastName',v)}/>
               <MemberField label="Nama Keluarga (Marga)" value={form.familyName} onChange={v=>h('familyName',v)}/>
               <MemberField label="Jenis Kelamin" value={form.gender} onChange={v=>h('gender',v)} opts={['Laki-laki','Perempuan']} required/>
-              <MemberField label="Hubungan Keluarga" value={form.familyRole} onChange={v=>h('familyRole',v)} opts={['KK','Istri','Anak','Orang Tua','Lainnya']}/>
+              <MemberField label="Hubungan Keluarga" value={form.familyRole} onChange={v=>{h('familyRole',v); setFamilyTouched(true);}} opts={['KK','Istri','Anak','Orang Tua','Lainnya']}/>
               <MemberField label="Tempat Lahir" value={form.birthPlace} onChange={v=>h('birthPlace',v)}/>
               {form.familyRole==='Lainnya' && (
                 <div className="col-span-2">
@@ -1298,14 +1337,63 @@ function MemberForm({ mode, initial, sectors, families, attestations, members, o
           )}
           {tab==='gereja' && (
             <div className="grid grid-cols-2 gap-4">
-              <MemberField label="No. Induk" value={form.memberNumber} onChange={v=>h('memberNumber',v)} autoFocus/>
-              <MemberField label="Kode Keluarga" value={form.familyCode} onChange={v=>h('familyCode',v)}/>
+              <div className="col-span-2">
+                <label className="block mb-1.5" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Keluarga</label>
+                <div className="flex gap-2">
+                  <button type="button"
+                    onClick={()=>{ setFamilyMode('new'); setExistingFamilyCode(''); setFamilySearchQ(''); setFamilyTouched(true); }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+                    style={familyMode==='new' ? {background:'#144f6b',color:'#fff',borderColor:'#144f6b'} : {background:'#fff',color:'#64748b',borderColor:'#e2e8f0'}}>
+                    Keluarga Baru
+                  </button>
+                  <button type="button"
+                    onClick={()=>setFamilyMode('existing')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+                    style={familyMode==='existing' ? {background:'#144f6b',color:'#fff',borderColor:'#144f6b'} : {background:'#fff',color:'#64748b',borderColor:'#e2e8f0'}}>
+                    {mode==='edit' ? 'Pindahkan ke Keluarga Lain' : 'Keluarga yang Sudah Ada'}
+                  </button>
+                </div>
+              </div>
+              {familyMode==='new' ? (
+                <div>
+                  <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Sektor<span className="text-red-400 ml-0.5">*</span></label>
+                  <select value={form.sectorId} onChange={e=>{ h('sectorId', e.target.value); setFamilyTouched(true); }} className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" style={{borderColor:'#e2e8f0'}}>
+                    <option value="">— Pilih Sektor —</option>
+                    {[...sectors].sort((a,b)=>a.name.localeCompare(b.name,'id',{numeric:true})).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Cari Keluarga<span className="text-red-400 ml-0.5">*</span></label>
+                  <SearchDropdown<typeof existingFamiliesList[number]>
+                    value={familySearchQ}
+                    onChange={setFamilySearchQ}
+                    placeholder="Cari Kode Keluarga atau nama Kepala Keluarga..."
+                    items={existingFamiliesList}
+                    filterFn={(f,q)=>{ const lq=q.toLowerCase(); return f.familyCode.toLowerCase().includes(lq) || f.headName.toLowerCase().includes(lq); }}
+                    renderResult={f=>(
+                      <div>
+                        <p style={{fontSize:'12.5px',fontWeight:600,color:'#1e293b',margin:0}}>{f.familyCode}{f.headName ? ` — ${f.headName}` : ''}</p>
+                        <p style={{fontSize:'11px',color:'#64748b',margin:0}}>{sectors.find((s:any)=>s.id===f.sectorId)?.name || '—'} · {f.memberCount} anggota</p>
+                      </div>
+                    )}
+                    onSelect={f=>{ setExistingFamilyCode(f.familyCode); setFamilySearchQ(`${f.familyCode}${f.headName ? ' — '+f.headName : ''}`); setFamilyTouched(true); }}
+                    onClear={()=>setExistingFamilyCode('')}
+                  />
+                  {existingFamilyCode && (
+                    <p className="mt-1" style={{fontSize:'11px',color:'#64748b'}}>
+                      Sektor: {sectors.find((s:any)=>s.id===existingFamiliesList.find(f=>f.familyCode===existingFamilyCode)?.sectorId)?.name || '—'}
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
-                <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Sektor<span className="text-red-400 ml-0.5">*</span></label>
-                <select value={form.sectorId} onChange={e=>handleSectorChange(e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" style={{borderColor:'#e2e8f0'}}>
-                  <option value="">— Pilih Sektor —</option>
-                  {[...sectors].sort((a,b)=>a.name.localeCompare(b.name,'id',{numeric:true})).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>Kode Keluarga <span style={{fontWeight:400,color:'#94a3b8'}}>(otomatis)</span></label>
+                <div className="w-full px-3 py-2 rounded-lg border text-sm font-mono" style={{borderColor:'#e2e8f0',background:'#f8fafc',color:'#334155'}}>{form.familyCode || '—'}</div>
+              </div>
+              <div>
+                <label className="block mb-1" style={{fontSize:'11.5px',color:'#64748b',fontWeight:600}}>No. Induk <span style={{fontWeight:400,color:'#94a3b8'}}>(otomatis)</span></label>
+                <div className="w-full px-3 py-2 rounded-lg border text-sm font-mono" style={{borderColor:'#e2e8f0',background:'#f8fafc',color:'#334155'}}>{form.memberNumber || '—'}</div>
               </div>
               <MemberField label="Tipe Keanggotaan" value={form.membershipType} onChange={v=>h('membershipType',v)} opts={tipeKeanggotaanOpts.length ? tipeKeanggotaanOpts : ['Warga Jemaat','Warga Tamu','Simpatisan']}/>
               <MemberField label="Status Keanggotaan" value={form.membershipStatus} onChange={v=>h('membershipStatus',v)} opts={['Aktif','Pindah','Meninggal','Tidak Aktif']}/>

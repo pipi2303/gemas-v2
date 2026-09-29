@@ -4,7 +4,7 @@ import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import { useDraggable } from '../../lib/useDraggable';
 import { MasterDataCategory, MasterDataItem, MemberNumberingSettings, Member } from '../types';
-import { DEFAULT_CHURCH_CODE } from '../lib/attestationNumbering';
+import { DEFAULT_ORG_CODE, FAMILY_ROLE_LABEL } from '../lib/attestationNumbering';
 import {
   Layers, Plus, Pencil, Trash2, Check, X, ToggleLeft, ToggleRight,
   Users, Church, Package, Calendar, BookOpen, Search, AlertTriangle,
@@ -67,35 +67,41 @@ const CAT_META: Record<string, { label: string; description: string; color: stri
   status_event:              { label: 'Status Kegiatan',            description: 'Akan datang, berlangsung, selesai, dll',                     color: '#d97706' },
   prioritas_pengumuman:      { label: 'Prioritas Pengumuman',       description: 'Normal, penting, mendesak',                                  color: '#d97706' },
   // Bukan kategori masterDataItems sungguhan (lihat komentar di
-  // MemberNumberingSettingsCard) -- cuma dipakai supaya setelan kode gereja
-  // ini punya "tempat" di daftar kategori sidebar, sesuai permintaan
-  // eksplisit. activeCategory di-broaden ke union MasterDataCategory |
+  // MemberNumberingSettingsCard) -- cuma dipakai supaya setelan penomoran ini
+  // punya "tempat" di daftar kategori sidebar, sesuai permintaan eksplisit.
+  // activeCategory di-broaden ke union MasterDataCategory |
   // 'kode_gereja_penomoran' di bawah untuk menampung ini.
-  kode_gereja_penomoran:     { label: 'Kode Gereja & Penomoran',    description: 'Kode gereja untuk format No. Induk Anggota & No. KK', color: '#334155' },
+  //
+  // Sept 2026: label & isi kartu diganti total (id-nya TETAP
+  // 'kode_gereja_penomoran' supaya tidak ada referensi yang jadi dangling) --
+  // dari sekadar "Kode Gereja" (satu field alfabet) menjadi panel lengkap
+  // "No. Induk & No. Kartu Keluarga": kode organisasi numerik + referensi
+  // kode peran, sesuai skema resmi 13.02-SS-FFFF-RR yang dikonfirmasi dari
+  // audit data jemaat (lihat attestationNumbering.ts).
+  kode_gereja_penomoran:     { label: 'No. Induk & No. Kartu Keluarga', description: 'Kode organisasi & referensi kode peran untuk format No. Induk Anggota & No. Kartu Keluarga', color: '#334155' },
 };
 
-// ── Kartu pengaturan: Kode Gereja untuk No. Induk Anggota & No. KK ───────────
+// ── Kartu pengaturan: No. Induk Anggota & No. Kartu Keluarga ─────────────────
 // Record singleton terpisah dari kategori chip di atas (bentuk datanya beda:
 // satu nilai teks, bukan daftar item) dan SENGAJA terpisah dari
 // OrgLetterhead.churchCode yang dipakai untuk format nomor Surat Keluar/Masuk
 // (lihat src/app/components/LetterSettings.tsx) -- atas keputusan eksplisit
 // supaya dua penomoran ini boleh punya kode berbeda. Dipakai oleh
-// src/app/lib/attestationNumbering.ts lewat AttestationDatabase.tsx.
-const CHURCH_CODE_PATTERN = /^[A-Z]{2,6}$/;
+// src/app/lib/attestationNumbering.ts lewat MemberDatabase.tsx &
+// AttestationDatabase.tsx.
+//
+// Sept 2026: pola validasi diganti dari huruf (kode gereja singkat, mis.
+// "BK") menjadi angka klasis-jemaat GPIB (mis. "13.02"), sesuai keputusan
+// mempertahankan skema penomoran lama yang sudah dipakai di data existing --
+// lihat catatan panjang di attestationNumbering.ts & types/index.ts.
+const ORG_CODE_PATTERN = /^\d{1,4}(\.\d{1,4})?$/;
 
 function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boolean; members: Member[]; color: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<MemberNumberingSettings | null>(null);
-  const [churchCode, setChurchCode] = useState('');
+  const [orgCode, setOrgCode] = useState('');
   const [editing, setEditing] = useState(false);
-  // Bug fix (QA pass 2026-09-15, finding F-4): dua setting "kode gereja"
-  // (ini vs OrgLetterhead.churchCode di Pengaturan Surat Menyurat) SENGAJA
-  // dibuat sebagai record terpisah (lihat komentar di atas), jadi TIDAK
-  // disatukan di sini. Yang ditambahkan cuma peringatan lunak kalau
-  // keduanya terisi tapi nilainya beda -- supaya tidak diam-diam berbeda
-  // tanpa disadari, tapi tetap boleh berbeda kalau memang disengaja.
-  const [letterheadCode, setLetterheadCode] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,38 +110,29 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
         if (cancelled) return;
         const row = rows.find(r => r.id === 'default') || null;
         setSaved(row);
-        setChurchCode(row?.churchCode || '');
+        setOrgCode(row?.orgCode || '');
       })
-      .catch(() => { if (!cancelled) { setSaved(null); setChurchCode(''); } })
+      .catch(() => { if (!cancelled) { setSaved(null); setOrgCode(''); } })
       .finally(() => { if (!cancelled) setLoading(false); });
-    api.get<{ id: string; churchCode?: string }[]>('/api/data/orgLetterhead')
-      .then(rows => {
-        if (cancelled) return;
-        const row = rows.find(r => r.id === 'default');
-        setLetterheadCode(row?.churchCode || null);
-      })
-      .catch(() => { if (!cancelled) setLetterheadCode(null); });
     return () => { cancelled = true; };
   }, []);
 
-  const codesDiverge = !!(saved?.churchCode && letterheadCode && saved.churchCode !== letterheadCode);
-
   const handleSave = async () => {
-    const code = churchCode.trim().toUpperCase();
-    if (code && !CHURCH_CODE_PATTERN.test(code)) {
-      toast.error('Kode gereja harus 2-6 huruf besar (A-Z), tanpa spasi/angka/simbol, mis. "BK"');
+    const code = orgCode.trim();
+    if (code && !ORG_CODE_PATTERN.test(code)) {
+      toast.error('Kode organisasi harus angka, mis. "13.02" atau "13" (opsional 1 titik, maks 4 digit tiap sisi)');
       return;
     }
     setSaving(true);
     try {
-      const data: MemberNumberingSettings = { id: 'default', churchCode: code };
+      const data: MemberNumberingSettings = { id: 'default', orgCode: code };
       await api.put('/api/data/memberNumberingSettings/default', data);
       setSaved(data);
-      setChurchCode(code);
+      setOrgCode(code);
       setEditing(false);
-      toast.success('Kode gereja untuk No. Induk & No. KK disimpan');
+      toast.success('Kode organisasi untuk No. Induk & No. Kartu Keluarga disimpan');
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal menyimpan kode gereja');
+      toast.error(err?.message || 'Gagal menyimpan kode organisasi');
     } finally {
       setSaving(false);
     }
@@ -148,7 +145,7 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
           <thead>
             <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
-              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Kode Gereja</th>
+              <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Kode Organisasi</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 140 }}>Jumlah Anggota</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
@@ -162,11 +159,11 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
                   <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
                 ) : editing ? (
                   <input
-                    value={churchCode}
-                    onChange={e => setChurchCode(e.target.value.toUpperCase())}
-                    onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setChurchCode(saved?.churchCode || ''); setEditing(false); } }}
-                    placeholder={`mis. ${DEFAULT_CHURCH_CODE}`}
-                    maxLength={6}
+                    value={orgCode}
+                    onChange={e => setOrgCode(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setOrgCode(saved?.orgCode || ''); setEditing(false); } }}
+                    placeholder={`mis. ${DEFAULT_ORG_CODE}`}
+                    maxLength={10}
                     autoFocus
                     className="text-sm font-mono font-semibold focus:outline-none border rounded-lg px-2 py-1 w-28"
                     style={{ borderColor: color }}
@@ -174,9 +171,9 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
                 ) : (
                   <span
                     className="px-2 py-0.5 rounded-lg text-sm font-mono font-semibold"
-                    style={{ color: saved?.churchCode ? '#1e293b' : '#b45309', background: saved?.churchCode ? 'transparent' : '#fffbeb' }}
+                    style={{ color: saved?.orgCode ? '#1e293b' : '#b45309', background: saved?.orgCode ? 'transparent' : '#fffbeb' }}
                   >
-                    {saved?.churchCode || `Belum diisi (pakai fallback "${DEFAULT_CHURCH_CODE}")`}
+                    {saved?.orgCode || `Belum diisi (pakai fallback "${DEFAULT_ORG_CODE}")`}
                   </span>
                 )}
               </td>
@@ -193,7 +190,7 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
                       <button onClick={handleSave} disabled={saving} className="p-1 rounded hover:bg-gray-100" title="Simpan">
                         {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color }} /> : <Check className="w-3.5 h-3.5" style={{ color }} />}
                       </button>
-                      <button onClick={() => { setChurchCode(saved?.churchCode || ''); setEditing(false); }} className="p-1 rounded hover:bg-gray-100" title="Batal">
+                      <button onClick={() => { setOrgCode(saved?.orgCode || ''); setEditing(false); }} className="p-1 rounded hover:bg-gray-100" title="Batal">
                         <X className="w-3.5 h-3.5 text-gray-400" />
                       </button>
                     </>
@@ -211,21 +208,30 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
         </table>
       </div>
 
-      <p className="mt-3" style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: 620 }}>
-        Dipakai sebagai prefix format nomor, mis. kode "BK" → No. Induk <code>BK-S4-00740</code>, No. KK <code>FAM_KK_BK_S4_227</code>.
+      <p className="mt-3" style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: 640 }}>
+        Dipakai sebagai prefix format nomor, mis. kode "13.02" → No. Kartu Keluarga <code>13.02-04-0114</code>, No. Induk anggota <code>13.02-04-0114-301</code>.
         Terpisah dari Kode Gereja di Pengaturan Surat Menyurat (itu untuk nomor Surat Keluar/Masuk).
         Ganti kode ini <strong>sebelum</strong> ada anggota yang di-input — nomor yang sudah terpakai tidak otomatis menyesuaikan kalau kode diubah belakangan.
       </p>
 
-      {codesDiverge && (
-        <div
-          className="mt-3 px-3 py-2 rounded-lg text-[11px] font-medium"
-          style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}
-        >
-          Kode gereja untuk No. Induk/No. KK ("{saved?.churchCode}") berbeda dari kode gereja di Pengaturan Surat Menyurat ("{letterheadCode}").
-          Ini memang boleh berbeda kalau disengaja — kalau tidak, samakan salah satunya.
+      <div className="mt-4 rounded-xl border p-3.5" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+        <p style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>Cara baca No. Induk</p>
+        <p style={{ fontSize: '11.5px', color: '#64748b', marginBottom: 10 }}>
+          <code>{'{Kode Organisasi}'}-{'{Sektor 2 digit}'}-{'{No. Urut Keluarga 4 digit}'}-{'{Kode Peran}{Urutan 2 digit}'}</code>
+        </p>
+        <div className="grid grid-cols-5 gap-2">
+          {Object.entries(FAMILY_ROLE_LABEL).map(([code, label]) => (
+            <div key={code} className="rounded-lg px-2.5 py-2 text-center" style={{ background: '#fff', border: '1px solid #e2e8f0' }}>
+              <p style={{ fontSize: '15px', fontWeight: 700, color }}>{code}</p>
+              <p style={{ fontSize: '10.5px', color: '#64748b', marginTop: 2 }}>{label}</p>
+            </div>
+          ))}
         </div>
-      )}
+        <p style={{ fontSize: '11px', color: '#94a3b8', marginTop: 10 }}>
+          No. Induk &amp; No. Kartu Keluarga selalu di-generate otomatis lewat kode di atas saat menambah anggota (form Data Jemaat / Atestasi) —
+          tidak bisa lagi diketik atau ditimpa manual, supaya tidak terulang kasus penomoran yang bentrok atau tidak sinkron dengan peran keluarga.
+        </p>
+      </div>
     </div>
   );
 }

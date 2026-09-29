@@ -216,7 +216,7 @@ const AUDITED_COLLECTIONS: Record<string, { domain: 'Member' | 'Financial' | 'As
   // (Fase 1 & 2) supaya semuanya konsisten difilter satu kategori di Log Aktivitas —
   // sebelumnya Fase 1 sempat pakai 'System', diselaraskan di sini saat Fase 2 dibangun.
   orgLetterhead:       { domain: 'Correspondence', entityType: 'OrgLetterhead',       nameField: 'churchName' },
-  memberNumberingSettings: { domain: 'Member', entityType: 'MemberNumberingSettings', nameField: 'churchCode' },
+  memberNumberingSettings: { domain: 'Member', entityType: 'MemberNumberingSettings', nameField: 'orgCode' },
   letterTemplates:     { domain: 'Correspondence', entityType: 'LetterTemplate',      nameField: 'name' },
   letterNumberFormats: { domain: 'Correspondence', entityType: 'LetterNumberFormat',  nameField: 'pattern' },
   signatureAssets:     { domain: 'Correspondence', entityType: 'SignatureAsset',      nameField: 'type' },
@@ -932,19 +932,23 @@ function validateLivestreamLinkData(data: Record<string, any>): string | null {
   return null;
 }
 
-// Kode gereja dipakai langsung sebagai bagian format No. Induk Anggota & No. KK
-// (lihat src/app/lib/attestationNumbering.ts) -- dibatasi huruf besar A-Z saja,
-// 2-6 karakter, supaya tidak menyusup jadi sintaks regex (sudah di-escape juga
-// di sisi client sebagai lapis kedua) dan tidak bikin format nomor ambigu kalau
-// mengandung digit/underscore/simbol.
-const CHURCH_CODE_RE = /^[A-Z]{2,6}$/;
+// Kode organisasi (klasis-jemaat GPIB) dipakai langsung sebagai bagian format
+// No. Induk Anggota & No. Kartu Keluarga (lihat
+// src/app/lib/attestationNumbering.ts). Sept 2026: diganti dari pola huruf
+// (2-6 huruf besar, mis. "BK") ke pola angka (mis. "13.02") setelah audit
+// data jemaat mengonfirmasi skema penomoran yang sudah dipakai di data
+// existing memakai kode organisasi numerik, bukan huruf -- lihat catatan
+// panjang di types/index.ts (MemberNumberingSettings) & attestationNumbering.ts.
+// Maks 1 titik desimal, maks 4 digit tiap sisi, supaya tidak menyusup jadi
+// sintaks regex (sudah di-escape juga di sisi client sebagai lapis kedua).
+const ORG_CODE_RE = /^\d{1,4}(\.\d{1,4})?$/;
 
 function validateMemberNumberingSettingData(data: Record<string, any>): string | null {
-  if (data.churchCode === undefined || data.churchCode === null || data.churchCode === '') {
+  if (data.orgCode === undefined || data.orgCode === null || data.orgCode === '') {
     return null; // boleh kosong (belum diisi admin) -- generator pakai fallback default
   }
-  if (typeof data.churchCode !== 'string' || !CHURCH_CODE_RE.test(data.churchCode)) {
-    return 'Kode gereja harus 2-6 huruf besar (A-Z), tanpa spasi/angka/simbol, mis. "BK"';
+  if (typeof data.orgCode !== 'string' || !ORG_CODE_RE.test(data.orgCode)) {
+    return 'Kode organisasi harus angka, mis. "13.02" atau "13" (opsional 1 titik, maks 4 digit tiap sisi)';
   }
   return null;
 }

@@ -1005,14 +1005,22 @@ export interface OrgLetterhead {
   updatedBy?: string;
 }
 
-/** Pengaturan kode gereja khusus untuk format No. Induk Anggota & No. KK
- *  (lihat src/app/lib/attestationNumbering.ts). SENGAJA record terpisah dari
- *  OrgLetterhead.churchCode (yang dipakai untuk nomor Surat Keluar/Masuk) --
- *  atas permintaan eksplisit supaya dua penomoran ini bisa punya kode berbeda
- *  kalau suatu saat dibutuhkan. Diisi admin lewat menu Master Data. */
+/** Pengaturan kode organisasi (klasis-jemaat GPIB) khusus untuk format No.
+ *  Induk Anggota & No. Kartu Keluarga (lihat src/app/lib/attestationNumbering.ts).
+ *  SENGAJA record terpisah dari OrgLetterhead.churchCode (yang dipakai untuk
+ *  nomor Surat Keluar/Masuk) -- atas permintaan eksplisit supaya dua
+ *  penomoran ini bisa punya kode berbeda kalau suatu saat dibutuhkan. Diisi
+ *  admin lewat menu Master Data > Sistem & Penomoran.
+ *
+ *  Sept 2026: field ini di-rename dari `churchCode` (kode huruf, mis. 'BK')
+ *  menjadi `orgCode` (kode angka klasis-jemaat GPIB, mis. '13.02') setelah
+ *  audit data jemaat menemukan bahwa data yang sudah ada di database
+ *  memakai format angka "13.02-SS-FFFF-RR", bukan format huruf yang
+ *  sebelumnya jadi default generator ("BK-S4-00000") -- lihat komentar di
+ *  attestationNumbering.ts untuk detail lengkap format barunya. */
 export interface MemberNumberingSettings {
   id: string; // konvensi: id tetap 'default' (single record)
-  churchCode?: string; // mis. 'BK' -> No. Induk: BK-S4-00740, No. KK: FAM_KK_BK_S4_227
+  orgCode?: string; // mis. '13.02' -> No. KK: 13.02-04-0114, No. Induk: 13.02-04-0114-301
   updatedAt?: string;
   updatedBy?: string;
 }
