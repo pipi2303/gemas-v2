@@ -5,14 +5,36 @@ import { logger } from '../lib/logger.js';
 
 const router = Router();
 
-const ROLE_MAP: Record<string, string> = {
-  'Kepala Keluarga': 'KK',
-  'Istri/Suami':     'IS',
-  'Anak':            'AN',
-  'Cucu':            'CU',
-  'Keponakan':       'KA',
-  'Orang Tua':       'OT',
-  'Famili':          'FA',
+// Peta kode/label PERAN LAMA (dari import lawas & versi sebelumnya tombol
+// Sinkronisasi) -> nilai KANONIK yang dipakai dropdown "Hubungan Keluarga"
+// saat ini di form Tambah/Edit Anggota (lihat opts=['KK','Istri','Anak',
+// 'Orang Tua','Lainnya'] di MemberDatabase.tsx & FamilyDatabase.tsx, dan
+// FAMILY_ROLE_CODE di attestationNumbering.ts yang HANYA mengenali 5 nilai itu
+// -- nilai lain otomatis jatuh ke kode 'Lainnya' saat generate No. Induk).
+//
+// Bug fix (2026-09-29, ditemukan saat audit migrasi data GPIB Bahtera Kasih):
+// peta ini SEBELUMNYA mengarah ke ARAH SEBALIKNYA (mis. 'Anak' -> 'AN').
+// Akibatnya, SETIAP KALI admin klik "Sinkronisasi", SEMUA anggota berperan
+// 'Anak' (nilai baku yg dipakai dropdown saat ini) balik ditimpa jadi 'AN'
+// (kode singkatan lama) -- dibuktikan lewat pengujian langsung di sandbox
+// (probe_sync.ts): PUT member dgn familyRole:'Anak', lalu POST /api/admin/sync,
+// hasilnya familyRole berubah jadi 'AN'. 'AN' tidak dikenali FAMILY_ROLE_CODE,
+// jadi No. Induk anggota BARU yg ditambahkan ke keluarga itu sesudahnya salah
+// dapat kode 'Lainnya' (…-5xx), bukan 'Anak' (…-3xx). Diperbaiki mengarah ke
+// nilai baku, plus familyRoleOther utk peran yg sudah tidak ada padanan
+// langsungnya di 5 nilai baku (Cucu/Keponakan/Famili -> 'Lainnya' + keterangan).
+const ROLE_MAP: Record<string, { role: string; other?: string }> = {
+  'Kepala Keluarga': { role: 'KK' },
+  'Istri/Suami':     { role: 'Istri' },
+  'IS':              { role: 'Istri' },
+  'AN':              { role: 'Anak' },
+  'OT':              { role: 'Orang Tua' },
+  'Cucu':            { role: 'Lainnya', other: 'Cucu' },
+  'CU':              { role: 'Lainnya', other: 'Cucu' },
+  'Keponakan':       { role: 'Lainnya', other: 'Keponakan' },
+  'KA':              { role: 'Lainnya', other: 'Keponakan' },
+  'Famili':          { role: 'Lainnya', other: 'Famili' },
+  'FA':              { role: 'Lainnya', other: 'Famili' },
 };
 const HEAD_ROLES = new Set(['KK', 'Kepala Keluarga']);
 
@@ -57,11 +79,12 @@ async function runSync(): Promise<SyncResult> {
 
   let rolesNormalized = 0;
   for (const m of members) {
-    if (m.familyRole && ROLE_MAP[m.familyRole]) {
+    const mapped = m.familyRole ? ROLE_MAP[m.familyRole] : undefined;
+    if (mapped) {
       batchItems.push({
         collection: 'members',
         id: m.id,
-        data: { ...m, familyRole: ROLE_MAP[m.familyRole], updatedAt: now },
+        data: { ...m, familyRole: mapped.role, familyRoleOther: mapped.other ?? m.familyRoleOther, updatedAt: now },
       });
       rolesNormalized++;
     }
