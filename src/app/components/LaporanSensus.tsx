@@ -21,6 +21,7 @@ import { useSortable } from '../../hooks/useSortable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
 import { liveAge } from '../../lib/age';
+import { pdfHBarChart, pdfGroupedVBarChart, pdfDonutChart } from '../utils/pdfCharts';
 
 const COLORS = ['#1A77A3', '#caa04a', '#2f8f5b', '#d1553f', '#8b6bb1', '#9c9486'];
 
@@ -344,6 +345,61 @@ export function LaporanSensus() {
 
       y = (doc as any).lastAutoTable.finalY + 8;
 
+      // Check for page break before the sector comparison chart section
+      if (y > 195) {
+        doc.addPage();
+        y = 20;
+      }
+
+      // ── Section III: GRAFIK PERBANDINGAN SEKTOR ──
+      // Padanan visual dari tab "Perbandingan Sektor" di layar: jumlah
+      // anggota per sektor (Laki-laki vs Perempuan) & proporsi tiap sektor
+      // terhadap total jemaat. Digambar native (bukan screenshot) supaya
+      // tajam saat dicetak dan konsisten dgn palet warna di layar (COLORS).
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(13, 26, 45);
+      doc.text('III. GRAFIK PERBANDINGAN SEKTOR', 14, y);
+      y += 6;
+
+      {
+        const contentWidth = pageWidth - 28;
+        const gapBetween = 12;
+        const colWidth = (contentWidth - gapBetween) / 2;
+        const leftX = 14;
+        const rightX = 14 + colWidth + gapBetween;
+        const chartTopY = y;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(51, 65, 85);
+        doc.text('Jumlah Anggota per Sektor', leftX, chartTopY);
+        doc.text('Proporsi per Sektor', rightX, chartTopY);
+
+        const barBottomY = pdfGroupedVBarChart(doc, {
+          x: leftX, y: chartTopY + 5, width: colWidth, height: 34,
+          categories: sectorSensus.map(s => s.name),
+          series: [
+            { label: 'Laki-laki', color: COLORS[0], values: sectorSensus.map(s => s.laki) },
+            { label: 'Perempuan', color: COLORS[1], values: sectorSensus.map(s => s.perempuan) },
+          ],
+        });
+
+        const donutCx = rightX + 17;
+        const donutCy = chartTopY + 24;
+        const donutBottomY = pdfDonutChart(doc, {
+          cx: donutCx, cy: donutCy, radius: 15,
+          data: sectorSensus.map(s => ({ name: s.fullName, value: s.total })),
+          colors: COLORS,
+          legendX: donutCx + 21, legendY: chartTopY + 10,
+          legendWidth: colWidth - 21 - 17,
+          centerValue: formatNumber(totalMembers),
+          centerLabel: 'Total Jiwa',
+        });
+
+        y = Math.max(barBottomY, donutBottomY) + 6;
+      }
+
       // Check for page break before section C
       if (y > 210) {
         doc.addPage();
@@ -354,7 +410,7 @@ export function LaporanSensus() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(13, 26, 45);
-      doc.text('III. DISTRIBUSI KELOMPOK USIA (KATEGORIAL PELKAT)', 14, y);
+      doc.text('IV. DISTRIBUSI KELOMPOK USIA (KATEGORIAL PELKAT)', 14, y);
       y += 4;
 
       const pelkatMap: Record<string, string> = {
@@ -413,7 +469,7 @@ export function LaporanSensus() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(13, 26, 45);
-      doc.text('IV. STATUS & TIPE KEANGGOTAAN, STATUS PERNIKAHAN', 14, y);
+      doc.text('V. STATUS & TIPE KEANGGOTAAN, STATUS PERNIKAHAN', 14, y);
       y += 4;
 
       autoTable(doc, {
@@ -438,6 +494,71 @@ export function LaporanSensus() {
 
       y = (doc as any).lastAutoTable.finalY + 8;
 
+      // Check for page break before the annual census chart section
+      if (y > 190) {
+        doc.addPage();
+        y = 20;
+      }
+
+      // ── Section VI: GRAFIK SENSUS TAHUNAN ──
+      // Padanan visual dari tab "Sensus Tahunan" di layar: distribusi usia,
+      // status keanggotaan & status pernikahan. Digambar native (bukan
+      // screenshot), konsisten dgn palet warna di layar (COLORS).
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(13, 26, 45);
+      doc.text('VI. GRAFIK SENSUS TAHUNAN', 14, y);
+      y += 6;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text('Distribusi Usia', 14, y);
+      y += 5;
+      y = pdfHBarChart(doc, {
+        x: 14, y, width: pageWidth - 28, data: ageGroups, color: COLORS[0],
+      });
+      y += 8;
+
+      {
+        const contentWidth = pageWidth - 28;
+        const gapBetween = 12;
+        const colWidth = (contentWidth - gapBetween) / 2;
+        const leftX = 14;
+        const rightX = 14 + colWidth + gapBetween;
+        const chartTopY = y;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(51, 65, 85);
+        doc.text('Status Keanggotaan', leftX, chartTopY);
+        doc.text('Status Pernikahan', rightX, chartTopY);
+
+        const leftCx = leftX + 17;
+        const leftCy = chartTopY + 20;
+        const leftBottomY = pdfDonutChart(doc, {
+          cx: leftCx, cy: leftCy, radius: 14,
+          data: statusData, colors: COLORS,
+          legendX: leftCx + 20, legendY: chartTopY + 8,
+          legendWidth: colWidth - 20 - 17,
+          centerValue: formatNumber(statusData[0].value),
+          centerLabel: 'Aktif',
+        });
+
+        const rightCx = rightX + 17;
+        const rightCy = chartTopY + 20;
+        const rightBottomY = pdfDonutChart(doc, {
+          cx: rightCx, cy: rightCy, radius: 14,
+          data: maritalData, colors: COLORS,
+          legendX: rightCx + 20, legendY: chartTopY + 8,
+          legendWidth: colWidth - 20 - 17,
+          centerValue: formatNumber(totalMembers),
+          centerLabel: 'Total Jiwa',
+        });
+
+        y = Math.max(leftBottomY, rightBottomY) + 6;
+      }
+
       if (y > 240) {
         doc.addPage();
         y = 20;
@@ -447,7 +568,7 @@ export function LaporanSensus() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(13, 26, 45);
-      doc.text(`V. CAPAIAN SAKRAMEN TAHUN BERJALAN (${currentYear})`, 14, y);
+      doc.text(`VII. CAPAIAN SAKRAMEN TAHUN BERJALAN (${currentYear})`, 14, y);
       y += 4;
 
       autoTable(doc, {
@@ -480,7 +601,7 @@ export function LaporanSensus() {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9.5);
         doc.setTextColor(13, 26, 45);
-        doc.text(`VI. PERBANDINGAN DENGAN SENSUS TAHUN ${lastYearSnapshot.year}`, 14, y);
+        doc.text(`VIII. PERBANDINGAN DENGAN SENSUS TAHUN ${lastYearSnapshot.year}`, 14, y);
         y += 4;
 
         const cmpRows: [string, number, number][] = [
