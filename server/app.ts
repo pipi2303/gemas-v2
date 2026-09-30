@@ -18,6 +18,7 @@ import financeReconciliationRoutes from './routes/financeReconciliation.js';
 import financePeriodClosingRoutes from './routes/financePeriodClosing.js';
 import financeReportsRoutes from './routes/financeReports.js';
 import financeDashboardRoutes from './routes/financeDashboard.js';
+import financeAssetIntegrationRoutes from './routes/financeAssetIntegration.js';
 import letterNumbersRoutes from './routes/letterNumbers.js';
 import outgoingLettersRoutes from './routes/outgoingLetters.js';
 import incomingLettersRoutes from './routes/incomingLetters.js';
@@ -163,6 +164,7 @@ export function createApp() {
   app.use('/api/v1/finance/period-closing', financePeriodClosingRoutes);
   app.use('/api/v1/finance/reports', financeReportsRoutes);
   app.use('/api/v1/finance/dashboard', financeDashboardRoutes);
+  app.use('/api/v1/finance/asset-integration', financeAssetIntegrationRoutes);
   app.use('/api/letters', letterNumbersRoutes);
   app.use('/api/outgoing-letters', outgoingLettersRoutes);
   app.use('/api/incoming-letters', incomingLettersRoutes);

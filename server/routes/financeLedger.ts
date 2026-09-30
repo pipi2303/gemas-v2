@@ -32,39 +32,50 @@ router.use(requireAuth, requireRealDb, requireFinancePermission('view'));
 router.get('/entries', async (req: AuthRequest, res: Response) => {
   try {
     const pool = getPool();
-    const conditions = ['j.organization_id = $1'];
+    // Sept 2026: dipindah dari join manual (journal_lines+journals+accounts+
+    // transactions+vouchers) ke view finance.v_general_ledger -- view ini
+    // sebelumnya tidak dipakai di mana pun (lihat catatan panjang di
+    // financeSchema.ts), sudah diperluas dengan seluruh kolom yang dipakai
+    // endpoint ini (voucher_number, transaction_id, line_number,
+    // normal_balance, journal_description, reversal_of_journal_id) supaya
+    // pemindahan ini tidak kehilangan satu kolom pun -- perilaku endpoint
+    // TIDAK berubah, hanya query-nya yang disederhanakan/dipusatkan.
+    //
+    // Kondisi ditulis TANPA prefix alias (mis. "j." / "jl.") karena kedua
+    // query di bawah membaca langsung dari finance.v_general_ledger sebagai
+    // satu-satunya tabel di FROM (bukan join manual) -- jadi tidak ada
+    // ambiguitas nama kolom yang perlu di-disambiguasi dengan alias, dan
+    // tidak perlu ada string-replace/regex untuk melepas prefix seperti versi
+    // sebelumnya (rawan salah kalau kondisinya berubah bentuk di kemudian hari).
+    const conditions = ['organization_id = $1'];
     const params: any[] = [FINANCE_ORG];
-    if (req.query.fiscalYearId) { params.push(req.query.fiscalYearId); conditions.push(`j.fiscal_year_id = $${params.length}`); }
-    if (req.query.periodId) { params.push(req.query.periodId); conditions.push(`j.period_id = $${params.length}`); }
-    if (req.query.accountId) { params.push(req.query.accountId); conditions.push(`jl.account_id = $${params.length}`); }
-    if (req.query.from) { params.push(req.query.from); conditions.push(`j.journal_date >= $${params.length}`); }
-    if (req.query.to) { params.push(req.query.to); conditions.push(`j.journal_date <= $${params.length}`); }
+    if (req.query.fiscalYearId) { params.push(req.query.fiscalYearId); conditions.push(`fiscal_year_id = $${params.length}`); }
+    if (req.query.periodId) { params.push(req.query.periodId); conditions.push(`period_id = $${params.length}`); }
+    if (req.query.accountId) { params.push(req.query.accountId); conditions.push(`account_id = $${params.length}`); }
+    if (req.query.from) { params.push(req.query.from); conditions.push(`journal_date >= $${params.length}`); }
+    if (req.query.to) { params.push(req.query.to); conditions.push(`journal_date <= $${params.length}`); }
+    const whereClause = conditions.join(' AND ');
 
     const { page, pageSize, offset } = parsePagination(req);
     // Dihitung terpisah dari LIMIT/OFFSET di bawah supaya total debit/kredit yang ditampilkan
     // di frontend selalu mencerminkan SELURUH data yang lolos filter, bukan cuma satu halaman.
     const countRes = await pool.query(
-      `SELECT COUNT(*)::int AS total, COALESCE(SUM(jl.debit),0) AS total_debit, COALESCE(SUM(jl.credit),0) AS total_credit
-       FROM finance.journal_lines jl
-       JOIN finance.journals j ON j.id = jl.journal_id
-       WHERE ${conditions.join(' AND ')}`,
+      `SELECT COUNT(*)::int AS total, COALESCE(SUM(debit),0) AS total_debit, COALESCE(SUM(credit),0) AS total_credit
+       FROM finance.v_general_ledger
+       WHERE ${whereClause}`,
       params
     );
     const dataParams = [...params, pageSize, offset];
     const result = await pool.query(
       `SELECT
-         jl.id AS journal_line_id, jl.line_number, jl.debit, jl.credit, jl.description AS line_description,
-         jl.account_id, a.code AS account_code, a.name AS account_name, a.normal_balance,
-         j.id AS journal_id, j.journal_number, j.journal_date, j.description AS journal_description,
-         j.reversal_of_journal_id, j.period_id, j.fiscal_year_id,
-         v.voucher_number, t.id AS transaction_id
-       FROM finance.journal_lines jl
-       JOIN finance.journals j ON j.id = jl.journal_id
-       JOIN finance.accounts a ON a.id = jl.account_id
-       JOIN finance.transactions t ON t.id = j.transaction_id
-       JOIN finance.vouchers v ON v.id = j.voucher_id
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY j.journal_date ASC, j.journal_number ASC, jl.line_number ASC
+         journal_line_id, line_number, debit, credit, line_description,
+         account_id, account_code, account_name, normal_balance,
+         journal_id, journal_number, journal_date, journal_description,
+         reversal_of_journal_id, period_id, fiscal_year_id,
+         voucher_number, transaction_id
+       FROM finance.v_general_ledger
+       WHERE ${whereClause}
+       ORDER BY journal_date ASC, journal_number ASC, line_number ASC
        LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
       dataParams
     );

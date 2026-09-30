@@ -1,0 +1,431 @@
+// ============================================================
+// FINANCE ADD-ON MODULE — Integrasi Akuntansi Aset (Fase Lanjutan)
+// ============================================================
+// Menautkan modul Manajemen Aset (ChurchAsset, koleksi generik `churchAssets`
+// di gemas_store) ke Finance Add-on secara OTOMATIS — dua peristiwa:
+//
+// 1) KAPITALISASI (sekali per aset, saat aset baru dibuat dengan
+//    acquisitionValue > 0): jurnal Bukti Memorial (BM) — Debit "Aset Tetap -
+//    <kategori>", Kredit "Investasi dalam Aset Tetap" (akun Saldo Dana
+//    bersama). Sisi Kredit SENGAJA selalu ke akun Dana/Ekuitas ini untuk
+//    SEMUA acquisitionMethod (termasuk Pembelian) — TIDAK PERNAH menyentuh
+//    Kas/Bank — supaya tidak ada risiko dobel-hitung dengan voucher kas
+//    manual yang mungkin dibuat bendahara terpisah untuk pembelian yang
+//    sama. Ini keputusan desain eksplisit (dikonfirmasi user), menghindari
+//    pengulangan bug double-counting yang pernah terjadi di sistem lama
+//    (lihat catatan panjang di AssetManagement.tsx baris ~408-417).
+//
+// 2) PENYUSUTAN BULANAN (berkala, lewat cron di server/index.ts): garis
+//    lurus (straight-line) dari acquisitionValue/usefulLifeYears, dimulai
+//    BULAN SETELAH acquisitionDate. Setiap bulan yang "berhutang" (belum
+//    ada di finance.asset_depreciation_log) diposting sebagai jurnal Bukti
+//    Penyusutan (BP) terpisah — Debit "Beban Penyusutan - <kategori>",
+//    Kredit "Akumulasi Penyusutan - <kategori>" (akun kontra-aset).
+//
+// Kedua jenis jurnal LANGSUNG diposting (status POSTED, posted_by='system')
+// tanpa melalui alur submit/verify/approve manusia — karena ini entri yang
+// dibuat sistem secara deterministik (bukan input manusia), maka prinsip
+// segregation-of-duties yang berlaku untuk transaksi manual tidak relevan
+// di sini. Kegagalan integrasi finance (map belum dikonfigurasi, periode
+// tidak Terbuka, dst.) SENGAJA tidak pernah melempar error yang membatalkan
+// pembuatan/pengubahan aset itu sendiri — modul Aset (fungsi inti
+// operasional gereja) harus tetap jalan normal walau sisi finance-nya
+// gagal/tertunda; kegagalan cukup dicatat ke log & Log Aktivitas.
+//
+// SEMUA nilai finansial (acquisitionValue, category, usefulLifeYears, dst.)
+// SELALU diambil ulang dari record ChurchAsset yang tersimpan di
+// `churchAssets` (bukan dipercaya dari body request) — endpoint pemanggil
+// hanya mengirim assetId — supaya endpoint ini tidak bisa disalahgunakan
+// untuk menyuntik jurnal palsu dengan nilai sembarang.
+// ============================================================
+
+import { getAll, getOne, upsert } from './db.js';
+import { logger } from './logger.js';
+
+export const FINANCE_ORG = 'gpib-bahtera-kasih';
+
+export const ASSET_CATEGORY_KEY: Record<string, string> = {
+  'Tanah': 'TANAH',
+  'Bangunan': 'BANGUNAN',
+  'Kendaraan': 'KENDARAAN',
+  'Inventaris': 'INVENTARIS',
+  'Elektronik': 'ELEKTRONIK',
+  'Peralatan Ibadah': 'PERALATAN_IBADAH',
+  'Lainnya': 'LAINNYA',
+};
+
+interface ChurchAssetLite {
+  id: string;
+  assetCode: string;
+  name: string;
+  category: string;
+  acquisitionDate: string;
+  acquisitionValue: number;
+  usefulLifeYears: number;
+}
+
+interface JournalLineInput {
+  accountId: string;
+  debit: number;
+  credit: number;
+  fundId?: string | null;
+}
+
+interface PostResult {
+  skipped: boolean;
+  reason?: string;
+  transactionId?: string;
+  journalId?: string;
+  voucherNumber?: string;
+  journalNumber?: string;
+}
+
+async function resolveMap(client: any, mapKey: string): Promise<{ accountId: string | null; fundId: string | null } | null> {
+  const r = await client.query(
+    'SELECT account_id, fund_id FROM finance.asset_accounting_map WHERE organization_id = $1 AND map_key = $2',
+    [FINANCE_ORG, mapKey]
+  );
+  if (r.rows.length === 0) return null;
+  return { accountId: r.rows[0].account_id, fundId: r.rows[0].fund_id };
+}
+
+/**
+ * Membuat & langsung memposting satu jurnal sistem (voucher+transaksi+
+ * transaction_lines+journal+journal_lines, dalam SATU koneksi client yang
+ * sudah dalam BEGIN..COMMIT milik pemanggil). Meniru persis mekanika
+ * PUT /transactions/:id/post di financeTransaction.ts, hanya tanpa alur
+ * status manusia (langsung dibuat & disimpan sebagai POSTED).
+ */
+export async function createAndPostSystemJournal(
+  client: any,
+  opts: {
+    voucherTypeCode: string;
+    transactionDate: string; // 'YYYY-MM-DD'
+    description: string;
+    lines: JournalLineInput[];
+  }
+): Promise<PostResult> {
+  const totalDebit = opts.lines.reduce((s, l) => s + Number(l.debit), 0);
+  const totalCredit = opts.lines.reduce((s, l) => s + Number(l.credit), 0);
+  if (Math.abs(totalDebit - totalCredit) > 0.01) {
+    return { skipped: true, reason: `Jurnal tidak balance (debit ${totalDebit} != kredit ${totalCredit})` };
+  }
+  for (const l of opts.lines) {
+    const isDebit = Number(l.debit) > 0 && Number(l.credit) === 0;
+    const isCredit = Number(l.credit) > 0 && Number(l.debit) === 0;
+    if (!isDebit && !isCredit) {
+      return { skipped: true, reason: 'Setiap baris jurnal harus satu sisi (debit XOR kredit)' };
+    }
+  }
+
+  const periodRes = await client.query(
+    `SELECT p.id, p.status, p.fiscal_year_id, fy.code AS fy_code
+     FROM finance.periods p
+     JOIN finance.fiscal_years fy ON fy.id = p.fiscal_year_id
+     WHERE fy.organization_id = $1 AND p.start_date <= $2 AND p.end_date >= $2`,
+    [FINANCE_ORG, opts.transactionDate]
+  );
+  if (periodRes.rows.length === 0) return { skipped: true, reason: 'Tidak ada periode Tahun Fiskal yang mencakup tanggal ini' };
+  const period = periodRes.rows[0];
+  if (period.status !== 'OPEN') return { skipped: true, reason: `Periode untuk tanggal ini berstatus ${period.status} (bukan Terbuka)` };
+
+  const vtRes = await client.query(
+    'SELECT id, prefix, transaction_type FROM finance.voucher_types WHERE organization_id = $1 AND code = $2 AND is_active = TRUE',
+    [FINANCE_ORG, opts.voucherTypeCode]
+  );
+  if (vtRes.rows.length === 0) return { skipped: true, reason: `Jenis Voucher ${opts.voucherTypeCode} tidak ditemukan/nonaktif` };
+  const voucherType = vtRes.rows[0];
+
+  const seqRes = await client.query(
+    `INSERT INTO finance.voucher_sequences (organization_id, fiscal_year_id, voucher_type_id, current_number)
+     VALUES ($1,$2,$3,1)
+     ON CONFLICT (organization_id, fiscal_year_id, voucher_type_id)
+     DO UPDATE SET current_number = finance.voucher_sequences.current_number + 1
+     RETURNING current_number`,
+    [FINANCE_ORG, period.fiscal_year_id, voucherType.id]
+  );
+  const voucherNumber = `${voucherType.prefix}/${period.fy_code}/${String(seqRes.rows[0].current_number).padStart(4, '0')}`;
+
+  const voucherRes = await client.query(
+    `INSERT INTO finance.vouchers
+      (organization_id, fiscal_year_id, period_id, voucher_type_id, voucher_number, voucher_date, description, status, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'POSTED',$8) RETURNING id`,
+    [FINANCE_ORG, period.fiscal_year_id, period.id, voucherType.id, voucherNumber, opts.transactionDate, opts.description, 'system']
+  );
+  const voucherId = voucherRes.rows[0].id;
+
+  const txRes = await client.query(
+    `INSERT INTO finance.transactions
+      (organization_id, voucher_id, fiscal_year_id, period_id, transaction_type, transaction_date, description, total_debit, total_credit, status, posted_at, posted_by, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'POSTED',NOW(),$10,$10) RETURNING id`,
+    [FINANCE_ORG, voucherId, period.fiscal_year_id, period.id, voucherType.transaction_type, opts.transactionDate, opts.description, totalDebit, totalCredit, 'system']
+  );
+  const transactionId = txRes.rows[0].id;
+
+  let lineNumber = 1;
+  for (const l of opts.lines) {
+    await client.query(
+      `INSERT INTO finance.transaction_lines (transaction_id, line_number, account_id, fund_id, description, debit, credit)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [transactionId, lineNumber, l.accountId, l.fundId ?? null, opts.description, l.debit, l.credit]
+    );
+    lineNumber++;
+  }
+
+  const journalSeqRes = await client.query(
+    `INSERT INTO finance.journal_sequences (organization_id, fiscal_year_id, current_number)
+     VALUES ($1,$2,1)
+     ON CONFLICT (organization_id, fiscal_year_id)
+     DO UPDATE SET current_number = finance.journal_sequences.current_number + 1
+     RETURNING current_number`,
+    [FINANCE_ORG, period.fiscal_year_id]
+  );
+  const journalNumber = `JV/${period.fy_code}/${String(journalSeqRes.rows[0].current_number).padStart(4, '0')}`;
+
+  const journalRes = await client.query(
+    `INSERT INTO finance.journals
+      (organization_id, transaction_id, voucher_id, fiscal_year_id, period_id, journal_number, journal_date, description, total_debit, total_credit, posted_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [FINANCE_ORG, transactionId, voucherId, period.fiscal_year_id, period.id, journalNumber, opts.transactionDate, opts.description, totalDebit, totalCredit, 'system']
+  );
+  const journalId = journalRes.rows[0].id;
+
+  lineNumber = 1;
+  for (const l of opts.lines) {
+    await client.query(
+      `INSERT INTO finance.journal_lines (journal_id, line_number, account_id, fund_id, debit, credit, description)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [journalId, lineNumber, l.accountId, l.fundId ?? null, l.debit, l.credit, opts.description]
+    );
+    lineNumber++;
+  }
+
+  return { skipped: false, transactionId, journalId, voucherNumber, journalNumber };
+}
+
+/**
+ * Menulis entry Log Aktivitas langsung (tanpa lewat recordAuditEntry() yang
+ * mensyaratkan objek `req` HTTP) — dipakai oleh cron penyusutan yang berjalan
+ * tanpa konteks request. Bentuknya sengaja disamakan dengan recordAuditEntry()
+ * di server/lib/auditLog.ts supaya tetap tampil normal di ActivityLog.tsx.
+ */
+async function writeSystemAuditEntry(params: {
+  action: string;
+  entityType: string;
+  entityId: string;
+  entityName: string;
+  details: string;
+  severity?: 'normal' | 'sensitive' | 'critical';
+}): Promise<void> {
+  const logEntry = {
+    id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+    userId: 'system',
+    userName: 'System (Integrasi Aset)',
+    userRole: '-',
+    action: params.action,
+    domain: 'Financial',
+    entityType: params.entityType,
+    entityId: params.entityId,
+    entityName: params.entityName,
+    timestamp: new Date().toISOString(),
+    details: params.details,
+    ipAddress: '-',
+    severity: params.severity ?? 'normal',
+  };
+  try {
+    await upsert('activityLogs', logEntry.id, logEntry);
+  } catch (err) {
+    logger.error('writeSystemAuditEntry gagal', { message: String(err) });
+  }
+}
+
+/**
+ * Jurnal kapitalisasi — dipanggil dari endpoint POST /asset-integration/capitalize
+ * (server/routes/financeAssetIntegration.ts), sekali per aset (idempotent lewat
+ * finance.asset_capitalization_log). client HARUS sudah dalam transaksi
+ * BEGIN..COMMIT milik pemanggil (pemanggil yang bertanggung jawab commit/rollback).
+ */
+export async function capitalizeAsset(client: any, asset: ChurchAssetLite): Promise<PostResult & { alreadyDone?: boolean }> {
+  const existing = await client.query(
+    'SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2',
+    [FINANCE_ORG, asset.id]
+  );
+  if (existing.rows.length > 0) return { skipped: true, reason: 'Aset ini sudah pernah dikapitalisasi', alreadyDone: true };
+
+  const value = Number(asset.acquisitionValue) || 0;
+  const usefulLife = Number(asset.usefulLifeYears) || 0;
+  if (value <= 0 || usefulLife <= 0) {
+    return { skipped: true, reason: 'Nilai perolehan atau masa manfaat aset ini nol/kosong — tidak dikapitalisasi' };
+  }
+  const catKey = ASSET_CATEGORY_KEY[asset.category];
+  if (!catKey) return { skipped: true, reason: `Kategori aset "${asset.category}" tidak dikenal` };
+
+  const assetMap = await resolveMap(client, `ASSET_${catKey}`);
+  const equityMap = await resolveMap(client, 'EQUITY_CREDIT');
+  if (!assetMap?.accountId || !equityMap?.accountId) {
+    return { skipped: true, reason: 'Peta Akuntansi Aset belum lengkap dikonfigurasi — cek Master Data > Peta Akuntansi Aset' };
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const result = await createAndPostSystemJournal(client, {
+    voucherTypeCode: 'BM',
+    transactionDate: today,
+    description: `Kapitalisasi aset ${asset.assetCode} - ${asset.name} (tgl perolehan ${asset.acquisitionDate})`,
+    lines: [
+      { accountId: assetMap.accountId, debit: value, credit: 0 },
+      { accountId: equityMap.accountId, debit: 0, credit: value },
+    ],
+  });
+  if (result.skipped) return result;
+
+  await client.query(
+    `INSERT INTO finance.asset_capitalization_log (organization_id, asset_id, transaction_id, journal_id, amount)
+     VALUES ($1,$2,$3,$4,$5)`,
+    [FINANCE_ORG, asset.id, result.transactionId, result.journalId, value]
+  );
+  return result;
+}
+
+function monthsBetween(d1: Date, d2: Date): number {
+  return (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+}
+
+/**
+ * Penyusutan garis lurus bulanan untuk SATU aset — memposting semua bulan
+ * yang "berhutang" (dari bulan setelah acquisitionDate s.d. bulan berjalan,
+ * dibatasi usefulLifeYears*12 bulan) yang belum ada di
+ * finance.asset_depreciation_log. Setiap bulan = satu jurnal BP terpisah,
+ * SEMUA bertanggal HARI INI (bukan tanggal historis bulan itu) — supaya
+ * catch-up bulan-bulan lama tidak pernah butuh periode lama yang sudah
+ * CLOSED (lihat catatan modul di atas). client HARUS sudah dalam transaksi
+ * milik pemanggil.
+ */
+export async function runDepreciationForAsset(client: any, asset: ChurchAssetLite, today: Date): Promise<PostResult[]> {
+  const value = Number(asset.acquisitionValue) || 0;
+  const usefulLife = Number(asset.usefulLifeYears) || 0;
+  if (value <= 0 || usefulLife <= 0) return [];
+  const catKey = ASSET_CATEGORY_KEY[asset.category];
+  if (!catKey) return [{ skipped: true, reason: `Kategori aset "${asset.category}" tidak dikenal` }];
+
+  const expenseMap = await resolveMap(client, `EXPENSE_${catKey}`);
+  const accumMap = await resolveMap(client, `ACCUM_DEP_${catKey}`);
+  if (!expenseMap?.accountId || !accumMap?.accountId) {
+    return [{ skipped: true, reason: 'Peta Akuntansi Aset belum lengkap dikonfigurasi' }];
+  }
+
+  const totalMonths = usefulLife * 12;
+  const monthlyAmount = Math.round((value / totalMonths) * 100) / 100;
+
+  const acqDate = new Date(asset.acquisitionDate + 'T00:00:00Z');
+  const monthsOwed = Math.min(monthsBetween(acqDate, today), totalMonths);
+  if (monthsOwed <= 0) return [];
+
+  const existingRes = await client.query(
+    'SELECT period_year_month FROM finance.asset_depreciation_log WHERE organization_id = $1 AND asset_id = $2',
+    [FINANCE_ORG, asset.id]
+  );
+  const existingMonths = new Set<string>(existingRes.rows.map((r: any) => r.period_year_month));
+
+  const accSumRes = await client.query(
+    'SELECT COALESCE(SUM(amount),0) AS total FROM finance.asset_depreciation_log WHERE organization_id = $1 AND asset_id = $2',
+    [FINANCE_ORG, asset.id]
+  );
+  let accumulatedSoFar = Number(accSumRes.rows[0].total);
+
+  const todayStr = today.toISOString().slice(0, 10);
+  const results: PostResult[] = [];
+
+  for (let n = 1; n <= monthsOwed; n++) {
+    const acqYear = acqDate.getUTCFullYear();
+    const acqMonth = acqDate.getUTCMonth(); // 0-indexed
+    const target = acqMonth + n;
+    const ymYear = acqYear + Math.floor(target / 12);
+    const ymMonth = (target % 12) + 1;
+    const ymKey = `${ymYear}-${String(ymMonth).padStart(2, '0')}`;
+    if (existingMonths.has(ymKey)) continue;
+
+    let amount = monthlyAmount;
+    if (accumulatedSoFar + amount > value) amount = Math.round((value - accumulatedSoFar) * 100) / 100;
+    if (amount <= 0) continue;
+
+    const result = await createAndPostSystemJournal(client, {
+      voucherTypeCode: 'BP',
+      transactionDate: todayStr,
+      description: `Penyusutan ${ymKey} - ${asset.assetCode} - ${asset.name}`,
+      lines: [
+        { accountId: expenseMap.accountId, debit: amount, credit: 0 },
+        { accountId: accumMap.accountId, debit: 0, credit: amount },
+      ],
+    });
+    if (result.skipped) {
+      results.push(result);
+      // Kalau gagal karena periode berjalan tidak Terbuka, bulan-bulan
+      // berikutnya juga pasti gagal (tanggalnya sama, hari ini) -- hentikan
+      // aset ini, coba lagi run berikutnya.
+      break;
+    }
+    await client.query(
+      `INSERT INTO finance.asset_depreciation_log (organization_id, asset_id, period_year_month, transaction_id, journal_id, amount)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [FINANCE_ORG, asset.id, ymKey, result.transactionId, result.journalId, amount]
+    );
+    accumulatedSoFar += amount;
+    results.push(result);
+  }
+
+  return results;
+}
+
+/**
+ * Entry point cron bulanan (dipanggil dari server/index.ts) — juga dipakai
+ * endpoint manual POST /asset-integration/run-depreciation untuk uji/pemicu
+ * on-demand. Membuka koneksi & transaksi SENDIRI PER ASET (bukan satu
+ * transaksi raksasa untuk semua aset) supaya satu aset yang gagal/error
+ * tidak membatalkan aset lain yang sudah berhasil diproses dalam run yang
+ * sama.
+ */
+export async function runAssetDepreciationJob(pool: { connect: () => Promise<any> }): Promise<{ processed: number; posted: number; skipped: number; errors: number }> {
+  const today = new Date();
+  const assets = await getAll<ChurchAssetLite>('churchAssets');
+  let posted = 0;
+  let skipped = 0;
+  let errors = 0;
+
+  for (const asset of assets) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const results = await runDepreciationForAsset(client, asset, today);
+      await client.query('COMMIT');
+      for (const r of results) {
+        if (r.skipped) skipped++;
+        else posted++;
+      }
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      errors++;
+      logger.error('runAssetDepreciationJob gagal untuk 1 aset', { assetId: asset.id, message: String(err) });
+    } finally {
+      client.release();
+    }
+  }
+
+  logger.info('Cron penyusutan aset selesai', { processed: assets.length, posted, skipped, errors });
+  if (posted > 0 || errors > 0) {
+    await writeSystemAuditEntry({
+      action: 'Penyusutan Otomatis',
+      entityType: 'FinanceAssetDepreciation',
+      entityId: today.toISOString().slice(0, 10),
+      entityName: `Run penyusutan ${today.toISOString().slice(0, 10)}`,
+      details: `${posted} jurnal penyusutan diposting, ${skipped} dilewati, ${errors} error, dari ${assets.length} aset diperiksa.`,
+      severity: errors > 0 ? 'sensitive' : 'normal',
+    });
+  }
+  return { processed: assets.length, posted, skipped, errors };
+}
+
+// Dipakai endpoint capitalize untuk mengambil ulang data aset yang sebenarnya
+// dari `churchAssets` (bukan mempercayai body request) -- lihat catatan modul.
+export async function getChurchAssetById(assetId: string): Promise<ChurchAssetLite | null> {
+  return getOne<ChurchAssetLite>('churchAssets', assetId);
+}

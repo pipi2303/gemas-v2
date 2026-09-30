@@ -157,6 +157,21 @@ router.use('/bank-adjustment-map', createMasterDataRouter({
   entityLabel: 'Peta Penyesuaian Bank',
 }));
 
+// ── Asset Accounting Map (integrasi otomatis Manajemen Aset -> Finance
+// Add-on, lihat server/lib/financeAssetIntegration.ts) -- polanya sama
+// dengan bank-adjustment-map di atas. 24 baris seed default (7 kategori x 3
+// akun + EQUITY_CREDIT + DEFAULT_FUND) sudah lengkap terisi lewat
+// financeSchema.ts, tapi bendahara boleh mengubah akun/dana tujuannya di
+// sini kalau kode akun default tidak cocok dengan Chart of Accounts gereja.
+router.use('/asset-accounting-map', createMasterDataRouter({
+  table: 'finance.asset_accounting_map',
+  fields: ['map_key', 'account_id', 'fund_id'],
+  requiredFields: ['map_key'],
+  orderBy: 'map_key ASC',
+  deleteMode: 'none',
+  entityLabel: 'Peta Akuntansi Aset',
+}));
+
 // ── Bank Accounts ─────────────────────────────────────────────────────────────
 router.use('/bank-accounts', createMasterDataRouter({
   table: 'finance.bank_accounts',

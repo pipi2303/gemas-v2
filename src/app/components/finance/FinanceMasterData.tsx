@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
   Plus, Pencil, Trash2, X, Loader2, Layers, BookOpen, MapPin,
   FolderTree, ListTree, Wallet, Building2, CalendarRange, Star, ChevronDown, ChevronRight, ArrowLeft, Ticket,
-  Truck, Gift, Target, QrCode, Check, ToggleRight, ToggleLeft, Users,
+  Truck, Gift, Target, QrCode, Check, ToggleRight, ToggleLeft, Users, Boxes,
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import type { MasterDataCategory } from '../../types';
@@ -124,6 +124,7 @@ interface Lookups {
   donors: any[];
   offeringDepositMap: any[];
   bankAdjustmentMap: any[];
+  assetAccountingMap: any[];
   fiscalYears: any[];
   qrisCodes: any[];
 }
@@ -350,6 +351,27 @@ function buildConfigs(lk: Lookups, churchName?: string): EntityConfig[] {
         },
         { key: 'account_id', label: 'Akun GL (postable)', type: 'select', required: true, options: postableAccountOptions },
         { key: 'fund_id', label: 'Dana (opsional)', type: 'select', options: fundOptions },
+      ],
+    },
+    {
+      id: 'asset-accounting-map',
+      label: 'Peta Akuntansi Aset',
+      endpoint: '/api/v1/finance/asset-accounting-map',
+      emptyHint: 'Belum ada Peta Akuntansi Aset. 24 baris seed default (per kategori aset + akun bersama) sudah otomatis tersedia -- ubah akun tujuannya di sini kalau kode akun default tidak cocok dengan Chart of Accounts gereja.',
+      getLabel: row => row.map_key,
+      columns: [
+        { key: 'map_key', label: 'Kategori / Kunci' },
+        { key: 'account_id', label: 'Akun GL', render: row => lk.accounts.find(a => a.id === row.account_id)?.name ?? '—' },
+        { key: 'fund_id', label: 'Dana', render: row => lk.funds.find(f => f.id === row.fund_id)?.name ?? '—' },
+      ],
+      fields: [
+        {
+          key: 'map_key', label: 'Kategori / Kunci', type: 'text', required: true,
+          placeholder: 'mis. ASSET_KENDARAAN, EXPENSE_KENDARAAN, EQUITY_CREDIT',
+          hint: 'Dipakai otomatis oleh integrasi Manajemen Aset -> Finance Add-on (jurnal kapitalisasi & penyusutan) -- lihat server/lib/financeAssetIntegration.ts. Pola kunci: ASSET_<KATEGORI> (Aset Tetap), ACCUM_DEP_<KATEGORI> (Akumulasi Penyusutan), EXPENSE_<KATEGORI> (Beban Penyusutan) untuk tiap AssetCategory (TANAH/BANGUNAN/KENDARAAN/INVENTARIS/ELEKTRONIK/PERALATAN_IBADAH/LAINNYA), plus EQUITY_CREDIT (sisi Kredit jurnal kapitalisasi, sengaja tidak pernah menyentuh Kas/Bank) dan DEFAULT_FUND. 24 baris ini sudah tersedia lewat seed -- baris ini untuk MENGUBAH akun tujuannya, bukan menambah kunci baru (kunci baru tidak akan terpakai kode manapun).',
+        },
+        { key: 'account_id', label: 'Akun GL (postable)', type: 'select', options: postableAccountOptions },
+        { key: 'fund_id', label: 'Dana (opsional, khusus DEFAULT_FUND)', type: 'select', options: fundOptions },
       ],
     },
     {
@@ -1442,6 +1464,9 @@ const TAB_GROUPS: { label: string; icon: React.ElementType; color: string; tabs:
     { id: 'offering-deposit-map', label: 'Peta Setoran Persembahan', icon: Layers },
     { id: 'qris-codes', label: 'Data QRIS', icon: QrCode },
   ] },
+  { label: 'Integrasi Aset', icon: Boxes, color: '#4d7c0f', tabs: [
+    { id: 'asset-accounting-map', label: 'Peta Akuntansi Aset', icon: Boxes },
+  ] },
 ];
 
 export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) => void }) {
@@ -1450,14 +1475,14 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
   const [activeTab, setActiveTab] = useState<string>('account-groups');
   const [lookups, setLookups] = useState<Lookups>({
     accountGroups: [], fields: [], programs: [], activities: [], funds: [], accounts: [], costCenters: [], cashAccounts: [],
-    bankAccounts: [], voucherTypes: [], vendors: [], donors: [], offeringDepositMap: [], bankAdjustmentMap: [], fiscalYears: [], qrisCodes: [],
+    bankAccounts: [], voucherTypes: [], vendors: [], donors: [], offeringDepositMap: [], bankAdjustmentMap: [], assetAccountingMap: [], fiscalYears: [], qrisCodes: [],
   });
 
   const loadLookups = useCallback(async () => {
     try {
       const [
         accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
-        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, fiscalYears, qrisCodes,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, assetAccountingMap, fiscalYears, qrisCodes,
       ] = await Promise.all([
         fetchList<any>('/api/v1/finance/account-groups').catch(() => []),
         fetchList<any>('/api/v1/finance/fields').catch(() => []),
@@ -1473,12 +1498,13 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
         fetchList<any>('/api/v1/finance/donors').catch(() => []),
         fetchList<any>('/api/v1/finance/offering-deposit-map').catch(() => []),
         fetchList<any>('/api/v1/finance/bank-adjustment-map').catch(() => []),
+        fetchList<any>('/api/v1/finance/asset-accounting-map').catch(() => []),
         fetchList<any>('/api/v1/finance/fiscal-years').catch(() => []),
         fetchList<any>('/api/v1/finance/qris-codes?all=1').catch(() => []),
       ]);
       setLookups({
         accountGroups, fields, programs, activities, funds, accounts, costCenters, cashAccounts,
-        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, fiscalYears, qrisCodes,
+        bankAccounts, voucherTypes, vendors, donors, offeringDepositMap, bankAdjustmentMap, assetAccountingMap, fiscalYears, qrisCodes,
       });
     } catch {
       // Skema belum aktif — masing-masing tab akan menampilkan pesan errornya sendiri.
@@ -1509,6 +1535,7 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
     'donors': lookups.donors.length,
     'offering-deposit-map': lookups.offeringDepositMap.length,
     'bank-adjustment-map': lookups.bankAdjustmentMap.length,
+    'asset-accounting-map': lookups.assetAccountingMap.length,
     'fiscal-years': lookups.fiscalYears.length,
     'qris-codes': lookups.qrisCodes.length,
     'jenis-persembahan': masterDataItems.filter((m: any) => m.category === 'jenis_persembahan').length,

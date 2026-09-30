@@ -10,6 +10,7 @@ import { logger } from './lib/logger.js';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './app.js';
 import { encryptData } from './routes/backup.js';
+import { runAssetDepreciationJob } from './lib/financeAssetIntegration.js';
 
 // ── Validate environment variables ───────────────────────────────────────────
 function validateEnv() {
@@ -154,6 +155,16 @@ async function startServer() {
 
   // Backup otomatis setiap hari jam 02:00 WIB
   cron.schedule('0 2 * * *', runBackup, {
+    timezone: 'Asia/Jakarta',
+  });
+
+  // Penyusutan aset otomatis: tanggal 1 tiap bulan jam 03:00 WIB (lihat
+  // server/lib/financeAssetIntegration.ts) -- catch-up semua bulan yang
+  // "berhutang" per aset, idempotent lewat finance.asset_depreciation_log.
+  // Sengaja dijadwalkan sesudah backup (02:00) supaya tidak tumpang tindih
+  // beban I/O. Kegagalan per-aset dicatat & tidak menghentikan aset lain
+  // (lihat runAssetDepreciationJob) -- tidak perlu try/catch tambahan di sini.
+  cron.schedule('0 3 1 * *', () => { void runAssetDepreciationJob(getPool()); }, {
     timezone: 'Asia/Jakarta',
   });
 

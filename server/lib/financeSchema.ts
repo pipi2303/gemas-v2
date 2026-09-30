@@ -821,34 +821,50 @@ END;
 $f$;
 
 -- ── REPORTING VIEWS ───────────────────────────────────────────────────────────
+-- Diperluas (Sept 2026, saat akhirnya dipakai GET /gl/entries di
+-- financeLedger.ts -- lihat catatan di sana) dengan voucher_number,
+-- transaction_id, line_number, dan normal_balance akun, ditambah
+-- journal_description (terpisah dari line_description) dan
+-- reversal_of_journal_id, supaya endpoint tersebut bisa membaca semua kolom
+-- yang dibutuhkan langsung dari view ini tanpa join manual lagi.
 CREATE OR REPLACE VIEW finance.v_general_ledger AS
 SELECT
   j.organization_id, j.id AS journal_id, j.journal_number, j.journal_date,
-  j.period_id, j.fiscal_year_id,
-  jl.id AS journal_line_id, jl.account_id, a.code AS account_code, a.name AS account_name,
+  j.description AS journal_description, j.reversal_of_journal_id,
+  j.period_id, j.fiscal_year_id, j.transaction_id, v.voucher_number,
+  jl.id AS journal_line_id, jl.line_number, jl.account_id, a.code AS account_code, a.name AS account_name, a.normal_balance,
   jl.field_id, f.code AS field_code, f.name AS field_name,
   jl.program_id, p.code AS program_code, p.name AS program_name,
   jl.fund_id, fu.code AS fund_code, fu.name AS fund_name,
-  jl.debit, jl.credit, jl.description
+  jl.debit, jl.credit, jl.description AS line_description
 FROM finance.journals j
 JOIN finance.journal_lines jl ON jl.journal_id = j.id
 JOIN finance.accounts a ON a.id = jl.account_id
+JOIN finance.vouchers v ON v.id = j.voucher_id
 LEFT JOIN finance.fields f ON f.id = jl.field_id
 LEFT JOIN finance.programs p ON p.id = jl.program_id
 LEFT JOIN finance.funds fu ON fu.id = jl.fund_id
 WHERE j.status = 'POSTED';
 
+-- Diperbaiki (Sept 2026, saat akhirnya dipakai GET /reports/budget-realization
+-- di financeReports.ts -- lihat catatan di sana): tambah
+-- WHERE b.status IN ('APPROVED','ACTIVE','REVISED') supaya konsisten dengan
+-- konvensi yang sama di endpoint budget-realization dan di tempat lain
+-- (sebelumnya view ini tidak memfilter status sama sekali, jadi akan ikut
+-- menampilkan budget DRAFT/REJECTED/CANCELLED -- bug laten yang baru
+-- ketahuan saat mencoba benar-benar memakai view ini).
 CREATE OR REPLACE VIEW finance.v_budget_vs_actual AS
 SELECT
-  b.organization_id, b.id AS budget_id, b.code AS budget_code, b.fiscal_year_id,
-  bl.id AS budget_line_id, a.code AS account_code, a.name AS account_name,
+  b.organization_id, b.id AS budget_id, b.code AS budget_code, b.fiscal_year_id, b.status AS budget_status,
+  bl.id AS budget_line_id, a.code AS account_code, a.name AS account_name, a.account_type,
   bl.field_id, bl.program_id, bl.activity_id, bl.fund_id, bl.period_id,
   bl.budget_amount, bl.committed_amount, bl.actual_amount, bl.available_amount,
   CASE WHEN bl.budget_amount = 0 THEN 0
        ELSE ROUND((bl.actual_amount / bl.budget_amount) * 100, 2) END AS utilization_percent
 FROM finance.budgets b
 JOIN finance.budget_lines bl ON bl.budget_id = b.id
-JOIN finance.accounts a ON a.id = bl.account_id;
+JOIN finance.accounts a ON a.id = bl.account_id
+WHERE b.status IN ('APPROVED','ACTIVE','REVISED');
 
 -- ── OFFERING DEPOSIT MAP (dipakai fitur "Setor ke Buku Besar") ────────────────
 -- Memetakan kategori persembahan (Mingguan/Syukur/dst, ditambah 2 kunci
@@ -891,6 +907,65 @@ CREATE TABLE IF NOT EXISTS finance.bank_adjustment_map (
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_by        TEXT,
   CONSTRAINT uq_bank_adjustment_map_key UNIQUE (organization_id, map_key)
+);
+
+
+-- ── INTEGRASI AKUNTANSI ASET (server/lib/financeAssetIntegration.ts) ────────
+-- Menautkan modul Manajemen Aset (ChurchAsset, koleksi generik churchAssets)
+-- ke Finance Add-on TANPA menyentuh Kas/Bank sama sekali (lihat catatan
+-- panjang soal bug double-counting yang pernah terjadi di sistem lama, di
+-- AssetManagement.tsx baris ~408-417). Setiap AssetCategory (src/app/types/
+-- index.ts) punya 3 akun lewat map_key ASSET_<KATEGORI>/ACCUM_DEP_<KATEGORI>/
+-- EXPENSE_<KATEGORI>, plus 1 akun bersama EQUITY_CREDIT ("Investasi dalam
+-- Aset Tetap") yang jadi sisi Kredit untuk SEMUA jurnal kapitalisasi, apa pun
+-- acquisitionMethod-nya -- keputusan desain disengaja supaya jurnal
+-- kapitalisasi otomatis ini TIDAK PERNAH berisiko dobel-hitung dengan
+-- voucher kas manual yang mungkin dibuat bendahara terpisah untuk pembelian
+-- yang sama. map_key DEFAULT_FUND (account_id NULL, fund_id terisi) dipakai
+-- sebagai dana default. account_id/fund_id sengaja ON DELETE SET NULL --
+-- pola yang sama seperti finance.offering_deposit_map/bank_adjustment_map.
+CREATE TABLE IF NOT EXISTS finance.asset_accounting_map (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
+  map_key           VARCHAR(60) NOT NULL,
+  account_id        UUID REFERENCES finance.accounts(id) ON DELETE SET NULL,
+  fund_id           UUID REFERENCES finance.funds(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by        TEXT NOT NULL,
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by        TEXT,
+  CONSTRAINT uq_asset_accounting_map_key UNIQUE (organization_id, map_key)
+);
+
+-- Log idempoten jurnal KAPITALISASI (1x per aset) -- asset_id merujuk ke id
+-- ChurchAsset di koleksi generik churchAssets (BUKAN foreign key -- lintas
+-- penyimpanan, sama seperti pola qris_code_categories.category di bawah).
+CREATE TABLE IF NOT EXISTS finance.asset_capitalization_log (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
+  asset_id          TEXT NOT NULL,
+  transaction_id    UUID REFERENCES finance.transactions(id) ON DELETE SET NULL,
+  journal_id        UUID REFERENCES finance.journals(id) ON DELETE SET NULL,
+  amount            NUMERIC(20,2) NOT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_asset_capitalization_log UNIQUE (organization_id, asset_id)
+);
+
+-- Log idempoten jurnal PENYUSUTAN BULANAN -- satu baris per aset per
+-- bulan-tahun (period_year_month, format 'YYYY-MM') supaya cron penyusutan
+-- (server/lib/assetDepreciationJob.ts, dijadwalkan di server/index.ts) tidak
+-- pernah posting dobel untuk bulan yang sama walau dijalankan berkali-kali
+-- (idempotent by design, sama seperti pola offerings.depositedTransactionId).
+CREATE TABLE IF NOT EXISTS finance.asset_depreciation_log (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id     TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
+  asset_id            TEXT NOT NULL,
+  period_year_month   VARCHAR(7) NOT NULL,
+  transaction_id      UUID REFERENCES finance.transactions(id) ON DELETE SET NULL,
+  journal_id          UUID REFERENCES finance.journals(id) ON DELETE SET NULL,
+  amount              NUMERIC(20,2) NOT NULL,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_asset_depreciation_log UNIQUE (organization_id, asset_id, period_year_month)
 );
 
 
@@ -1081,6 +1156,98 @@ VALUES
   ('gpib-bahtera-kasih', 'BANK_ADMIN_FEE', 'system'),
   ('gpib-bahtera-kasih', 'BANK_INTEREST_INCOME', 'system'),
   ('gpib-bahtera-kasih', 'BANK_TAX_WITHHOLDING', 'system')
+ON CONFLICT (organization_id, map_key) DO NOTHING;
+
+-- Jenis voucher khusus jurnal penyusutan otomatis (kapitalisasi tetap pakai
+-- BM/Bukti Memorial yang sudah ada -- keduanya transaction_type non-kas:
+-- MEMORIAL untuk kapitalisasi, ADJUSTMENT untuk penyusutan berkala, supaya
+-- gampang dibedakan di Laporan/Buku Besar).
+INSERT INTO finance.voucher_types (organization_id, code, name, transaction_type, prefix, created_by)
+VALUES
+  ('gpib-bahtera-kasih', 'BP', 'Bukti Penyusutan', 'ADJUSTMENT', 'BP', 'system')
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+-- Chart of Accounts untuk integrasi Aset: 7 akun Aset Tetap (1 per
+-- AssetCategory di src/app/types/index.ts), 7 akun kontra-aset Akumulasi
+-- Penyusutan (ASET/KREDIT -- normal_balance boleh KREDIT walau account_type
+-- ASET karena tidak ada CHECK constraint yang mengikat keduanya, lihat
+-- finance.accounts), dan 7 akun Beban Penyusutan.
+INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'AST'),
+       x.code, x.name, 'ASSET', 'DEBIT', 1, TRUE, 'system'
+FROM (VALUES
+  ('1210', 'Aset Tetap - Tanah'),
+  ('1220', 'Aset Tetap - Bangunan'),
+  ('1230', 'Aset Tetap - Kendaraan'),
+  ('1240', 'Aset Tetap - Inventaris'),
+  ('1250', 'Aset Tetap - Elektronik'),
+  ('1260', 'Aset Tetap - Peralatan Ibadah'),
+  ('1270', 'Aset Tetap - Lainnya')
+) AS x(code, name)
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'AST'),
+       x.code, x.name, 'ASSET', 'CREDIT', 1, TRUE, 'system'
+FROM (VALUES
+  ('1211', 'Akumulasi Penyusutan - Tanah'),
+  ('1221', 'Akumulasi Penyusutan - Bangunan'),
+  ('1231', 'Akumulasi Penyusutan - Kendaraan'),
+  ('1241', 'Akumulasi Penyusutan - Inventaris'),
+  ('1251', 'Akumulasi Penyusutan - Elektronik'),
+  ('1261', 'Akumulasi Penyusutan - Peralatan Ibadah'),
+  ('1271', 'Akumulasi Penyusutan - Lainnya')
+) AS x(code, name)
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'EXP'),
+       x.code, x.name, 'EXPENSE', 'DEBIT', 1, TRUE, 'system'
+FROM (VALUES
+  ('5210', 'Beban Penyusutan - Tanah'),
+  ('5220', 'Beban Penyusutan - Bangunan'),
+  ('5230', 'Beban Penyusutan - Kendaraan'),
+  ('5240', 'Beban Penyusutan - Inventaris'),
+  ('5250', 'Beban Penyusutan - Elektronik'),
+  ('5260', 'Beban Penyusutan - Peralatan Ibadah'),
+  ('5270', 'Beban Penyusutan - Lainnya')
+) AS x(code, name)
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+-- 1 akun Saldo Dana bersama, sisi Kredit untuk SEMUA jurnal kapitalisasi aset
+-- (lihat catatan panjang di CREATE TABLE finance.asset_accounting_map di atas).
+INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'FBL'),
+       '3101', 'Investasi dalam Aset Tetap', 'FUND_BALANCE', 'CREDIT', 1, TRUE, 'system'
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+-- Peta akuntansi aset default -- resolve KODE -> ID sekali di sini (sesudah
+-- baris ini ada, integrasi Aset selalu memakai ID-nya, bukan kode, jadi aman
+-- kalau kode/nama akun diubah belakangan lewat Master Data).
+INSERT INTO finance.asset_accounting_map (organization_id, map_key, account_id, created_by)
+SELECT 'gpib-bahtera-kasih', x.map_key, a.id, 'system'
+FROM (VALUES
+  ('ASSET_TANAH', '1210'), ('ACCUM_DEP_TANAH', '1211'), ('EXPENSE_TANAH', '5210'),
+  ('ASSET_BANGUNAN', '1220'), ('ACCUM_DEP_BANGUNAN', '1221'), ('EXPENSE_BANGUNAN', '5220'),
+  ('ASSET_KENDARAAN', '1230'), ('ACCUM_DEP_KENDARAAN', '1231'), ('EXPENSE_KENDARAAN', '5230'),
+  ('ASSET_INVENTARIS', '1240'), ('ACCUM_DEP_INVENTARIS', '1241'), ('EXPENSE_INVENTARIS', '5240'),
+  ('ASSET_ELEKTRONIK', '1250'), ('ACCUM_DEP_ELEKTRONIK', '1251'), ('EXPENSE_ELEKTRONIK', '5250'),
+  ('ASSET_PERALATAN_IBADAH', '1260'), ('ACCUM_DEP_PERALATAN_IBADAH', '1261'), ('EXPENSE_PERALATAN_IBADAH', '5260'),
+  ('ASSET_LAINNYA', '1270'), ('ACCUM_DEP_LAINNYA', '1271'), ('EXPENSE_LAINNYA', '5270')
+) AS x(map_key, account_code)
+JOIN finance.accounts a ON a.organization_id = 'gpib-bahtera-kasih' AND a.code = x.account_code
+ON CONFLICT (organization_id, map_key) DO NOTHING;
+
+INSERT INTO finance.asset_accounting_map (organization_id, map_key, account_id, created_by)
+SELECT 'gpib-bahtera-kasih', 'EQUITY_CREDIT', a.id, 'system'
+FROM finance.accounts a
+WHERE a.organization_id = 'gpib-bahtera-kasih' AND a.code = '3101'
+ON CONFLICT (organization_id, map_key) DO NOTHING;
+
+INSERT INTO finance.asset_accounting_map (organization_id, map_key, fund_id, created_by)
+SELECT 'gpib-bahtera-kasih', 'DEFAULT_FUND', f.id, 'system'
+FROM finance.funds f
+WHERE f.organization_id = 'gpib-bahtera-kasih' AND f.code = 'DU'
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 `;
 

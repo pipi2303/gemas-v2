@@ -2378,6 +2378,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setChurchAssets(prev => [...prev, newAsset]);
     apiSave('churchAssets', newAsset.id, newAsset);
     if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'ChurchAsset', entityId: newAsset.id, entityName: newAsset.name, details: `Aset baru — ${newAsset.category} — ${newAsset.assetCode}` });
+    // Integrasi otomatis ke Finance Add-on (jurnal kapitalisasi) -- fire-and-forget,
+    // sama seperti apiSave() di atas: tidak boleh block/gagalkan pembuatan aset itu
+    // sendiri. Endpoint ini mengambil ulang data aset dari server (bukan memercayai
+    // body), jadi aman dipanggil hanya dengan assetId -- lihat
+    // server/routes/financeAssetIntegration.ts & server/lib/financeAssetIntegration.ts.
+    api.post('/api/v1/finance/asset-integration/capitalize', { assetId: newAsset.id })
+      .catch(err => console.warn('[financeAssetIntegration] capitalize gagal:', err?.message || err));
     return newAsset;
   };
 
