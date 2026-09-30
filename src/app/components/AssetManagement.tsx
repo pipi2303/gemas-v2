@@ -222,6 +222,7 @@ export function AssetManagement() {
   const [filterMinistry, setFilterMinistry] = useState('');
   const [filterLoan, setFilterLoan] = useState('');
   const [page, setPage] = useState(1);
+  const [assetPageSize, setAssetPageSize] = useState(25); // pilihan tampilan 25/50/100 -- diminta Bapak (2026-09-30)
 
   // Modal states
   const [showAssetModal, setShowAssetModal] = useState(false);
@@ -313,8 +314,8 @@ export function AssetManagement() {
   const { widths: modalKategoriColW, startResize: modalKategoriStartResize } = useResizableColumns('asset-management-modal-kategori', MODAL_KATEGORI_TABLE_DEFAULT_WIDTHS);
   const { widths: modalKondisiColW, startResize: modalKondisiStartResize } = useResizableColumns('asset-management-modal-kondisi', MODAL_KONDISI_TABLE_DEFAULT_WIDTHS);
 
-  const totalPages = Math.ceil(sortedAssets.length / PAGE_SIZE);
-  const pagedAssets = sortedAssets.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+  const totalPages = Math.ceil(sortedAssets.length / assetPageSize);
+  const pagedAssets = sortedAssets.slice((page-1)*assetPageSize, page*assetPageSize);
 
   const filteredMaints = useMemo(() => {
     let r = maintenances;
@@ -1145,7 +1146,16 @@ export function AssetManagement() {
               </div>
               {/* Pagination */}
               <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor:'#f1f5f9' }}>
-                <p style={{ fontSize:11.5,color:'#64748b' }}>Menampilkan {(page-1)*PAGE_SIZE+1}–{Math.min(page*PAGE_SIZE,filteredAssets.length)} dari {filteredAssets.length} aset</p>
+                <div className="flex items-center gap-3">
+                  <p style={{ fontSize:11.5,color:'#64748b' }}>Menampilkan {filteredAssets.length===0?0:(page-1)*assetPageSize+1}–{Math.min(page*assetPageSize,filteredAssets.length)} dari {filteredAssets.length} aset</p>
+                  <div className="flex items-center gap-1.5">
+                    <span style={{ fontSize:11.5,color:'#94a3b8' }}>Tampilkan</span>
+                    <select value={assetPageSize} onChange={e=>{ setAssetPageSize(Number(e.target.value)); setPage(1); }}
+                      className="px-2 py-0.5 text-xs rounded-lg border focus:outline-none cursor-pointer" style={{ borderColor:'#e2e8f0',color:'#334155' }}>
+                      {[25,50,100].map(n=><option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                </div>
                 <div className="flex items-center gap-1">
                   <button disabled={page===1} onClick={()=>setPage(p=>p-1)} data-tooltip="Halaman Sebelumnya" className="w-7 h-7 rounded-lg flex items-center justify-center border disabled:opacity-40 hover:bg-gray-50" style={{ borderColor:'#e2e8f0' }}>
                     <ChevronLeft style={{ width:13,height:13 }} />
