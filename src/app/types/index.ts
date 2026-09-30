@@ -1021,6 +1021,18 @@ export interface OrgLetterhead {
 export interface MemberNumberingSettings {
   id: string; // konvensi: id tetap 'default' (single record)
   orgCode?: string; // mis. '13.02' -> No. KK: 13.02-04-0114, No. Induk: 13.02-04-0114-301
+  // Sept 2026: kode organisasi utk No. Aset (Master Data > Sistem & Penomoran
+  // > No. Aset), mis. 'AST-GPIB-KRG-BKS' -> No. Aset: AST-GPIB-KRG-BKS-000001.
+  // Ditambahkan ke record yang SAMA (bukan koleksi baru) supaya tidak perlu
+  // migrasi tambahan -- tapi ini berarti setiap PUT ke koleksi ini WAJIB
+  // menyertakan (merge) field lain yang sudah tersimpan, jangan overwrite
+  // parsial (lihat MemberNumberingSettingsCard & AssetNumberingSettingsCard
+  // di MasterData.tsx, keduanya menulis ke record 'default' yang sama).
+  // Kalau kosong, generator (suggestAssetOrgCode di assetNumbering.ts) menebak
+  // dari prefix yang paling sering dipakai di data aset yang sudah ada --
+  // supaya aset baru otomatis lanjut format lama tanpa admin harus mengisi
+  // field ini duluan.
+  assetOrgCode?: string;
   updatedAt?: string;
   updatedBy?: string;
 }

@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { useDraggable } from '../../lib/useDraggable';
 import { api } from '../../lib/apiClient';
 import { calcDep } from '../../lib/assetDepreciation';
+import { suggestNextAssetCode, suggestAssetOrgCode } from '../lib/assetNumbering';
 import {
   Building2, Package, Truck, Monitor, Church, MapPin, Layers,
   Plus, X, Pencil, Trash2, Search, Eye, Wrench,
@@ -25,6 +26,7 @@ import type {
   ChurchAsset, MaintenanceRecord, LoanHistoryRecord,
   AssetCategory, AssetCondition, AcquisitionMethod,
   MaintenanceType, MaintenanceResult, AssetLoanStatus,
+  MemberNumberingSettings,
 } from '../types';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -224,6 +226,21 @@ export function AssetManagement() {
   const [page, setPage] = useState(1);
   const [assetPageSize, setAssetPageSize] = useState(25); // pilihan tampilan 25/50/100 -- diminta Bapak (2026-09-30)
 
+  // Kode organisasi No. Aset (Master Data > Sistem & Penomoran > No. Aset,
+  // MemberNumberingSettings.assetOrgCode) -- dipakai nextCode() di bawah.
+  // Kalau belum diisi admin (assetOrgCode kosong/belum ke-load), suggestAssetOrgCode
+  // langsung menebak dari kode yang sudah dipakai di `assets`, jadi nextCode()
+  // tetap benar walau fetch di bawah belum selesai atau admin belum pernah
+  // membuka Master Data sama sekali (lihat assetNumbering.ts).
+  const [assetOrgCode, setAssetOrgCode] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MemberNumberingSettings[]>('/api/data/memberNumberingSettings')
+      .then(rows => { if (!cancelled) setAssetOrgCode(rows.find(r => r.id === 'default')?.assetOrgCode || ''); })
+      .catch(() => { /* diamkan -- fallback auto-detect di nextCode() tetap jalan */ });
+    return () => { cancelled = true; };
+  }, []);
+
   // Modal states
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -332,11 +349,14 @@ export function AssetManagement() {
   }, [assets, ministries]);
 
   // ── CRUD ──────────────────────────────────────────────────────────────────
-  const nextCode = () => {
-    const nums = assets.map(a => parseInt(a.assetCode.replace('AST-',''))).filter(n => !isNaN(n));
-    const max = nums.length > 0 ? Math.max(...nums) : 0;
-    return `AST-${String(max + 1).padStart(3,'0')}`;
-  };
+  // Sept 2026: diganti total -- versi lama generate "AST-001" dst lepas dari
+  // format asli data ("AST-GPIB-KRG-BKS-NNNNNN"), krn strip literal "AST-" lalu
+  // parseInt gagal (NaN) utk kode format panjang, jadi diam-diam dibuang dari
+  // perhitungan nomor urut & generator "mulai lagi dari 0" dgn format beda tiap
+  // kali ada aset baru. Sekarang selalu pakai kode organisasi yg sama dgn data
+  // yg sudah ada (assetOrgCode kalau admin sudah isi, kalau belum di-deteksi
+  // otomatis dari assets) -- lihat assetNumbering.ts.
+  const nextCode = () => suggestNextAssetCode(assets, assetOrgCode || suggestAssetOrgCode(assets));
 
   const openAdd = () => {
     setEditAsset(null);
