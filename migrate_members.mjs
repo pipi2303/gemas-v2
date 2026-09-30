@@ -69,6 +69,22 @@ console.log(DRY_RUN
   : '=== MODE APPLY (perubahan akan BENAR-BENAR ditulis ke database) ===');
 
 function normName(s) { return String(s || '').trim().toUpperCase().replace(/\s+/g, ' '); }
+// Bug fix (2026-09-29, ditemukan setelah insiden produksi kedua): dulu
+// row.statusKeanggotaan (selalu "Warga Jemaat") salah dipetakan ke field
+// `membershipStatus` (yg seharusnya 'Aktif'/'Pindah'/'Meninggal'/'Tidak
+// Aktif' -- lihat types/index.ts), dan row.statusAktif (yg berisi nilai
+// itu) malah dipetakan ke field `activeStatus` yang TIDAK ADA di tipe
+// Member -- membuat SEMUA kotak statistik Aktif/Pindah/Meninggal/Tidak
+// Aktif di Database Anggota tampil 0 walau total anggota benar. Field
+// yang benar: `membershipType` (Status Keanggotaan) utk statusKeanggotaan,
+// `membershipStatus` (Status Aktif) utk statusAktif -- lihat
+// fix_membership_status.mjs utk perbaikan data yang sudah terlanjur salah.
+const STATUS_AKTIF_CANON = ['Aktif', 'Pindah', 'Meninggal', 'Tidak Aktif'];
+function normStatusAktif(v) {
+  if (!v) return undefined;
+  const s = String(v).trim();
+  return STATUS_AKTIF_CANON.find(c => c.toLowerCase() === s.toLowerCase()) || s;
+}
 function famIdFromCode(code) { return `fam_${code.replace(/\./g, '_').replace(/-/g, '_')}`; }
 const PHONE_RE = /^[0-9+\-()./ ]{7,25}$/;
 function cleanPhone(v) { if (v === null || v === undefined) return undefined; const s = String(v).trim(); return PHONE_RE.test(s) ? s : undefined; }
@@ -203,7 +219,7 @@ async function main() {
         baptismStatus: row.statusBaptis || undefined, sidiStatus: row.statusSidi || undefined,
         homePhone: cleanPhone(row.telpRumah), phone: cleanPhone(row.hp), email: cleanEmail(row.email),
         address: row.alamat || undefined, sectorId: sectorId || undefined,
-        membershipStatus: row.statusKeanggotaan || undefined, activeStatus: row.statusAktif || undefined,
+        membershipType: row.statusKeanggotaan || undefined, membershipStatus: normStatusAktif(row.statusAktif),
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
       plan.inserts.push({ nama: row.namaLengkap, data: newMember });
