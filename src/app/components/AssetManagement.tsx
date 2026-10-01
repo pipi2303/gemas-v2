@@ -30,11 +30,6 @@ import type {
 } from '../types';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-// Frasa yang harus diketik ulang persis di modal "Hapus Semua Aset" supaya
-// tombol konfirmasi aktif -- window.confirm() biasa terlalu gampang ter-klik
-// tanpa sadar untuk aksi massal & permanen seperti ini.
-const DELETE_ALL_PHRASE = 'HAPUS SEMUA ASET';
-
 const formatRp = (n: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
 const compactRp = (n: number) => {
@@ -199,7 +194,7 @@ export function AssetManagement() {
   const {
     members, ministries, addFinancialRecord, currentUser, can,
     churchAssets: assets, assetMaintenances: maintenances, assetLoanHistories: loanHistories,
-    addChurchAsset, updateChurchAsset, deleteChurchAsset, deleteAllChurchAssets,
+    addChurchAsset, updateChurchAsset, deleteChurchAsset,
     addAssetMaintenance, updateAssetMaintenance, deleteAssetMaintenance,
     addAssetLoanHistory, updateAssetLoanHistory,
     getMasterDataByCategory,
@@ -221,7 +216,6 @@ export function AssetManagement() {
   const { offset: offsetDetailModal, onMouseDown: onMouseDownDetailModal } = useDraggable();
   const { offset: offsetMaintModal, onMouseDown: onMouseDownMaintModal } = useDraggable();
   const { offset: offsetDeleteConfirm, onMouseDown: onMouseDownDeleteConfirm } = useDraggable();
-  const { offset: offsetDeleteAllConfirm, onMouseDown: onMouseDownDeleteAllConfirm } = useDraggable();
   const { offset: offsetDeleteMaintConfirm, onMouseDown: onMouseDownDeleteMaintConfirm } = useDraggable();
 
   // ── UI State ──────────────────────────────────────────────────────────────
@@ -257,13 +251,6 @@ export function AssetManagement() {
   const [selectedAsset, setSelectedAsset] = useState<ChurchAsset | null>(null);
   const [maintForAsset, setMaintForAsset] = useState<ChurchAsset | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string|null>(null);
-  // "Hapus Semua Aset" (diminta user 2026-10-02): aksi massal yang jauh lebih
-  // berisiko daripada hapus satu aset, jadi tombol konfirmasi hanya aktif
-  // setelah admin mengetik ulang DELETE_ALL_PHRASE persis -- window.confirm()
-  // biasa terlalu gampang ter-klik tanpa sadar untuk aksi seberisiko ini.
-  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
-  const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('');
-  const [deletingAll, setDeletingAll] = useState(false);
   const [maintPage, setMaintPage] = useState(1);
   const [maintFilter, setMaintFilter] = useState('');
   // Edit/Hapus catatan pemeliharaan (diminta user 2026-10-02 -- sebelumnya tab
@@ -484,38 +471,6 @@ export function AssetManagement() {
     setDeleteConfirmId(null);
   };
 
-  // "Hapus Semua Aset" -- wrapper UI di atas deleteAllChurchAssets() (context).
-  // Pembersihan dokumen pendukung (assetDocuments) dilakukan di level komponen
-  // ini, SATU KALI untuk seluruh aset yang terhapus (bukan query per-aset
-  // berulang seperti pola deleteAsset() di atas), supaya tidak menambah beban
-  // network yang sudah besar dari proses hapus massal itu sendiri.
-  const deleteAllAssets = async () => {
-    setDeletingAll(true);
-    const idsBeingDeleted = assets.map(a => a.id);
-    try {
-      const { success, failed } = await deleteAllChurchAssets();
-      try {
-        const allDocs = await api.get<AssetDocument[]>('/api/data/assetDocuments');
-        const orphaned = (allDocs || []).filter(d => idsBeingDeleted.includes(d.assetId));
-        await Promise.all(orphaned.map(d => api.delete(`/api/data/assetDocuments/${d.id}`).catch(() => {})));
-        setAssetDocs([]);
-      } catch {
-        // non-blocking: aset tetap terhapus walau cleanup dokumen gagal
-      }
-      if (failed > 0) {
-        toast.error(`${success} aset berhasil dihapus, ${failed} gagal — coba lagi untuk sisanya`);
-      } else {
-        toast.success(`${success} aset berhasil dihapus permanen`);
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Gagal menghapus aset');
-    } finally {
-      setDeletingAll(false);
-      setShowDeleteAllModal(false);
-      setDeleteAllConfirmText('');
-    }
-  };
-
   const openMaint = (asset: ChurchAsset) => {
     setMaintForAsset(asset);
     setEditingMaintId(null);
@@ -720,13 +675,6 @@ export function AssetManagement() {
                 style={{ borderColor:'#e2e8f0', color:'#144f6b', background:'#f0fdf4' }}>
                 <FileSpreadsheet style={{ width:13,height:13 }} /> Excel
               </button>
-              {canDelete && assets.length > 0 && (
-                <button onClick={()=>setShowDeleteAllModal(true)} data-tooltip="Hapus seluruh data aset secara permanen"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all hover:opacity-80"
-                  style={{ borderColor:'#fecaca', color:'#dc2626', background:'#fef2f2' }}>
-                  <Trash2 style={{ width:13,height:13 }} /> Hapus Semua
-                </button>
-              )}
               {canCreate && (
                 <button onClick={openAdd} className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white transition-all hover:opacity-90"
                   style={{ background:'#144f6b' }}>
@@ -2970,42 +2918,6 @@ export function AssetManagement() {
         </div>
       )}
 
-      {/* ── MODAL: Konfirmasi Hapus Semua Aset ── */}
-      {showDeleteAllModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.5)' }}
-          onClick={e=>{ if(e.target===e.currentTarget && !deletingAll) { setShowDeleteAllModal(false); setDeleteAllConfirmText(''); } }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" style={{ transform:`translate(${offsetDeleteAllConfirm.x}px,${offsetDeleteAllConfirm.y}px)` }}>
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-4" style={{ background:'#fef2f2', cursor:'move' }} onMouseDown={onMouseDownDeleteAllConfirm}>
-              <AlertTriangle style={{ width:22,height:22,color:'#dc2626' }} />
-            </div>
-            <h2 style={{ fontSize:15,fontWeight:800,color:'#0f172a',textAlign:'center',marginBottom:4 }}>Hapus SEMUA Aset?</h2>
-            <p style={{ fontSize:12,color:'#64748b',textAlign:'center',marginBottom:12 }}>
-              Seluruh <strong>{assets.length} aset</strong> akan dihapus permanen beserta dokumen pendukungnya. Tindakan ini <strong>tidak bisa dibatalkan</strong>. Jurnal Finance Add-on (kapitalisasi/penyusutan) yang sudah diposting dari aset-aset ini tidak ikut terhapus.
-            </p>
-            <p style={{ fontSize:11.5,color:'#64748b',textAlign:'center',marginBottom:6 }}>
-              Ketik <strong style={{ color:'#dc2626' }}>{DELETE_ALL_PHRASE}</strong> untuk melanjutkan:
-            </p>
-            <input
-              value={deleteAllConfirmText}
-              onChange={e=>setDeleteAllConfirmText(e.target.value)}
-              disabled={deletingAll}
-              placeholder={DELETE_ALL_PHRASE}
-              className="w-full px-3 py-2 rounded-lg border text-sm text-center mb-4 focus:outline-none focus:ring-2"
-              style={{ borderColor:'#e2e8f0' }}
-            />
-            <div className="flex gap-2">
-              <button onClick={()=>{ setShowDeleteAllModal(false); setDeleteAllConfirmText(''); }} disabled={deletingAll}
-                className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50 disabled:opacity-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
-              <button onClick={deleteAllAssets} disabled={deleteAllConfirmText.trim() !== DELETE_ALL_PHRASE || deletingAll}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1.5"
-                style={{ background:'#dc2626' }}>
-                {deletingAll ? <Loader2 className="animate-spin" style={{ width:14,height:14 }} /> : null}
-                {deletingAll ? 'Menghapus…' : 'Ya, Hapus Semua'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
