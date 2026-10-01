@@ -173,7 +173,7 @@ const DAFTAR_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   responsiblePerson: 150, aksi: 110,
 };
 const PEMELIHARAAN_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
-  tanggal: 100, aset: 160, jenis: 130, deskripsi: 220, biaya: 110, teknisi: 140, hasil: 130,
+  tanggal: 100, aset: 160, jenis: 130, deskripsi: 220, biaya: 110, teknisi: 140, hasil: 130, aksi: 90,
 };
 const PENYUSUTAN_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   kode: 90, nama: 180, kategori: 110, tglPerolehan: 110, nilaiPerolehan: 120,
@@ -200,7 +200,8 @@ export function AssetManagement() {
     members, ministries, addFinancialRecord, currentUser, can,
     churchAssets: assets, assetMaintenances: maintenances, assetLoanHistories: loanHistories,
     addChurchAsset, updateChurchAsset, deleteChurchAsset, deleteAllChurchAssets,
-    addAssetMaintenance, addAssetLoanHistory, updateAssetLoanHistory,
+    addAssetMaintenance, updateAssetMaintenance, deleteAssetMaintenance,
+    addAssetLoanHistory, updateAssetLoanHistory,
     getMasterDataByCategory,
     churchName,
   } = useApp();
@@ -221,6 +222,7 @@ export function AssetManagement() {
   const { offset: offsetMaintModal, onMouseDown: onMouseDownMaintModal } = useDraggable();
   const { offset: offsetDeleteConfirm, onMouseDown: onMouseDownDeleteConfirm } = useDraggable();
   const { offset: offsetDeleteAllConfirm, onMouseDown: onMouseDownDeleteAllConfirm } = useDraggable();
+  const { offset: offsetDeleteMaintConfirm, onMouseDown: onMouseDownDeleteMaintConfirm } = useDraggable();
 
   // ── UI State ──────────────────────────────────────────────────────────────
   const [tab, setTab] = useState('ringkasan');
@@ -264,6 +266,11 @@ export function AssetManagement() {
   const [deletingAll, setDeletingAll] = useState(false);
   const [maintPage, setMaintPage] = useState(1);
   const [maintFilter, setMaintFilter] = useState('');
+  // Edit/Hapus catatan pemeliharaan (diminta user 2026-10-02 -- sebelumnya tab
+  // Pemeliharaan read-only total, tidak ada cara perbaiki salah input selain
+  // menghapus seluruh asetnya). editingMaintId null => modal dalam mode Tambah.
+  const [editingMaintId, setEditingMaintId] = useState<string|null>(null);
+  const [deleteMaintConfirmId, setDeleteMaintConfirmId] = useState<string|null>(null);
 
   // Dokumen pendukung: PDF dilampirkan ke aset ini (maks 2MB per file)
   const [assetDocs, setAssetDocs] = useState<AssetDocument[]>([]);
@@ -511,17 +518,43 @@ export function AssetManagement() {
 
   const openMaint = (asset: ChurchAsset) => {
     setMaintForAsset(asset);
+    setEditingMaintId(null);
     setMaintForm({ date:new Date().toISOString().slice(0,10), type:'Perawatan Rutin', description:'', cost:0, technician:'', result:'Selesai', notes:'' });
+    setShowMaintModal(true);
+  };
+
+  // Edit catatan pemeliharaan yang sudah ada -- dipanggil dari tombol Edit baru
+  // di tabel tab Pemeliharaan. Modal yang sama dipakai ulang (bukan modal baru)
+  // supaya form & validasinya tidak dobel; editingMaintId yang membedakan mode
+  // Tambah vs Edit saat tombol Simpan ditekan (lihat saveMaintenance).
+  const openEditMaint = (m: MaintenanceRecord) => {
+    const asset = assets.find(a => a.id === m.assetId);
+    if (!asset) return;
+    setMaintForAsset(asset);
+    setEditingMaintId(m.id);
+    setMaintForm({ date: m.date, type: m.type, description: m.description, cost: m.cost, technician: m.technician, result: m.result, notes: m.notes || '' });
     setShowMaintModal(true);
   };
 
   const saveMaintenance = () => {
     if (!maintForAsset || !maintForm.description.trim()) return;
-    addAssetMaintenance({ ...maintForm, assetId: maintForAsset.id });
+    if (editingMaintId) {
+      updateAssetMaintenance(editingMaintId, maintForm);
+      toast.success('Catatan pemeliharaan berhasil diperbarui');
+    } else {
+      addAssetMaintenance({ ...maintForm, assetId: maintForAsset.id });
+    }
     if (maintForm.result === 'Selesai') {
       updateChurchAsset(maintForAsset.id, { updatedAt: new Date().toISOString() });
     }
     setShowMaintModal(false);
+    setEditingMaintId(null);
+  };
+
+  const deleteMaintenance = (id: string) => {
+    deleteAssetMaintenance(id);
+    toast.success('Catatan pemeliharaan berhasil dihapus');
+    setDeleteMaintConfirmId(null);
   };
 
   const getAssetMaints = (assetId: string) =>
@@ -1288,6 +1321,7 @@ export function AssetManagement() {
                         { label:'Biaya', col:'biaya' },
                         { label:'Teknisi/Vendor', col:'teknisi' },
                         { label:'Hasil', col:'hasil' },
+                        { label:'Aksi', col:'aksi' },
                       ].map(h => (
                         <th key={h.col} style={{ padding:'10px 12px',textAlign:'left',fontSize:11,fontWeight:700,color:'#144f6b',whiteSpace:'nowrap',width:pemeliharaanColW[h.col],position:'relative' }}>
                           {h.label}
@@ -1326,11 +1360,29 @@ export function AssetManagement() {
                             <span className="px-2 py-0.5 rounded-full text-xs font-semibold"
                               style={{ background:rc.bg, color:rc.text }}>{m.result}</span>
                           </td>
+                          <td style={{ padding:'10px 12px' }}>
+                            <div className="flex items-center gap-1">
+                              {canEdit && (
+                                <button onClick={()=>openEditMaint(m)} data-tooltip="Edit"
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[#f6f4f0] transition-all"
+                                  style={{ color:'#9c9486' }}>
+                                  <Pencil style={{ width:13,height:13 }} />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button onClick={()=>setDeleteMaintConfirmId(m.id)} data-tooltip="Hapus"
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 transition-all"
+                                  style={{ color:'#dc2626' }}>
+                                  <Trash2 style={{ width:13,height:13 }} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
                     {pagedMaints.length === 0 && (
-                      <tr><td colSpan={7} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Belum ada riwayat pemeliharaan</td></tr>
+                      <tr><td colSpan={8} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Belum ada riwayat pemeliharaan</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -2818,14 +2870,14 @@ export function AssetManagement() {
       {/* ── MODAL: CATAT PEMELIHARAAN ── */}
       {showMaintModal && maintForAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.5)' }}
-          onClick={e=>{ if(e.target===e.currentTarget) setShowMaintModal(false); }}>
+          onClick={e=>{ if(e.target===e.currentTarget) { setShowMaintModal(false); setEditingMaintId(null); } }}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto" style={{ transform:`translate(${offsetMaintModal.x}px,${offsetMaintModal.y}px)` }}>
             <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor:'#f1f5f9', cursor:'move' }} onMouseDown={onMouseDownMaintModal}>
               <div>
-                <h2 style={{ fontSize:14,fontWeight:800,color:'#0f172a' }}>Catat Pemeliharaan</h2>
+                <h2 style={{ fontSize:14,fontWeight:800,color:'#0f172a' }}>{editingMaintId ? 'Edit Pemeliharaan' : 'Catat Pemeliharaan'}</h2>
                 <p style={{ fontSize:11,color:'#94a3b8' }}>{maintForAsset.assetCode} · {maintForAsset.name}</p>
               </div>
-              <button onClick={()=>setShowMaintModal(false)} data-tooltip="Tutup" className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100"><X style={{ width:16,height:16 }} /></button>
+              <button onClick={()=>{ setShowMaintModal(false); setEditingMaintId(null); }} data-tooltip="Tutup" className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100"><X style={{ width:16,height:16 }} /></button>
             </div>
             <div className="p-5 space-y-3">
               <div>
@@ -2868,10 +2920,10 @@ export function AssetManagement() {
                   placeholder="Catatan tambahan..." className="w-full px-3 py-2 rounded-xl border outline-none text-sm resize-none" style={{ borderColor:'#e2e8f0',fontSize:12.5 }} />
               </div>
               <div className="flex gap-2 pt-1">
-                <button onClick={()=>setShowMaintModal(false)} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
+                <button onClick={()=>{ setShowMaintModal(false); setEditingMaintId(null); }} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
                 <button onClick={saveMaintenance} disabled={!maintForm.description.trim()}
                   className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                  style={{ background:'#144f6b' }}>Simpan</button>
+                  style={{ background:'#144f6b' }}>{editingMaintId ? 'Simpan Perubahan' : 'Simpan'}</button>
               </div>
             </div>
           </div>
@@ -2893,6 +2945,26 @@ export function AssetManagement() {
             <div className="flex gap-2">
               <button onClick={()=>setDeleteConfirmId(null)} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
               <button onClick={()=>deleteAsset(deleteConfirmId)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90" style={{ background:'#dc2626' }}>Ya, Hapus</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: Konfirmasi Hapus Catatan Pemeliharaan ── */}
+      {deleteMaintConfirmId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.5)' }}
+          onClick={e=>{ if(e.target===e.currentTarget) setDeleteMaintConfirmId(null); }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" style={{ transform:`translate(${offsetDeleteMaintConfirm.x}px,${offsetDeleteMaintConfirm.y}px)` }}>
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-4" style={{ background:'#fef2f2', cursor:'move' }} onMouseDown={onMouseDownDeleteMaintConfirm}>
+              <Trash2 style={{ width:22,height:22,color:'#dc2626' }} />
+            </div>
+            <h2 style={{ fontSize:15,fontWeight:800,color:'#0f172a',textAlign:'center',marginBottom:4 }}>Hapus Catatan Pemeliharaan?</h2>
+            <p style={{ fontSize:12,color:'#64748b',textAlign:'center',marginBottom:20 }}>
+              Catatan pemeliharaan "<strong>{maintenances.find(m=>m.id===deleteMaintConfirmId)?.description}</strong>" akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.
+            </p>
+            <div className="flex gap-2">
+              <button onClick={()=>setDeleteMaintConfirmId(null)} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>
+              <button onClick={()=>deleteMaintenance(deleteMaintConfirmId)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90" style={{ background:'#dc2626' }}>Ya, Hapus</button>
             </div>
           </div>
         </div>

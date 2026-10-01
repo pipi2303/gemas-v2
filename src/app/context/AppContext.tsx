@@ -260,6 +260,11 @@ interface AppContextType {
   // kalau sebagian gagal (mis. koneksi putus di tengah proses).
   deleteAllChurchAssets: () => Promise<{ success: number; failed: number }>;
   addAssetMaintenance: (rec: Omit<MaintenanceRecord, 'id'>) => void;
+  // Diminta user 2026-10-02 (gap ditemukan: tab Pemeliharaan di AssetManagement.tsx
+  // read-only total, tidak ada cara edit/hapus catatan yang salah input selain
+  // menghapus seluruh asetnya) -- lihat juga Edit/Hapus di tabel tab Pemeliharaan.
+  updateAssetMaintenance: (id: string, data: Partial<MaintenanceRecord>) => void;
+  deleteAssetMaintenance: (id: string) => void;
   addAssetLoanHistory: (rec: Omit<LoanHistoryRecord, 'id'>) => void;
   updateAssetLoanHistory: (id: string, data: Partial<LoanHistoryRecord>) => void;
 
@@ -2454,6 +2459,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'AssetMaintenance', entityId: rec.id, entityName: asset?.name ?? rec.assetId, details: `Pemeliharaan ${rec.type} — ${rec.result}` });
   };
 
+  const updateAssetMaintenance = (id: string, data: Partial<MaintenanceRecord>) => {
+    const existing = assetMaintenances.find(m => m.id === id);
+    const updated = existing ? { ...existing, ...data } : null;
+    setAssetMaintenances(prev => prev.map(m => m.id === id ? { ...m, ...data } : m));
+    if (updated) apiSave('assetMaintenances', id, updated);
+    const asset = existing ? churchAssets.find(a => a.id === existing.assetId) : null;
+    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'AssetMaintenance', entityId: id, entityName: asset?.name ?? existing.assetId, details: `Catatan pemeliharaan diperbarui — ${data.result ?? existing.result}` });
+  };
+
+  const deleteAssetMaintenance = (id: string) => {
+    const existing = assetMaintenances.find(m => m.id === id);
+    setAssetMaintenances(prev => prev.filter(m => m.id !== id));
+    apiRemove('assetMaintenances', id);
+    const asset = existing ? churchAssets.find(a => a.id === existing.assetId) : null;
+    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'AssetMaintenance', entityId: id, entityName: asset?.name ?? existing.assetId, details: `Catatan pemeliharaan ${existing.type} dihapus` });
+  };
+
   const addAssetLoanHistory = (data: Omit<LoanHistoryRecord, 'id'>) => {
     const rec: LoanHistoryRecord = { ...data, id: `lh${Date.now()}` };
     setAssetLoanHistories(prev => [rec, ...prev]);
@@ -3354,6 +3376,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteChurchAsset,
       deleteAllChurchAssets,
       addAssetMaintenance,
+      updateAssetMaintenance,
+      deleteAssetMaintenance,
       addAssetLoanHistory,
       updateAssetLoanHistory,
 
