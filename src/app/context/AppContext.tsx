@@ -253,6 +253,12 @@ interface AppContextType {
   addChurchAsset: (asset: Omit<ChurchAsset, 'id' | 'createdAt' | 'updatedAt'>) => ChurchAsset;
   updateChurchAsset: (id: string, data: Partial<ChurchAsset>) => void;
   deleteChurchAsset: (id: string) => Promise<void>;
+  // Fitur "Hapus Semua Aset" (diminta user 2026-10-02, tombol di MASTER DATA ->
+  // Manajemen Aset): reset massal seluruh data aset, dipakai untuk mengulang
+  // migrasi data lama dari nol atau membersihkan data uji coba. Mengembalikan
+  // jumlah yang berhasil/gagal supaya UI bisa menampilkan hasil yang akurat
+  // kalau sebagian gagal (mis. koneksi putus di tengah proses).
+  deleteAllChurchAssets: () => Promise<{ success: number; failed: number }>;
   addAssetMaintenance: (rec: Omit<MaintenanceRecord, 'id'>) => void;
   addAssetLoanHistory: (rec: Omit<LoanHistoryRecord, 'id'>) => void;
   updateAssetLoanHistory: (id: string, data: Partial<LoanHistoryRecord>) => void;
@@ -2409,6 +2415,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'ChurchAsset', entityId: id, entityName: existing.name, details: `Aset ${existing.category} dihapus beserta ${relatedMaints.length} catatan pemeliharaan` });
   };
 
+  // Fitur "Hapus Semua Aset" -- dipanggil dari tombol baru di AssetManagement.tsx.
+  // SENGAJA memanggil ulang deleteChurchAsset per id (bukan endpoint bulk
+  // terpisah) supaya efek samping yang sudah ada di hapus satuan -- hapus
+  // dokumen, riwayat pemeliharaan & riwayat peminjaman terkait, plus satu baris
+  // Log Aktivitas per aset -- otomatis berlaku sama persis tanpa duplikasi
+  // logika. Dijalankan per-batch kecil (bukan Promise.all untuk semuanya
+  // sekaligus) supaya tidak membanjiri server dengan ratusan request paralel
+  // kalau jumlah asetnya besar; satu aset yang gagal dihapus tidak menghentikan
+  // proses untuk aset lainnya (Promise.allSettled), jumlah berhasil/gagal
+  // dikembalikan ke pemanggil supaya UI bisa melaporkan hasil yang akurat.
+  //
+  // CATATAN PENTING (lihat juga financeAssetIntegration.ts): aset yang sudah
+  // dikapitalisasi otomatis membuat jurnal di Finance Add-on
+  // (finance.asset_capitalization_log / asset_depreciation_log + jurnal POSTED
+  // di finance.journals). Sama seperti hapus satuan yang sudah ada sebelumnya,
+  // fungsi ini TIDAK menyentuh data finance tsb -- jurnal yang sudah diposting
+  // tetap ada (jejak audit keuangan tidak boleh hilang diam-diam hanya karena
+  // record asetnya dihapus). Kalau datanya perlu dibersihkan juga, itu
+  // dilakukan terpisah lewat database, bukan dari tombol ini.
+  const deleteAllChurchAssets = async (): Promise<{ success: number; failed: number }> => {
+    const ids = churchAssets.map(a => a.id);
+    let success = 0, failed = 0;
+    const BATCH_SIZE = 10;
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      const batch = ids.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(batch.map(id => deleteChurchAsset(id)));
+      results.forEach(r => { if (r.status === 'fulfilled') success++; else failed++; });
+    }
+    return { success, failed };
+  };
+
   const addAssetMaintenance = (data: Omit<MaintenanceRecord, 'id'>) => {
     const rec: MaintenanceRecord = { ...data, id: `m${Date.now()}` };
     setAssetMaintenances(prev => [...prev, rec]);
@@ -3315,6 +3352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addChurchAsset,
       updateChurchAsset,
       deleteChurchAsset,
+      deleteAllChurchAssets,
       addAssetMaintenance,
       addAssetLoanHistory,
       updateAssetLoanHistory,
