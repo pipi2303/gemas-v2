@@ -10,7 +10,7 @@ import {
   Building2, Package, Truck, Monitor, Church, MapPin, Layers,
   Plus, X, Pencil, Trash2, Search, Eye, Wrench,
   TrendingDown, AlertCircle, CheckCircle2, Clock, Info,
-  FileText, FileSpreadsheet, ChevronDown, BarChart3, Calendar,
+  FileText, FileSpreadsheet, ChevronDown, BarChart3,
   DollarSign, Tag, Users, AlertTriangle, ChevronLeft, ChevronRight,
   Filter, Shield, ArrowUpRight, History, RefreshCw,
   ArrowUp, ArrowDown, ArrowUpDown, Upload, Loader2
@@ -1401,29 +1401,9 @@ export function AssetManagement() {
           const totalAccumDep = assets.reduce((s,a) => s + calcDep(a).accumulated, 0);
           const depPct = totalAcqValue > 0 ? (totalAccumDep / totalAcqValue * 100).toFixed(1) : '0';
           const maxCatVal = Math.max(...catSummary.map(([,d]) => d.value), 1);
-          const printDate = new Date().toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
 
           return (
             <div className="space-y-5">
-
-              {/* ── Laporan Header ── */}
-              <div className="rounded-2xl border bg-white overflow-hidden" style={{ borderColor:'#e2e8f0' }}>
-                <div className="px-6 py-5 flex items-start justify-between" style={{ background:'linear-gradient(135deg,#0a1e2c 0%,#0f2d41 100%)' }}>
-                  <div>
-                    <p style={{ fontSize:10.5, color:'rgba(255,255,255,0.5)', letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:4 }}>Laporan Manajemen Aset</p>
-                    <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', fontFamily:"'Plus Jakarta Sans',sans-serif", marginBottom:2 }}>{(churchName || 'GPIB Bahtera Kasih').toUpperCase()}</h2>
-                    <p style={{ fontSize:12, color:'rgba(255,255,255,0.6)' }}>Jl. Anggrek No. 12, Jakarta Selatan</p>
-                  </div>
-                  <div className="text-right">
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl" style={{ background:'rgba(255,255,255,0.1)', border:'1px solid rgba(255,255,255,0.15)' }}>
-                      <Calendar style={{ width:13,height:13,color:'#f0ede5' }} />
-                      <span style={{ fontSize:11.5, color:'rgba(255,255,255,0.85)', fontWeight:600 }}>{printDate}</span>
-                    </div>
-                    <p style={{ fontSize:10.5, color:'rgba(255,255,255,0.4)', marginTop:6 }}>{assets.length} aset terdaftar · {maintenances.length} catatan pemeliharaan</p>
-                  </div>
-                </div>
-                <div className="h-1" style={{ background:'linear-gradient(90deg,#144f6b,#f0ede5,#0d9488)' }} />
-              </div>
 
               {/* ── KPI Ringkasan ── */}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
