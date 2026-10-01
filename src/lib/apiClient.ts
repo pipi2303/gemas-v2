@@ -15,6 +15,26 @@ export function clearToken() {
   localStorage.removeItem('currentUser');
 }
 
+// Bug fix (produksi bahterakasih.raksadigital.com, 2026-10-02): payload.error
+// di beberapa route LAMA (mis. endpoint generik /api/data/*) memang berupa
+// string polos, tapi route Finance Add-on yang lebih baru mengirim
+// payload.error sebagai OBJEK terstruktur { code, message } (lihat
+// financeLedger.ts dkk). Kode lama di bawah ini langsung melempar
+// `new Error(payload.error)` tanpa cek tipe -- kalau payload.error sebuah
+// objek, JavaScript otomatis meng-konversi jadi string "[object Object]"
+// (coercion bawaan Error constructor), jadi pesan error ASLI dari server
+// hilang total & user cuma melihat toast "[object Object]" yang tidak
+// bermakna apa-apa. Helper ini menerima KEDUA bentuk (string ATAU
+// {code,message}) supaya pesan error asli selalu sampai ke user, apa pun
+// konvensi response error yang dipakai route yang dipanggil.
+function extractErrorMessage(payload: any, fallback: string): string {
+  const err = payload?.error;
+  if (typeof err === 'string' && err) return err;
+  if (err && typeof err === 'object' && typeof err.message === 'string' && err.message) return err.message;
+  if (typeof payload?.message === 'string' && payload.message) return payload.message;
+  return fallback;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -72,7 +92,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     if (!url.includes('/api/auth/login')) {
       clearToken();
     }
-    throw new Error(payload?.error || payload?.message || 'Sesi telah berakhir atau tidak memiliki izin');
+    throw new Error(extractErrorMessage(payload, 'Sesi telah berakhir atau tidak memiliki izin'));
   }
 
   // Security fix (QA pass 2026-09-15, finding H-1): server sekarang menolak
@@ -89,7 +109,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
 
   if (!res.ok) {
-    throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+    throw new Error(extractErrorMessage(payload, `HTTP ${res.status}`));
   }
 
   return (payload ?? {}) as T;

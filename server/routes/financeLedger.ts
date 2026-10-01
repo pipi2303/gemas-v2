@@ -46,6 +46,12 @@ router.get('/entries', async (req: AuthRequest, res: Response) => {
     // satu-satunya tabel di FROM (bukan join manual) -- jadi tidak ada
     // ambiguitas nama kolom yang perlu di-disambiguasi dengan alias, dan
     // tidak perlu ada string-replace/regex untuk melepas prefix seperti versi
+    //
+    // 2026-10-02: view mengekspos kolom ini TETAP bernama "description" (bukan
+    // "line_description") -- lihat catatan panjang di financeSchema.ts kenapa
+    // ("[object Object]" di production, akar masalahnya CREATE OR REPLACE VIEW
+    // yang melanggar aturan urutan/nama kolom Postgres). Jadi alias
+    // "line_description" diberikan DI SINI saja, bukan di view-nya.
     // sebelumnya (rawan salah kalau kondisinya berubah bentuk di kemudian hari).
     const conditions = ['organization_id = $1'];
     const params: any[] = [FINANCE_ORG];
@@ -68,7 +74,8 @@ router.get('/entries', async (req: AuthRequest, res: Response) => {
     const dataParams = [...params, pageSize, offset];
     const result = await pool.query(
       `SELECT
-         journal_line_id, line_number, debit, credit, line_description,
+         journal_line_id, line_number, debit, credit,
+         description AS line_description,
          account_id, account_code, account_name, normal_balance,
          journal_id, journal_number, journal_date, journal_description,
          reversal_of_journal_id, period_id, fiscal_year_id,

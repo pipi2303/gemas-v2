@@ -821,22 +821,38 @@ END;
 $f$;
 
 -- ── REPORTING VIEWS ───────────────────────────────────────────────────────────
--- Diperluas (Sept 2026, saat akhirnya dipakai GET /gl/entries di
--- financeLedger.ts -- lihat catatan di sana) dengan voucher_number,
--- transaction_id, line_number, dan normal_balance akun, ditambah
--- journal_description (terpisah dari line_description) dan
--- reversal_of_journal_id, supaya endpoint tersebut bisa membaca semua kolom
--- yang dibutuhkan langsung dari view ini tanpa join manual lagi.
+-- PENTING -- baca sebelum mengubah SELECT list view ini lagi:
+-- PostgreSQL MELARANG CREATE OR REPLACE VIEW mengubah urutan ATAU nama kolom
+-- yang SUDAH ADA (cuma boleh MENAMBAH kolom baru di PALING AKHIR daftar).
+-- Versi Sept 2026 sebelumnya (commit 9220021) melanggar ini: menyisipkan
+-- kolom baru di TENGAH urutan lama & mengganti nama kolom terakhir dari
+-- "description" jadi "line_description" -- di production, CREATE OR REPLACE
+-- VIEW ini gagal diam-diam (ditangkap try/catch generik di db.ts, cuma
+-- ter-log sebagai warning), view LAMA tetap terpakai, lalu GET /gl/entries
+-- (financeLedger.ts) coba SELECT kolom2 baru yang belum ada di view
+-- sungguhan -> Postgres error "column does not exist" -> 500 -> muncul ke
+-- user sebagai toast "[object Object]" (lihat juga fix di apiClient.ts utk
+-- bug kedua ini). Diperbaiki (2026-10-02): 22 kolom pertama di bawah
+-- PERSIS sama urutan & nama dengan versi ASLI (commit fc9840c) -- termasuk
+-- kolom terakhir TETAP bernama "description" (bukan "line_description"),
+-- konsumen (financeLedger.ts) yang memberi alias "line_description" lewat
+-- SELECT-nya sendiri. Kolom BARU (journal_description, reversal_of_journal_id,
+-- transaction_id, voucher_number, line_number, normal_balance) SEMUA
+-- ditambahkan di AKHIR saja, supaya migrasi ini valid dijalankan di atas
+-- view lama yang sudah ada di production.
 CREATE OR REPLACE VIEW finance.v_general_ledger AS
 SELECT
   j.organization_id, j.id AS journal_id, j.journal_number, j.journal_date,
-  j.description AS journal_description, j.reversal_of_journal_id,
-  j.period_id, j.fiscal_year_id, j.transaction_id, v.voucher_number,
-  jl.id AS journal_line_id, jl.line_number, jl.account_id, a.code AS account_code, a.name AS account_name, a.normal_balance,
+  j.period_id, j.fiscal_year_id,
+  jl.id AS journal_line_id, jl.account_id, a.code AS account_code, a.name AS account_name,
   jl.field_id, f.code AS field_code, f.name AS field_name,
   jl.program_id, p.code AS program_code, p.name AS program_name,
   jl.fund_id, fu.code AS fund_code, fu.name AS fund_name,
-  jl.debit, jl.credit, jl.description AS line_description
+  jl.debit, jl.credit, jl.description,
+  -- Kolom baru (Sept 2026) -- HANYA ditambah di sini, di akhir, jangan
+  -- pernah disisipkan ke atas / mengubah nama 22 kolom di atas lagi.
+  j.description AS journal_description, j.reversal_of_journal_id,
+  j.transaction_id, v.voucher_number, jl.line_number, a.normal_balance
 FROM finance.journals j
 JOIN finance.journal_lines jl ON jl.journal_id = j.id
 JOIN finance.accounts a ON a.id = jl.account_id
@@ -853,14 +869,26 @@ WHERE j.status = 'POSTED';
 -- (sebelumnya view ini tidak memfilter status sama sekali, jadi akan ikut
 -- menampilkan budget DRAFT/REJECTED/CANCELLED -- bug laten yang baru
 -- ketahuan saat mencoba benar-benar memakai view ini).
+--
+-- 2026-10-02: SAMA SEPERTI v_general_ledger di atas -- budget_status &
+-- account_type sebelumnya SALAH disisipkan di TENGAH urutan kolom lama,
+-- yang juga melanggar aturan CREATE OR REPLACE VIEW Postgres (terbukti lewat
+-- pengujian langsung: psql menolak dgn "cannot change name of view column
+-- \"budget_line_id\" to \"budget_status\""). Belum ada satu pun route yang
+-- memakai view ini (bukan cuma kolomnya yang belum dipakai, view-nya sendiri
+-- 0 pemakai -- lihat grep), jadi tidak ada konsumen yang bergantung ke
+-- urutan/nama lama, tapi tetap diperbaiki ke pola yang sama (kolom baru di
+-- akhir) demi konsistensi & supaya migrasi CREATE OR REPLACE VIEW valid.
 CREATE OR REPLACE VIEW finance.v_budget_vs_actual AS
 SELECT
-  b.organization_id, b.id AS budget_id, b.code AS budget_code, b.fiscal_year_id, b.status AS budget_status,
-  bl.id AS budget_line_id, a.code AS account_code, a.name AS account_name, a.account_type,
+  b.organization_id, b.id AS budget_id, b.code AS budget_code, b.fiscal_year_id,
+  bl.id AS budget_line_id, a.code AS account_code, a.name AS account_name,
   bl.field_id, bl.program_id, bl.activity_id, bl.fund_id, bl.period_id,
   bl.budget_amount, bl.committed_amount, bl.actual_amount, bl.available_amount,
   CASE WHEN bl.budget_amount = 0 THEN 0
-       ELSE ROUND((bl.actual_amount / bl.budget_amount) * 100, 2) END AS utilization_percent
+       ELSE ROUND((bl.actual_amount / bl.budget_amount) * 100, 2) END AS utilization_percent,
+  -- Kolom baru (Sept 2026) -- di akhir saja, lihat catatan di atas.
+  b.status AS budget_status, a.account_type
 FROM finance.budgets b
 JOIN finance.budget_lines bl ON bl.budget_id = b.id
 JOIN finance.accounts a ON a.id = bl.account_id
