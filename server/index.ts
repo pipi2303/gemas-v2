@@ -11,6 +11,7 @@ import { createServer as createViteServer } from 'vite';
 import { createApp } from './app.js';
 import { encryptData } from './routes/backup.js';
 import { runAssetDepreciationJob } from './lib/financeAssetIntegration.js';
+import { dumpFinanceSchema } from './lib/financeBackup.js';
 
 // ── Validate environment variables ───────────────────────────────────────────
 function validateEnv() {
@@ -68,7 +69,8 @@ async function runBackup() {
       fs.mkdirSync(BACKUP_DIR, { recursive: true });
     }
 
-    const result = await getPool().query<{ collection: string; id: string; data: string }>(
+    const pool = getPool();
+    const result = await pool.query<{ collection: string; id: string; data: string }>(
       'SELECT collection, id, data FROM gemas_store ORDER BY collection, updated_at ASC'
     );
 
@@ -81,6 +83,17 @@ async function runBackup() {
       grouped.users = (grouped.users as any[]).map(({ password: _pw, ...u }) => u);
     }
 
+    // Audit gap fix (2026-10-02, lihat audit "apalagi yang kurang"): backup
+    // harian ini SEBELUMNYA hanya membaca gemas_store -- skema relasional
+    // Finance Add-on (finance.* di Postgres: voucher/transaksi/jurnal/RKA/
+    // dst) tidak pernah ikut ter-backup sama sekali, walau backup "berhasil"
+    // setiap hari. dumpFinanceSchema() (server/lib/financeBackup.ts)
+    // menambahkan seluruh isi schema finance secara dinamis (lihat komentar
+    // besar di file itu kenapa daftar tabelnya tidak di-hardcode, dan kenapa
+    // kolom bertipe DATE butuh penanganan khusus supaya tidak bergeser satu
+    // hari saat nanti direstore).
+    const financeSchema = await dumpFinanceSchema(pool);
+
     // Audit gap fix: backup manual (POST /api/backup/export, lihat backup.ts)
     // sudah dienkripsi AES-256-GCM lewat encryptData(), tapi backup harian
     // otomatis ini sebelumnya ditulis sebagai JSON POLOS ke disk -- berisi
@@ -91,7 +104,7 @@ async function runBackup() {
     // lewat alur restore yang sudah ada (field `encrypted` di POST /api/backup/restore).
     const filename = `gemas-backup-${new Date().toISOString().slice(0, 10)}.enc.json`;
     const filePath = path.join(BACKUP_DIR, filename);
-    const plaintext = JSON.stringify({ exportedAt: new Date().toISOString(), data: grouped });
+    const plaintext = JSON.stringify({ exportedAt: new Date().toISOString(), data: grouped, financeSchema });
     fs.writeFileSync(filePath, encryptData(plaintext));
 
     // Hapus backup lebih dari 7 hari (termasuk file lama format .json polos
@@ -105,7 +118,11 @@ async function runBackup() {
       });
     }
 
-    logger.info('Automated backup completed', { file: filename });
+    logger.info('Automated backup completed', {
+      file: filename,
+      collections: Object.keys(grouped).length,
+      financeTables: Object.keys(financeSchema).length,
+    });
   } catch (err) {
     logger.warn('Automated backup skipped', { message: String(err) });
   }

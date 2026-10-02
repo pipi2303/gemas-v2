@@ -275,8 +275,15 @@ export function BackupRestore() {
       if (!confirm(`Restore akan menimpa data yang ada (kecuali pengguna, custom role, dan matrix hak akses). ${collections} koleksi akan di-restore. Lanjutkan?`)) return;
 
       setRestoring(true);
-      const result = await api.post<{ restored: number; collections: number }>('/api/backup/restore', payload);
-      toast.success(`Restore berhasil: ${result.restored} data dari ${result.collections} koleksi`);
+      // financeRestored/financeTables (Finance Add-on, lihat server/lib/
+      // financeBackup.ts) hanya terisi kalau file backup yang diunggah
+      // adalah backup TERENKRIPSI (tombol JSON Backup di atas) -- backup
+      // JSON polos lama tidak pernah menyertakan data finance sama sekali.
+      const result = await api.post<{ restored: number; collections: number; financeRestored?: number; financeTables?: number }>(
+        '/api/backup/restore', payload
+      );
+      const financeNote = result.financeTables ? ` + ${result.financeRestored} baris Finance Add-on (${result.financeTables} tabel)` : '';
+      toast.success(`Restore berhasil: ${result.restored} data dari ${result.collections} koleksi${financeNote}`);
       window.location.reload();
     } catch {
       toast.error('Restore gagal. Pastikan file backup valid.');

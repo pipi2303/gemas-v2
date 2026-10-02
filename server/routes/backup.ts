@@ -5,6 +5,7 @@ import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { logger } from '../lib/logger.js';
 import { recordAuditEntry } from '../lib/auditLog.js';
 import { getJwtSecret } from '../lib/jwt.js';
+import { dumpFinanceSchema, restoreFinanceSchema } from '../lib/financeBackup.js';
 
 const ENCRYPTION_MARKER = 'GEMAS_ENC_V1:';
 
@@ -73,10 +74,16 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
       grouped.users = (grouped.users as any[]).map(({ password: _pw, ...u }) => u);
     }
 
+    // Audit gap fix (2026-10-02): export manual ini SEBELUMNYA juga hanya
+    // mencakup gemas_store, sama seperti backup harian otomatis di server/
+    // index.ts -- lihat komentar lengkap di server/lib/financeBackup.ts.
+    const financeSchema = await dumpFinanceSchema(getPool());
+
     const filename = `gemas-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const collectionCount = Object.keys(grouped).length;
-    logger.info('Data exported', { user: req.user!.username, collections: collectionCount });
-    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), data: grouped });
+    const financeTableCount = Object.keys(financeSchema).length;
+    logger.info('Data exported', { user: req.user!.username, collections: collectionCount, financeTables: financeTableCount });
+    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), data: grouped, financeSchema });
     const encrypted = encryptData(payload);
     const encFilename = filename.replace('.json', '.enc.json');
     await recordAuditEntry(req, {
@@ -85,7 +92,7 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
       entityType: 'Backup',
       entityId: encFilename,
       entityName: encFilename,
-      details: `Export backup terenkripsi berisi ${collectionCount} koleksi data.`,
+      details: `Export backup terenkripsi berisi ${collectionCount} koleksi data + ${financeTableCount} tabel Finance Add-on.`,
       severity: 'sensitive',
     });
     res.setHeader('Content-Disposition', `attachment; filename="${encFilename}"`);
@@ -127,6 +134,18 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
   const body = req.body as { data?: Record<string, unknown[]>; encrypted?: string; clearFirst?: boolean };
 
   let data: Record<string, unknown[]>;
+  // Audit gap fix (2026-10-02): skema finance.* sekarang ikut dipulihkan --
+  // lihat server/lib/financeBackup.ts. SENGAJA hanya diisi dari jalur
+  // `body.encrypted` (dekripsi AES-256-GCM berhasil, membuktikan file ini
+  // benar-benar hasil export server ini sendiri lewat authenticated
+  // encryption), TIDAK PERNAH dari `body.data` mentah (JSON polos yang bisa
+  // saja ditulis tangan oleh siapa pun yang punya akses Admin). Alasannya:
+  // restoreFinanceSchema() menyusun identifier tabel/kolom SQL berdasarkan
+  // nama-nama yang ada di objek ini -- membatasi jalurnya ke backup
+  // terenkripsi (yang sudah dibuktikan otentik) adalah lapis pertahanan
+  // tambahan di luar whitelist kolom per-tabel yang sudah ada di
+  // financeBackup.ts sendiri, bukan satu-satunya proteksi.
+  let financeSchema: Record<string, any[]> | undefined;
   const clearFirst = body.clearFirst ?? true;
 
   if (body.encrypted) {
@@ -134,6 +153,9 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       const decrypted = decryptData(body.encrypted);
       const backup = JSON.parse(decrypted);
       data = backup.data;
+      if (backup.financeSchema && typeof backup.financeSchema === 'object') {
+        financeSchema = backup.financeSchema;
+      }
     } catch {
       return res.status(400).json({ error: 'Gagal dekripsi backup. Pastikan backup dari server yang sama.' });
     }
@@ -193,8 +215,26 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       }
     }
 
+    // Audit gap fix (2026-10-02): restore skema finance.* -- dipanggil di
+    // DALAM transaksi yang sama (client yang sama, belum COMMIT) supaya
+    // kalau ada tabel finance yang gagal direstore, gemas_store yang sudah
+    // sempat di-DELETE/INSERT di atas ikut di-ROLLBACK juga (satu operasi
+    // restore = satu-satunya hasil akhir yang mungkin: sukses semua atau
+    // gagal semua). Lihat server/lib/financeBackup.ts untuk detail
+    // penanganan FK & kolom DATE.
+    let financeRestored = 0;
+    let financeTableCount = 0;
+    if (financeSchema) {
+      const financeResult = await restoreFinanceSchema(client, financeSchema, { clearFirst });
+      financeRestored = financeResult.restored;
+      financeTableCount = financeResult.tables;
+    }
+
     await client.query('COMMIT');
-    logger.info('Data restored from backup', { user: req.user!.username, restored, collections: collections.length });
+    logger.info('Data restored from backup', {
+      user: req.user!.username, restored, collections: collections.length,
+      financeRestored, financeTables: financeTableCount,
+    });
     // Dicatat SETELAH transaksi COMMIT berhasil — restore adalah operasi
     // destruktif (bisa menimpa banyak data sekaligus), jadi jejak audit
     // hanya ditulis kalau restore-nya benar-benar sukses.
@@ -203,11 +243,14 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       domain: 'System',
       entityType: 'Backup',
       entityId: `restore-${Date.now()}`,
-      entityName: `Restore ${collections.length} koleksi (${restored} record)`,
-      details: `Restore backup: ${restored} record dipulihkan ke ${collections.length} koleksi. clearFirst=${clearFirst}.`,
+      entityName: `Restore ${collections.length} koleksi (${restored} record)${financeTableCount > 0 ? ` + ${financeTableCount} tabel Finance Add-on (${financeRestored} baris)` : ''}`,
+      details: `Restore backup: ${restored} record dipulihkan ke ${collections.length} koleksi${financeTableCount > 0 ? `, ${financeRestored} baris dipulihkan ke ${financeTableCount} tabel Finance Add-on` : ''}. clearFirst=${clearFirst}.`,
       severity: 'critical',
     });
-    res.json({ ok: true, restored, collections: collections.length });
+    res.json({
+      ok: true, restored, collections: collections.length,
+      financeRestored, financeTables: financeTableCount,
+    });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Restore error', { message: String(err) });
