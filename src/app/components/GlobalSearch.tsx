@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../../lib/apiClient';
 import {
   Search, X, User, Users, Home, MapPin, Calendar, CalendarDays,
   BookOpen, Scroll, Megaphone, Heart, Landmark, QrCode, Building,
   FileText, UserCog, LayoutDashboard, ChevronRight,
-  Cross, Gift, Library, DoorOpen
+  Cross, Gift, Library, DoorOpen, Receipt, Briefcase, Calculator
 } from 'lucide-react';
 
 interface GlobalSearchProps {
@@ -19,6 +20,7 @@ const GROUP_ORDER = [
   'Peribadahan',
   'Kegiatan & Doa',
   'Keuangan',
+  'Keuangan (Finance Add-on)',
   'Komisi & Pelayanan',
   'Pelayanan Kasih',
   'Fasilitas & Inventaris',
@@ -52,6 +54,10 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   aid:         <Gift className="w-4 h-4" />,
   resource:    <Library className="w-4 h-4" />,
   roomBooking: <DoorOpen className="w-4 h-4" />,
+  financeTransaction: <Receipt className="w-4 h-4" />,
+  financeVendor:      <Briefcase className="w-4 h-4" />,
+  financeDonor:       <Landmark className="w-4 h-4" />,
+  financeBudget:      <Calculator className="w-4 h-4" />,
 };
 
 const TYPE_COLOR: Record<string, string> = {
@@ -78,6 +84,10 @@ const TYPE_COLOR: Record<string, string> = {
   aid:         '#7c3aed',
   resource:    '#0891b2',
   roomBooking: '#b45309',
+  financeTransaction: '#0d9488',
+  financeVendor:      '#b45309',
+  financeDonor:       '#15803d',
+  financeBudget:      '#7c3aed',
 };
 
 function groupResults(results: any[]) {
@@ -111,15 +121,48 @@ export function GlobalSearch({ onNavigate, variant = 'light', placeholder = 'Car
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isDark = variant === 'dark';
+  const searchSeqRef = useRef(0);
 
   const totalFound = grouped.reduce((acc, g) => acc + g.total, 0);
 
   useEffect(() => {
+    const seq = ++searchSeqRef.current;
     if (query.length >= 2) {
       const raw = globalSearch(query);
       setGrouped(groupResults(raw));
       setIsOpen(true);
       setActiveIndex(-1);
+
+      // Pencarian record-level Finance Add-on (voucher/transaksi, pemasok,
+      // donatur, RKA) -- data ini SENGAJA tidak di-load eager ke AppContext
+      // (lihat ModuleSeparationNote.tsx & pola fetch on-demand per halaman
+      // finance), jadi tidak bisa ikut di-search secara sinkron di atas
+      // seperti modul lain. Endpoint baru GET /api/v1/finance/search
+      // (server/routes/financeMasterData.ts) dipanggil async & di-debounce
+      // 300ms supaya tidak membanjiri server tiap ketikan, lalu hasilnya
+      // digabung ke grup "Keuangan (Finance Add-on)" tanpa mengganti hasil
+      // sinkron yang sudah tampil duluan. searchSeqRef mencegah race
+      // condition: kalau user sudah lanjut mengetik query baru sebelum fetch
+      // ini selesai, hasil basi ini dibuang, bukan menimpa hasil terbaru.
+      const timer = setTimeout(async () => {
+        try {
+          const res = await api.get<{ success: boolean; data?: any[] }>(
+            `/api/v1/finance/search?q=${encodeURIComponent(query)}`
+          );
+          if (seq !== searchSeqRef.current) return;
+          const financeResults = res?.data ?? [];
+          if (financeResults.length > 0) {
+            setGrouped(groupResults([...raw, ...financeResults]));
+          }
+        } catch {
+          // Diam-diam diabaikan -- wajar untuk user yang memang tidak punya
+          // akses ke submenu Finance Add-on mana pun (403 dari
+          // requireAnyFinancePermission), atau koneksi lambat. Kotak
+          // pencarian tidak boleh menampilkan toast error hanya karena satu
+          // sumber data tambahan gagal; hasil sinkron modul lain tetap tampil.
+        }
+      }, 300);
+      return () => clearTimeout(timer);
     } else {
       setGrouped([]);
       setIsOpen(false);

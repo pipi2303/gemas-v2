@@ -666,4 +666,132 @@ router.get('/qris-codes/usage/:category', requireAuth, requireRealDb, requireAny
   }
 });
 
+// ── Pencarian lintas-entitas Finance Add-on (dipakai GlobalSearch.tsx) ────────
+// Sebelum ini, kotak pencarian global (AppContext.globalSearch) HANYA bisa
+// menemukan shortcut navigasi ke halaman-halaman submenu Finance Add-on
+// (mis. ketik "voucher" -> lompat ke halaman Transaksi & Voucher), tapi tidak
+// pernah menemukan RECORD finance itu sendiri (voucher/transaksi/vendor/
+// donatur/RKA tertentu) -- berbeda dari modul lain (jemaat, keluarga, ibadah,
+// dst) yang datanya sudah di-load ke memori AppContext dan di-search di sana.
+// Data Finance Add-on SENGAJA tidak di-load eager ke AppContext (lihat
+// ModuleSeparationNote.tsx & pola fetch on-demand per halaman finance), jadi
+// pencarian record-level perlu endpoint backend tersendiri yang dipanggil
+// async oleh frontend (lihat GlobalSearch.tsx), bukan ditambahkan ke fungsi
+// globalSearch() yang sinkron di AppContext.
+//
+// requireAnyFinancePermission('view') (bukan dikunci ke 'finance-master-data')
+// supaya siapa pun yang punya akses 'view' ke SALAH SATU submenu Finance
+// Add-on tetap bisa memakai pencarian ini -- konsisten dengan gating GET
+// /fiscal-years di atas, yang juga endpoint referensi lintas-submenu.
+//
+// Hasil dibentuk LANGSUNG dalam format yang dipakai GlobalSearch.tsx
+// (type/group/page/title/subtitle/data) supaya frontend tinggal menggabung
+// array ini ke hasil globalSearch() yang sudah ada, tanpa perlu pemetaan
+// bentuk data tambahan di sisi client.
+const FINANCE_SEARCH_LIMIT = 5;
+
+router.get('/search', requireAuth, requireRealDb, requireAnyFinancePermission('view'), async (req: AuthRequest, res: Response) => {
+  try {
+    const qRaw = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (qRaw.length < 2) {
+      res.json({ success: true, data: [] });
+      return;
+    }
+    const pool = getPool();
+    const like = `%${qRaw}%`;
+
+    const [txRes, vendorRes, donorRes, budgetRes] = await Promise.all([
+      pool.query(
+        `SELECT t.id, t.transaction_date, t.payer_name, t.payee_name, t.description,
+                t.reference_number, t.total_debit, t.total_credit, t.status, v.voucher_number
+         FROM finance.transactions t
+         JOIN finance.vouchers v ON v.id = t.voucher_id
+         WHERE t.organization_id = $1
+           AND (t.payer_name ILIKE $2 OR t.payee_name ILIKE $2 OR t.description ILIKE $2
+                OR t.reference_number ILIKE $2 OR v.voucher_number ILIKE $2)
+         ORDER BY t.transaction_date DESC
+         LIMIT ${FINANCE_SEARCH_LIMIT}`,
+        [FINANCE_ORG, like]
+      ),
+      pool.query(
+        `SELECT id, code, name, contact_person, phone, is_active
+         FROM finance.vendors
+         WHERE organization_id = $1 AND deleted_at IS NULL
+           AND (name ILIKE $2 OR code ILIKE $2 OR contact_person ILIKE $2)
+         ORDER BY name ASC
+         LIMIT ${FINANCE_SEARCH_LIMIT}`,
+        [FINANCE_ORG, like]
+      ),
+      pool.query(
+        `SELECT id, code, name, donor_type, is_active
+         FROM finance.donors
+         WHERE organization_id = $1 AND deleted_at IS NULL
+           AND (name ILIKE $2 OR code ILIKE $2)
+         ORDER BY name ASC
+         LIMIT ${FINANCE_SEARCH_LIMIT}`,
+        [FINANCE_ORG, like]
+      ),
+      pool.query(
+        `SELECT id, code, name, status
+         FROM finance.budgets
+         WHERE organization_id = $1
+           AND (name ILIKE $2 OR code ILIKE $2)
+         ORDER BY name ASC
+         LIMIT ${FINANCE_SEARCH_LIMIT}`,
+        [FINANCE_ORG, like]
+      ),
+    ]);
+
+    const GROUP = 'Keuangan (Finance Add-on)';
+    const data: any[] = [];
+
+    for (const t of txRes.rows) {
+      const amount = Number(t.total_debit) || Number(t.total_credit) || 0;
+      data.push({
+        type: 'financeTransaction',
+        group: GROUP,
+        page: 'finance-transaction',
+        title: `Voucher ${t.voucher_number}`,
+        subtitle: `${t.payer_name || t.payee_name || t.description} · Rp${amount.toLocaleString('id-ID')} · ${t.transaction_date}`,
+        data: { id: t.id },
+      });
+    }
+    for (const v of vendorRes.rows) {
+      data.push({
+        type: 'financeVendor',
+        group: GROUP,
+        page: 'finance-master-data',
+        title: v.name,
+        subtitle: `Pemasok · ${v.code}${v.contact_person ? ' · ' + v.contact_person : ''}${v.is_active ? '' : ' · Nonaktif'}`,
+        data: { id: v.id },
+      });
+    }
+    for (const d of donorRes.rows) {
+      data.push({
+        type: 'financeDonor',
+        group: GROUP,
+        page: 'finance-master-data',
+        title: d.name,
+        subtitle: `Donatur · ${d.code} · ${d.donor_type}${d.is_active ? '' : ' · Nonaktif'}`,
+        data: { id: d.id },
+      });
+    }
+    for (const b of budgetRes.rows) {
+      data.push({
+        type: 'financeBudget',
+        group: GROUP,
+        page: 'finance-budget',
+        title: b.name,
+        subtitle: `RKA · ${b.code} · ${b.status}`,
+        data: { id: b.id },
+      });
+    }
+
+    res.json({ success: true, data });
+  } catch (err) {
+    logger.error('GET finance search', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal mencari data Finance Add-on' } });
+  }
+});
+
 export default router;
