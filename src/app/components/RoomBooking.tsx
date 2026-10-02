@@ -16,7 +16,7 @@ import { Textarea } from './ui/textarea';
 import { SearchDropdown } from './ui/SearchDropdown';
 
 export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: string) => void } = {}) {
-  const { roomBookings, members, rooms, addRoomBooking, updateRoomBooking, deleteRoomBooking, addRoom, updateRoom, deleteRoom, getMasterDataByCategory, can, setPendingLetterDraft, currentUser } = useApp();
+  const { roomBookings, members, rooms, worshipSchedules, events, addRoomBooking, updateRoomBooking, deleteRoomBooking, addRoom, updateRoom, deleteRoom, getMasterDataByCategory, can, setPendingLetterDraft, currentUser } = useApp();
   const statusRuanganList = getMasterDataByCategory('status_peminjaman_ruangan').map((m: any) => m.value);
   const STATUS_OPTS = statusRuanganList.length ? statusRuanganList : ['Pending', 'Approved', 'Rejected', 'Completed', 'Cancelled'];
   const activeRooms = (rooms || []).filter(r => r.isActive);
@@ -131,11 +131,13 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
   // Integration (audit gap fix): sebelumnya form ini tidak pernah mengecek
   // apakah ruangan+waktu yang diajukan sudah dipakai booking lain -- dua unit
   // bisa dapat approval untuk ruangan & jam yang sama tanpa peringatan apapun.
-  // Dicek terhadap RoomBooking lain saja (bukan Jadwal Ibadah / Event) karena
-  // keduanya hanya punya satu titik waktu (`time`), bukan rentang start-end,
-  // dan field lokasinya teks bebas yang tidak selalu identik dengan nama
-  // ruangan -- mencocokkan itu berisiko false-positive yang malah memblokir
-  // booking yang sah.
+  // Blokir submit (findRoomConflict di bawah) HANYA dicek terhadap RoomBooking
+  // lain, bukan Jadwal Ibadah / Event -- keduanya hanya punya satu titik waktu
+  // (`time`), bukan rentang start-end, dan field lokasinya teks bebas yang
+  // tidak selalu identik dengan nama ruangan, jadi tidak cukup pasti untuk
+  // jadi alasan MENOLAK booking yang sah. Cross-check terhadap keduanya tetap
+  // ada (lihat findWorshipEventConflict di bawah), tapi sebagai PERINGATAN
+  // saja (toast.warning, booking tetap tersimpan), bukan blokir seperti ini.
   const roomTypeFor = (roomName: string): RoomBooking['roomType'] => {
     return activeRooms.find(r => r.name === roomName)?.roomType ?? 'Lainnya';
   };
@@ -148,6 +150,39 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
       b.status !== 'Rejected' && b.status !== 'Cancelled' &&
       startTime < b.endTime && b.startTime < endTime
     );
+  };
+
+  // Cross-check RoomBooking vs Jadwal Ibadah / Event (keputusan sebelumnya:
+  // cocokkan HANYA nama ruangan yang PERSIS SAMA -- case/spasi-insensitive --
+  // dan lewati kalau tidak ada yang cocok sama sekali; lihat komentar di atas
+  // kenapa field lokasi Jadwal Ibadah/Event yang bebas teks tidak dipakai
+  // untuk cek yang lebih longgar). SENGAJA hanya PERINGATAN (toast.warning),
+  // BUKAN blokir submit seperti findRoomConflict() di atas -- Jadwal Ibadah/
+  // Event cuma punya satu titik waktu (`time`), bukan rentang start-end yang
+  // pasti, jadi tidak cukup pasti untuk jadi alasan menolak booking yang sah
+  // (mis. ibadah jam 09:00 tercatat di ruangan yang sama hanya kebetulan,
+  // bukan berarti benar-benar masih berlangsung sampai jam booking dimulai).
+  const findWorshipEventConflict = (roomName: string, date: string, startTime: string, endTime: string): string | null => {
+    const room = roomName.trim().toLowerCase();
+    if (!room) return null;
+
+    const ws = worshipSchedules.find(w =>
+      w.date === date &&
+      w.status !== 'Dibatalkan' &&
+      (w.location || '').trim().toLowerCase() === room &&
+      w.time >= startTime && w.time < endTime
+    );
+    if (ws) return `Jadwal Ibadah "${ws.title}" (${ws.time}) tercatat memakai ruangan yang sama pada tanggal ini.`;
+
+    const ev = events.find(e =>
+      e.date === date &&
+      e.status !== 'Dibatalkan' &&
+      (e.location || '').trim().toLowerCase() === room &&
+      e.time >= startTime && e.time < endTime
+    );
+    if (ev) return `Acara "${ev.title}" (${ev.time}) tercatat memakai ruangan yang sama pada tanggal ini.`;
+
+    return null;
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -240,6 +275,11 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
       return;
     }
 
+    const crossConflict = findWorshipEventConflict(formData.roomName, formData.date, formData.startTime, formData.endTime);
+    if (crossConflict) {
+      toast.warning(`${crossConflict} Booking tetap disimpan -- mohon pastikan tidak benar-benar bentrok.`);
+    }
+
     setIsSubmitting(true);
     addRoomBooking({ ...formData, roomType: roomTypeFor(formData.roomName), email: '' });
     resetForm();
@@ -300,6 +340,11 @@ export function RoomBookingComponent({ onNavigate }: { onNavigate?: (page: strin
     if (conflict) {
       toast.error(`Ruangan ${formData.roomName} sudah dipesan pada jam tersebut oleh ${conflict.bookedBy} (${conflict.startTime}-${conflict.endTime}). Pilih waktu atau ruangan lain.`);
       return;
+    }
+
+    const crossConflictUpd = findWorshipEventConflict(formData.roomName, formData.date, formData.startTime, formData.endTime);
+    if (crossConflictUpd) {
+      toast.warning(`${crossConflictUpd} Booking tetap disimpan -- mohon pastikan tidak benar-benar bentrok.`);
     }
 
     setIsSubmitting(true);
