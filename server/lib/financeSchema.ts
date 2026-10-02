@@ -862,37 +862,16 @@ LEFT JOIN finance.programs p ON p.id = jl.program_id
 LEFT JOIN finance.funds fu ON fu.id = jl.fund_id
 WHERE j.status = 'POSTED';
 
--- Diperbaiki (Sept 2026, saat akhirnya dipakai GET /reports/budget-realization
--- di financeReports.ts -- lihat catatan di sana): tambah
--- WHERE b.status IN ('APPROVED','ACTIVE','REVISED') supaya konsisten dengan
--- konvensi yang sama di endpoint budget-realization dan di tempat lain
--- (sebelumnya view ini tidak memfilter status sama sekali, jadi akan ikut
--- menampilkan budget DRAFT/REJECTED/CANCELLED -- bug laten yang baru
--- ketahuan saat mencoba benar-benar memakai view ini).
---
--- 2026-10-02: SAMA SEPERTI v_general_ledger di atas -- budget_status &
--- account_type sebelumnya SALAH disisipkan di TENGAH urutan kolom lama,
--- yang juga melanggar aturan CREATE OR REPLACE VIEW Postgres (terbukti lewat
--- pengujian langsung: psql menolak dgn "cannot change name of view column
--- \"budget_line_id\" to \"budget_status\""). Belum ada satu pun route yang
--- memakai view ini (bukan cuma kolomnya yang belum dipakai, view-nya sendiri
--- 0 pemakai -- lihat grep), jadi tidak ada konsumen yang bergantung ke
--- urutan/nama lama, tapi tetap diperbaiki ke pola yang sama (kolom baru di
--- akhir) demi konsistensi & supaya migrasi CREATE OR REPLACE VIEW valid.
-CREATE OR REPLACE VIEW finance.v_budget_vs_actual AS
-SELECT
-  b.organization_id, b.id AS budget_id, b.code AS budget_code, b.fiscal_year_id,
-  bl.id AS budget_line_id, a.code AS account_code, a.name AS account_name,
-  bl.field_id, bl.program_id, bl.activity_id, bl.fund_id, bl.period_id,
-  bl.budget_amount, bl.committed_amount, bl.actual_amount, bl.available_amount,
-  CASE WHEN bl.budget_amount = 0 THEN 0
-       ELSE ROUND((bl.actual_amount / bl.budget_amount) * 100, 2) END AS utilization_percent,
-  -- Kolom baru (Sept 2026) -- di akhir saja, lihat catatan di atas.
-  b.status AS budget_status, a.account_type
-FROM finance.budgets b
-JOIN finance.budget_lines bl ON bl.budget_id = b.id
-JOIN finance.accounts a ON a.id = bl.account_id
-WHERE b.status IN ('APPROVED','ACTIVE','REVISED');
+-- 2026-10-02 (dead-code cleanup, lihat audit "apalagi yang kurang"):
+-- view ini TERKONFIRMASI 0 pemakai (grep ke semua server/routes/*.ts nihil)
+-- -- GET /reports/budget-realization (financeReports.ts) SENGAJA menghitung
+-- langsung dari finance.transaction_lines, bukan dari view ini (lihat
+-- komentar di kepala financeReports.ts: konsisten dgn pola Trial Balance di
+-- financeLedger.ts, dan supaya tidak bergantung pada satu titik sinkronisasi
+-- cache yang bisa tertinggal). Di-drop daripada dibiarkan jadi skema mati --
+-- DROP VIEW IF EXISTS aman dijalankan ulang (idempotent) & tidak ada view/
+-- fungsi lain yang bergantung padanya.
+DROP VIEW IF EXISTS finance.v_budget_vs_actual;
 
 -- ── OFFERING DEPOSIT MAP (dipakai fitur "Setor ke Buku Besar") ────────────────
 -- Memetakan kategori persembahan (Mingguan/Syukur/dst, ditambah 2 kunci
