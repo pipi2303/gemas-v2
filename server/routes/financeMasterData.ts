@@ -205,10 +205,7 @@ router.use('/voucher-types', createMasterDataRouter({
         'voucher_type',
         String(after.id),
         `${after.code} - ${after.name}`,
-        {
-          before_requires_approval: before.requires_approval,
-          after_requires_approval: after.requires_approval,
-        },
+        `Approval wajib: ${before.requires_approval ? 'Ya' : 'Tidak'} -> ${after.requires_approval ? 'Ya' : 'Tidak'}`,
         'critical'
       );
     }

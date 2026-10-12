@@ -2707,9 +2707,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         domain: 'System',
         entityType: 'RolePermission',
         entityId: override.id,
-        entityName: override.roleName || override.id,
+        entityName: override.role || override.id,
         severity: 'critical',
-        details: `Konfigurasi hak akses bawaan untuk peran "${override.roleName || override.id}" diperbarui`,
+        details: `Konfigurasi hak akses bawaan untuk peran "${override.role || override.id}" diperbarui`,
       });
     }
   };

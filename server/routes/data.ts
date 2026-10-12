@@ -259,7 +259,7 @@ async function recordAuditLog(
   if (!meta) return;
 
   const user = req.user;
-  const userId = user?.id || 'system';
+  const userId = user?.userId || 'system';
   const userName = user?.name || 'Administrator';
   const userRole = user?.role || 'Admin';
   const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket.remoteAddress || '127.0.0.1';
@@ -1480,7 +1480,7 @@ router.post('/activityLogs/purge', requireAuth, requirePermission('activityLogs'
     const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket.remoteAddress || '127.0.0.1';
     const metaLog = {
       id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      userId: user?.id || 'system',
+      userId: user?.userId || 'system',
       userName: user?.name || 'Administrator',
       userRole: user?.role || 'Admin',
       action: 'Membersihkan Log',

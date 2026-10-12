@@ -256,7 +256,7 @@ export interface ActivityLog {
 
 export interface Notification {
   id: string;
-  type: 'birthday' | 'event' | 'prayer' | 'announcement' | 'attendance' | 'system' | 'disposition';
+  type: 'birthday' | 'event' | 'prayer' | 'announcement' | 'attendance' | 'system' | 'disposition' | 'alert';
   title: string;
   message: string;
   read: boolean;
