@@ -60,6 +60,28 @@ router.get('/entries', async (req: AuthRequest, res: Response) => {
     if (req.query.accountId) { params.push(req.query.accountId); conditions.push(`account_id = $${params.length}`); }
     if (req.query.from) { params.push(req.query.from); conditions.push(`journal_date >= $${params.length}`); }
     if (req.query.to) { params.push(req.query.to); conditions.push(`journal_date <= $${params.length}`); }
+
+    // Filter dimensi (Sept/Okt 2026): Pusat Biaya ada di baris jurnal
+    // (finance.journal_lines.cost_center_id), sedangkan Pemasok & Donatur ada
+    // di header transaksi (finance.transactions.vendor_id / donor_id). View
+    // v_general_ledger SENGAJA tidak diubah (lihat catatan CREATE OR REPLACE
+    // VIEW di financeSchema.ts) -- difilter lewat subquery ke tabel dasar.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const dimFilters: [string, string, string][] = [
+      ['costCenterId', 'journal_line_id', 'SELECT id FROM finance.journal_lines WHERE cost_center_id = $N'],
+      ['vendorId', 'transaction_id', 'SELECT id FROM finance.transactions WHERE vendor_id = $N'],
+      ['donorId', 'transaction_id', 'SELECT id FROM finance.transactions WHERE donor_id = $N'],
+    ];
+    for (const [qp, col, sub] of dimFilters) {
+      const v = req.query[qp];
+      if (v === undefined || v === '') continue;
+      if (typeof v !== 'string' || !UUID_RE.test(v)) {
+        res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: `Parameter ${qp} tidak valid` } });
+        return;
+      }
+      params.push(v);
+      conditions.push(`${col} IN (${sub.replace('$N', `$${params.length}`)})`);
+    }
     const whereClause = conditions.join(' AND ');
 
     const { page, pageSize, offset } = parsePagination(req);

@@ -38,6 +38,10 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
   const [accountId, setAccountId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [costCenterId, setCostCenterId] = useState('');
+  const [vendorId, setVendorId] = useState('');
+  const [donorId, setDonorId] = useState('');
+  const [dims, setDims] = useState<{ costCenters: any[]; vendors: any[]; donors: any[] }>({ costCenters: [], vendors: [], donors: [] });
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -48,8 +52,19 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
     if (accountId) params.set('accountId', accountId);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
+    if (costCenterId) params.set('costCenterId', costCenterId);
+    if (vendorId) params.set('vendorId', vendorId);
+    if (donorId) params.set('donorId', donorId);
     return params;
-  }, [fiscalYearId, accountId, from, to]);
+  }, [fiscalYearId, accountId, from, to, costCenterId, vendorId, donorId]);
+
+  // Daftar dimensi untuk dropdown filter -- gagal memuat (mis. tidak punya akses
+  // ke submenu Master Data) tidak boleh merusak Buku Besar, filter-nya saja kosong.
+  useEffect(() => {
+    const safe = (url: string) => callApi<any[]>(`${url}?pageSize=500`).catch(() => [] as any[]);
+    Promise.all([safe('/api/v1/finance/cost-centers'), safe('/api/v1/finance/vendors'), safe('/api/v1/finance/donors')])
+      .then(([costCenters, vendors, donors]) => setDims({ costCenters, vendors, donors }));
+  }, []);
 
   const load = useCallback(async () => {
     if (!fiscalYearId) return;
@@ -117,6 +132,27 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
         <span className="text-xs text-slate-400">s/d</span>
         <input type="date" value={to} onChange={e => setTo(e.target.value)}
           className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]" />
+        {dims.costCenters.length > 0 && (
+          <select value={costCenterId} onChange={e => setCostCenterId(e.target.value)} aria-label="Filter Pusat Biaya"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]">
+            <option value="">— semua pusat biaya —</option>
+            {dims.costCenters.map(x => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
+          </select>
+        )}
+        {dims.vendors.length > 0 && (
+          <select value={vendorId} onChange={e => setVendorId(e.target.value)} aria-label="Filter Pemasok"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]">
+            <option value="">— semua pemasok —</option>
+            {dims.vendors.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
+        {dims.donors.length > 0 && (
+          <select value={donorId} onChange={e => setDonorId(e.target.value)} aria-label="Filter Donatur"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b]">
+            <option value="">— semua donatur —</option>
+            {dims.donors.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
