@@ -5,6 +5,20 @@ import { handleFinanceInMemoryQuery, initFinanceInMemorySeed } from './financeIn
 
 const { Pool } = pg;
 
+// Kolom bertipe DATE (OID 1082, mis. voucher_date, transaction_date, start_date/
+// end_date periode fiskal) secara default di-parse node-postgres jadi objek JS
+// Date pada tengah malam LOKAL proses Node. Begitu objek itu diserialisasi lewat
+// JSON.stringify() (res.json) -> toISOString() yang selalu UTC, tanggal
+// kalendernya mundur 1 hari di server dengan timezone UTC+ (mis. Asia/Jakarta:
+// "2027-01-01" -> "2026-12-31T17:00:00.000Z"). Nilai yang sudah bergeser itu lalu
+// dikirim balik klien sebagai parameter (mis. transaction_date) dan gagal di
+// validasi periode fiskal ("Tanggal transaksi di luar periode Tahun Fiskal").
+// DATE adalah tanggal kalender tanpa jam/zona, jadi cukup dikembalikan sebagai
+// string 'YYYY-MM-DD' apa adanya -- tidak ada konversi, tidak ada pergeseran.
+// TIMESTAMPTZ/TIMESTAMP (OID 1184/1114) sengaja TIDAK diubah: itu instant
+// absolut, representasi toISOString() memang benar untuk tipe tsb.
+pg.types.setTypeParser(1082, (value: string) => value);
+
 interface StoreRow {
   collection: string;
   id: string;
