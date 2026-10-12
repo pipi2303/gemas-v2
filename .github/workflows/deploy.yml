@@ -41,6 +41,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Type-check "ratchet": gagal hanya bila ada error tipe BARU dibanding
+      # scripts/typecheck-baseline.txt (lihat komentar di scripts/typecheck-ratchet.sh).
+      # continue-on-error: tahap awal hanya melapor, belum memblokir deploy --
+      # hapus baris ini setelah beberapa kali run terbukti stabil di CI.
+      - name: Type-check (ratchet)
+        run: bash scripts/typecheck-ratchet.sh
+        continue-on-error: true
+
       - name: Run finance module test suite (against real PostgreSQL)
         run: npm test
         env:

@@ -1,0 +1,65 @@
+7	server/routes/financeBudget.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+3	server/routes/financePeriodClosing.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+1	server/routes/financeReconciliation.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+4	server/routes/financeTransaction.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+5	server/routes/incomingLetters.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+6	server/routes/outgoingLetters.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+1	src/app/App.tsx | TS2322 | Type '{ children: any; key: any; }' is not assignable to type 'Props'.
+1	src/app/components/ActivityLog.tsx | TS2322 | Type '{ key: any; onViewAll: () => any; }' is not assignable to type 'AuditLogProps'.
+1	src/app/components/ActivityLog.tsx | TS2367 | This comparison appears to be unintentional because the types '"System" | "Service" | "Worship"' and '"Correspondence"' have no overlap.
+1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"amount"' is not assignable to parameter of type 'never'.
+1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"recipientName"' is not assignable to parameter of type 'never'.
+1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"requestedDate"' is not assignable to parameter of type 'never'.
+1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"status"' is not assignable to parameter of type 'never'.
+1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"type"' is not assignable to parameter of type 'never'.
+1	src/app/components/AnnouncementManagement.tsx | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+8	src/app/components/AssetManagement.tsx | TS2345 | Argument of type 'keyof ChurchAsset' is not assignable to parameter of type 'never'.
+1	src/app/components/AttendanceStatsQR.tsx | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+1	src/app/components/BackupRestore.tsx | TS2365 | Operator '+' cannot be applied to types 'unknown' and 'unknown'.
+3	src/app/components/ErrorBoundary.tsx | TS2339 | Property 'props' does not exist on type 'ErrorBoundary'.
+1	src/app/components/ErrorBoundary.tsx | TS2339 | Property 'setState' does not exist on type 'ErrorBoundary'.
+4	src/app/components/ErrorBoundary.tsx | TS2339 | Property 'state' does not exist on type 'ErrorBoundary'.
+1	src/app/components/EventCalendar.tsx | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+4	src/app/components/FamilyDatabase.tsx | TS2339 | Property 'fullName' does not exist on type '{ familyRole?: string; }'.
+1	src/app/components/FamilyDatabase.tsx | TS2339 | Property 'gender' does not exist on type '{ familyRole?: string; }'.
+3	src/app/components/FamilyDatabase.tsx | TS2339 | Property 'id' does not exist on type '{ familyRole?: string; }'.
+1	src/app/components/FamilyDatabase.tsx | TS2339 | Property 'memberNumber' does not exist on type '{ familyRole?: string; }'.
+1	src/app/components/FamilyDatabase.tsx | TS2339 | Property 'pelkatStatus' does not exist on type '{ familyRole?: string; }'.
+5	src/app/components/FamilyDatabase.tsx | TS2559 | Type '{ familyRole?: string; }' has no properties in common with type '{ birthDate?: string; age?: number; }'.
+1	src/app/components/JenisSuratManager.tsx | TS2322 | Type '{ key: any; index: any; item: any; color: string; onSave: (id: string, lbl: string) => void; onDelete: () => any; onToggle: (id: string) => void; }' is no
+1	src/app/components/LaporanSensus.tsx | TS2345 | Argument of type 'string | number | symbol' is not assignable to parameter of type 'never'.
+2	src/app/components/LivestreamReminder.tsx | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+1	src/app/components/MasterData.tsx | TS2322 | Type '{ key: string; index: number; item: MasterDataItem; color: string; count: number; onSave: (id: string, label: string) => void; onDelete: () => void; onTog
+1	src/app/components/MemberDatabase.tsx | TS2322 | Type '{ key: any; asset: ChurchAsset; mode: "borrowed"; }' is not assignable to type '{ asset: any; mode: "managed" | "borrowed"; }'.
+1	src/app/components/MemberDatabase.tsx | TS2322 | Type '{ key: any; asset: ChurchAsset; mode: "managed"; }' is not assignable to type '{ asset: any; mode: "managed" | "borrowed"; }'.
+1	src/app/components/MemberDatabase.tsx | TS2459 | Module '"./AssetManagement"' declares 'ChurchAsset' locally, but it is not exported.
+1	src/app/components/OfferingsQRIS.tsx | TS2345 | Argument of type 'any' is not assignable to parameter of type 'never'.
+1	src/app/components/OfferingsQRIS.tsx | TS2362 | The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+1	src/app/components/OfferingsQRIS.tsx | TS2363 | The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+1	src/app/components/OfferingsQRIS.tsx | TS2538 | Type 'unknown' cannot be used as an index type.
+1	src/app/components/RolesManagement.tsx | TS2345 | Argument of type '"isActive"' is not assignable to parameter of type 'never'.
+3	src/app/components/SacramentDatabase.tsx | TS2345 | Argument of type 'any' is not assignable to parameter of type 'never'.
+1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"email"' is not assignable to parameter of type 'never'.
+1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"isActive"' is not assignable to parameter of type 'never'.
+1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"name"' is not assignable to parameter of type 'never'.
+1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"role"' is not assignable to parameter of type 'never'.
+1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"username"' is not assignable to parameter of type 'never'.
+1	src/app/components/WorshipSchedules.tsx | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+2	src/app/components/finance/FinanceApproval.tsx | TS2347 | Untyped function calls may not accept type arguments.
+3	src/app/components/finance/FinanceBudget.tsx | TS2347 | Untyped function calls may not accept type arguments.
+1	src/app/components/finance/FinanceDashboard.tsx | TS2347 | Untyped function calls may not accept type arguments.
+1	src/app/components/finance/FinanceLedger.tsx | TS2322 | Type '{ key: string; fiscalYearId: any; accounts: any; }' is not assignable to type '{ fiscalYearId: string; accounts: any[]; }'.
+1	src/app/components/finance/FinanceLedger.tsx | TS2322 | Type '{ key: string; fiscalYearId: any; periods: any; }' is not assignable to type '{ fiscalYearId: string; periods: any[]; }'.
+2	src/app/components/finance/FinanceLedger.tsx | TS2347 | Untyped function calls may not accept type arguments.
+1	src/app/components/finance/FinanceMasterData.tsx | TS2322 | Type '{ key: any; config: any; canEdit: any; onMutated: any; }' is not assignable to type '{ config: EntityConfig; canEdit: boolean; onMutated: () => void; }'.
+2	src/app/components/finance/FinancePeriodClosing.tsx | TS2347 | Untyped function calls may not accept type arguments.
+3	src/app/components/finance/FinanceReconciliation.tsx | TS2347 | Untyped function calls may not accept type arguments.
+1	src/app/components/finance/FinanceReports.tsx | TS2322 | Type '{ key: string; fiscalYears: any; periodsByFy: any; }' is not assignable to type '{ fiscalYears: any[]; periodsByFy: (fyId: string) => Promise<any[]>; }'.
+1	src/app/components/finance/FinanceReports.tsx | TS2322 | Type '{ key: string; funds: any; }' is not assignable to type '{ funds: any[]; }'.
+1	src/app/components/finance/FinanceReports.tsx | TS2347 | Untyped function calls may not accept type arguments.
+3	src/app/components/finance/FinanceTransaction.tsx | TS2347 | Untyped function calls may not accept type arguments.
+1	src/app/context/AppContext.tsx | TS2345 | Argument of type '"kategori_petugas_ibadah"' is not assignable to parameter of type 'MasterDataCategory'.
+1	src/app/utils/financeReportExport.ts | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
+1	src/hooks/useResizableColumns.ts | TS2503 | Cannot find namespace 'React'.
+1	src/lib/useDraggable.ts | TS2503 | Cannot find namespace 'React'.
+1	src/main.tsx | TS5097 | An import path can only end with a '.tsx' extension when 'allowImportingTsExtensions' is enabled.
