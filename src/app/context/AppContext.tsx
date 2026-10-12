@@ -5,17 +5,14 @@ import { ModulePermission, DEFAULT_PERMISSIONS, buildCan, getPagePermission } fr
 import type { PermissionKey } from '../../lib/permissions';
 import {
   User, Member, Family, Sector, Ministry, Event, PrayerRequest,
-  Attendance, ActivityLog, Notification, Announcement, FinancialRecord,
-  FinancialCategory, MinistrySchedule,
-  WorshipSchedule, Warta, Liturgy, Offering, BuildingProject,
+  Attendance, ActivityLog, Notification, Announcement, MinistrySchedule,
+  WorshipSchedule, Warta, Liturgy, Offering,
   ServiceRequest, AidDistribution, Resource, RoomBooking, Attestation,
   Baptism, Sidi, Marriage, MasterDataItem, MasterDataCategory, UserRole,
   SensusSnapshot,
   ConsolidatedReportSnapshot,
-  PettyCash, PcTopUp,
   ChurchAsset, MaintenanceRecord, LoanHistoryRecord,
-  BankAccount, Budget,
-  LivestreamLink, ReminderSetting, Liability,
+  LivestreamLink, ReminderSetting,
   FiscalYearSetting, Room, CustomRole, BuiltinRoleOverride, SectorTransfer,
   AuditDiffField, PendingLetterDraft, PendingMemberDraft, OrgLetterhead
 } from '../types';
@@ -85,8 +82,6 @@ interface AppContextType {
   // duplikat dari yang sudah ada di database.
   notificationsLoaded: boolean;
   announcements: Announcement[];
-  financialRecords: FinancialRecord[];
-  financialCategories: FinancialCategory[];
   ministrySchedules: MinistrySchedule[];
   churchName: string;
   
@@ -106,7 +101,6 @@ interface AppContextType {
   
   // NEW: Modul 3 - Keuangan & Persembahan
   offerings: Offering[];
-  buildingProjects: BuildingProject[];
   addOffering: (offering: Omit<Offering, 'id' | 'createdAt'>) => void;
   updateOffering: (id: string, offering: Partial<Offering>) => Promise<void>;
   deleteOffering: (id: string) => Promise<void>;
@@ -181,9 +175,6 @@ interface AppContextType {
   updateAnnouncement: (id: string, announcement: Partial<Announcement>) => void;
   deleteAnnouncement: (id: string) => Promise<void>;
   
-  addFinancialRecord: (record: Omit<FinancialRecord, 'id' | 'createdAt'>) => void;
-  updateFinancialRecord: (id: string, record: Partial<FinancialRecord>) => void;
-  deleteFinancialRecord: (id: string) => void;
   
   addMinistrySchedule: (schedule: Omit<MinistrySchedule, 'id'>) => void;
   updateMinistrySchedule: (id: string, schedule: Partial<MinistrySchedule>) => void;
@@ -222,29 +213,13 @@ interface AppContextType {
   updateRoomBooking: (id: string, booking: Partial<RoomBooking>) => void;
   deleteRoomBooking: (id: string) => Promise<void>;
 
-  // BuildingProject CRUD
-  addBuildingProject: (project: Omit<BuildingProject, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  updateBuildingProject: (id: string, project: Partial<BuildingProject>) => void;
-  deleteBuildingProject: (id: string) => void;
 
-  // FinancialCategory CRUD
-  addFinancialCategory: (cat: Omit<FinancialCategory, 'id'>) => void;
-  updateFinancialCategory: (id: string, cat: Partial<FinancialCategory>) => void;
-  deleteFinancialCategory: (id: string) => void;
 
   // Attestation CRUD
   addAttestation: (att: Omit<Attestation, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateAttestation: (id: string, att: Partial<Attestation>) => void;
   deleteAttestation: (id: string) => void;
 
-  // PettyCash CRUD
-  pettyCash: PettyCash[];
-  pcTopUps: PcTopUp[];
-  addPettyCash: (data: Omit<PettyCash, 'id' | 'createdAt'>) => void;
-  updatePettyCash: (id: string, data: Partial<PettyCash>) => void;
-  deletePettyCash: (id: string) => void;
-  addPcTopUp: (data: Omit<PcTopUp, 'id' | 'createdAt'>) => void;
-  deletePcTopUp: (id: string) => void;
 
   // ChurchAsset CRUD
   churchAssets: ChurchAsset[];
@@ -262,17 +237,7 @@ interface AppContextType {
   addAssetLoanHistory: (rec: Omit<LoanHistoryRecord, 'id'>) => void;
   updateAssetLoanHistory: (id: string, data: Partial<LoanHistoryRecord>) => void;
 
-  // BankAccount CRUD
-  bankAccounts: BankAccount[];
-  addBankAccount: (acc: Omit<BankAccount, 'id'>) => void;
-  updateBankAccount: (id: string, acc: Partial<BankAccount>) => void;
-  deleteBankAccount: (id: string) => void;
 
-  // Budget CRUD
-  budgets: Budget[];
-  addBudget: (b: Omit<Budget, 'id'>) => void;
-  updateBudget: (id: string, b: Partial<Budget>) => void;
-  deleteBudget: (id: string) => void;
 
   // LivestreamLink CRUD
   livestreamLinks: LivestreamLink[];
@@ -286,10 +251,6 @@ interface AppContextType {
   updateReminderSetting: (id: string, r: Partial<ReminderSetting>) => void;
   deleteReminderSetting: (id: string) => Promise<void>;
 
-  liabilities: Liability[];
-  addLiability: (l: Omit<Liability, 'id'>) => void;
-  updateLiability: (id: string, l: Partial<Liability>) => void;
-  deleteLiability: (id: string) => void;
 
   fiscalYearSettings: FiscalYearSetting[];
   addFiscalYearSetting: (s: Omit<FiscalYearSetting, 'id'>) => void;
@@ -344,8 +305,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [notificationsLoaded, setNotificationsLoaded] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [financialRecords, setFinancialRecords] = useState<FinancialRecord[]>([]);
-  const [financialCategories, setFinancialCategories] = useState<FinancialCategory[]>([]);
   const [ministrySchedules, setMinistrySchedules] = useState<MinistrySchedule[]>([]);
   const [orgLetterhead, setOrgLetterhead] = useState<OrgLetterhead[]>([]);
 
@@ -356,7 +315,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // NEW: Modul 3 - Keuangan & Persembahan
   const [offerings, setOfferings] = useState<Offering[]>([]);
-  const [buildingProjects, setBuildingProjects] = useState<BuildingProject[]>([]);
 
   // NEW: Modul 4 - Pelayanan Kasih & Diakonia
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
@@ -377,16 +335,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [consolidatedReportSnapshots, setConsolidatedReportSnapshots] = useState<ConsolidatedReportSnapshot[]>([]);
   const [masterDataItems, setMasterDataItems] = useState<MasterDataItem[]>([]);
   const [permMatrix, setPermMatrix] = useState<ModulePermission[]>(DEFAULT_PERMISSIONS);
-  const [pettyCash, setPettyCash] = useState<PettyCash[]>([]);
-  const [pcTopUps, setPcTopUps] = useState<PcTopUp[]>([]);
   const [churchAssets, setChurchAssets] = useState<ChurchAsset[]>([]);
   const [assetMaintenances, setAssetMaintenances] = useState<MaintenanceRecord[]>([]);
   const [assetLoanHistories, setAssetLoanHistories] = useState<LoanHistoryRecord[]>([]);
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [livestreamLinks, setLivestreamLinks] = useState<LivestreamLink[]>([]);
   const [reminderSettings, setReminderSettings] = useState<ReminderSetting[]>([]);
-  const [liabilities, setLiabilities] = useState<Liability[]>([]);
   const [fiscalYearSettings, setFiscalYearSettings] = useState<FiscalYearSetting[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
@@ -410,9 +363,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const [
       loadedMembers, , , , ,
-      loadedEvents, , , , , , , ,
-      loadedWorshipSchedules, , , , , , , , , ,
-      loadedMarriages, , ,
+      loadedEvents, , , , ,
+      loadedWorshipSchedules, , , , , , , , , , ,
+      loadedMarriages,
     ] = await Promise.all([
       api.get<Member[]>('/api/data/members').then(items => { const arr = asArray<Member>(items); setMembers(arr); return arr; }).catch(err => {
         console.warn('Failed to load members:', err?.message || err);
@@ -435,14 +388,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       load<PrayerRequest>('prayerRequests', setPrayerRequests),
       load<Attendance>('attendance', setAttendance),
       load<Announcement>('announcements', setAnnouncements),
-      load<FinancialRecord>('financialRecords', setFinancialRecords),
-      load<FinancialCategory>('financialCategories', setFinancialCategories),
       load<MinistrySchedule>('ministrySchedules', setMinistrySchedules),
       load<WorshipSchedule>('worshipSchedules', setWorshipSchedules),
       load<Warta>('wartas', setWartas),
       load<Liturgy>('liturgies', setLiturgies),
       load<Offering>('offerings', setOfferings),
-      load<BuildingProject>('buildingProjects', setBuildingProjects),
       load<ServiceRequest>('serviceRequests', setServiceRequests),
       load<AidDistribution>('aidDistributions', setAidDistributions),
       load<Resource>('resources', setResources),
@@ -478,18 +428,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Fetch sisa koleksi secara paralel (bukan berurutan) supaya setState-nya bisa
     // di-batch React jadi satu kali render, bukan satu render terpisah per request.
     const [
-      financialCategoriesLoaded,
       masterDataItemsLoaded,
-      pettyCashLoaded,
-      pcTopUpsLoaded,
       churchAssetsLoaded,
       assetMaintenancesLoaded,
       assetLoanHistoriesLoaded,
-      bankAccountsLoaded,
-      budgetsLoaded,
       livestreamLinksLoaded,
       reminderSettingsLoaded,
-      liabilitiesLoaded,
       fiscalYearSettingsLoaded,
       roomsLoaded,
       customRolesLoaded,
@@ -497,18 +441,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       sectorTransfersLoaded,
       orgLetterheadLoaded,
     ] = await Promise.all([
-      api.get<FinancialCategory[]>('/api/data/financialCategories').then(v => asArray<FinancialCategory>(v)).catch(() => [] as FinancialCategory[]),
       api.get<MasterDataItem[]>('/api/data/masterData').then(v => asArray<MasterDataItem>(v)).catch(() => [] as MasterDataItem[]),
-      api.get<PettyCash[]>('/api/data/pettyCash').then(v => asArray<PettyCash>(v)).catch(() => [] as PettyCash[]),
-      api.get<PcTopUp[]>('/api/data/pettyCashTopUps').then(v => asArray<PcTopUp>(v)).catch(() => [] as PcTopUp[]),
       api.get<ChurchAsset[]>('/api/data/churchAssets').then(v => asArray<ChurchAsset>(v)).catch(() => [] as ChurchAsset[]),
       api.get<MaintenanceRecord[]>('/api/data/assetMaintenances').then(v => asArray<MaintenanceRecord>(v)).catch(() => [] as MaintenanceRecord[]),
       api.get<LoanHistoryRecord[]>('/api/data/assetLoanHistories').then(v => asArray<LoanHistoryRecord>(v)).catch(() => [] as LoanHistoryRecord[]),
-      api.get<BankAccount[]>('/api/data/bankAccounts').then(v => asArray<BankAccount>(v)).catch(() => [] as BankAccount[]),
-      api.get<Budget[]>('/api/data/budgets').then(v => asArray<Budget>(v)).catch(() => [] as Budget[]),
       api.get<LivestreamLink[]>('/api/data/livestreamLinks').then(v => asArray<LivestreamLink>(v)).catch(() => [] as LivestreamLink[]),
       api.get<ReminderSetting[]>('/api/data/reminderSettings').then(v => asArray<ReminderSetting>(v)).catch(() => [] as ReminderSetting[]),
-      api.get<Liability[]>('/api/data/liabilities').then(v => asArray<Liability>(v)).catch(() => [] as Liability[]),
       api.get<FiscalYearSetting[]>('/api/data/fiscalYearSettings').then(v => asArray<FiscalYearSetting>(v)).catch(() => [] as FiscalYearSetting[]),
       api.get<Room[]>('/api/data/rooms').then(v => asArray<Room>(v)).catch(() => [] as Room[]),
       api.get<CustomRole[]>('/api/data/customRoles').then(v => asArray<CustomRole>(v)).catch(() => [] as CustomRole[]),
@@ -611,50 +549,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setReminderSettings(seededReminders);
     setAnnouncements(seededAnnouncements);
 
-    // FinancialCategories: seed jika kosong
-    {
-      const loaded = financialCategoriesLoaded;
-      const FC_REPORT_GROUP: Record<string, FinancialCategory['reportGroup']> = {
-        'Dana Pembangunan': 'terikat',
-        'Gaji & Tunjangan': 'admin', 'Gaji Pelayan': 'admin', 'Operasional Gedung': 'admin',
-        'Listrik & Air': 'admin', 'Komunikasi': 'admin', 'ATK & Perlengkapan': 'admin', 'Biaya Administrasi': 'admin',
-        'Pelayanan & Diakonia': 'program', 'Kegiatan Kategorial': 'program', 'Perlengkapan Ibadah': 'program',
-        'Pelayanan Sosial': 'program', 'Konsumsi & Acara': 'program',
-        'Pemeliharaan Aset': 'pemeliharaan', 'Pemeliharaan Gedung': 'pemeliharaan',
-      };
-      if (loaded.length === 0) {
-        const DEFAULT_FINANCIAL_CATEGORIES: FinancialCategory[] = [
-          { id: 'fc_inc1', name: 'Persembahan Minggu',   type: 'income',  description: 'Kolekte ibadah minggu',                              reportGroup: null },
-          { id: 'fc_inc2', name: 'Persepuluhan',          type: 'income',  description: 'Persembahan persepuluhan jemaat',                     reportGroup: null },
-          { id: 'fc_inc3', name: 'Dana Pembangunan',      type: 'income',  description: 'Kolekte dana pembangunan gedung',                     reportGroup: 'terikat' },
-          { id: 'fc_inc4', name: 'Hibah & Donasi',        type: 'income',  description: 'Donasi & sumbangan dari jemaat atau pihak luar',      reportGroup: null },
-          { id: 'fc_inc5', name: 'Kolekte Khusus',        type: 'income',  description: 'Kolekte untuk acara atau tujuan khusus',              reportGroup: null },
-          { id: 'fc_inc6', name: 'Persembahan Paskah',    type: 'income',  description: 'Kolekte khusus perayaan Paskah',                      reportGroup: null },
-          { id: 'fc_inc7', name: 'Persembahan Natal',     type: 'income',  description: 'Kolekte khusus perayaan Natal',                       reportGroup: null },
-          { id: 'fc_exp1', name: 'Gaji & Tunjangan',      type: 'expense', description: 'Gaji pendeta, pegawai, dan tunjangan',                reportGroup: 'admin' },
-          { id: 'fc_exp2', name: 'Operasional Gedung',    type: 'expense', description: 'Listrik, air, kebersihan gedung',                     reportGroup: 'admin' },
-          { id: 'fc_exp3', name: 'Pelayanan & Diakonia',  type: 'expense', description: 'Biaya pelayanan kasih dan diakonia sosial',           reportGroup: 'program' },
-          { id: 'fc_exp4', name: 'Kegiatan Kategorial',   type: 'expense', description: 'Biaya kegiatan komisi dan unit kategorial',           reportGroup: 'program' },
-          { id: 'fc_exp5', name: 'ATK & Perlengkapan',    type: 'expense', description: 'Alat tulis kantor dan perlengkapan administrasi',     reportGroup: 'admin' },
-          { id: 'fc_exp6', name: 'Pemeliharaan Aset',     type: 'expense', description: 'Perbaikan dan pemeliharaan aset gereja',              reportGroup: 'pemeliharaan' },
-          { id: 'fc_exp7', name: 'Konsumsi & Acara',      type: 'expense', description: 'Biaya konsumsi kegiatan dan acara gereja',            reportGroup: 'program' },
-          { id: 'fc_exp8', name: 'Biaya Administrasi',    type: 'expense', description: 'Biaya administrasi, notaris, dan legalitas',          reportGroup: 'admin' },
-        ];
-        setFinancialCategories(DEFAULT_FINANCIAL_CATEGORIES);
-        DEFAULT_FINANCIAL_CATEGORIES.forEach(cat => apiSave('financialCategories', cat.id, cat));
-      } else {
-        // Migration: tambah reportGroup jika record lama belum punya
-        const migrated = loaded.map((cat: FinancialCategory) => {
-          if ('reportGroup' in cat) return cat;
-          const rg = FC_REPORT_GROUP[cat.name] ?? null;
-          const updated = { ...cat, reportGroup: rg };
-          apiSave('financialCategories', cat.id, updated);
-          return updated;
-        });
-        setFinancialCategories(migrated);
-      }
-    }
-
     // Master data: load dari DB, seed jika kosong atau kurang dari 12 kategori
     let finalMasterData: MasterDataItem[];
     try {
@@ -702,15 +596,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ensureMasterDataValue('jenis_ibadah', 'Sakramen');
 
     setMasterDataItems(finalMasterData);
-
-    // PettyCash: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
-    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy, karena
-    // percobaan simpan ke koleksi ini akan selalu ditolak server (403) dan hanya akan
-    // menampilkan data palsu yang tidak pernah benar-benar tersimpan.
-    {
-      setPettyCash(pettyCashLoaded);
-      setPcTopUps(pcTopUpsLoaded);
-    }
 
     // ChurchAssets: load dari DB, seed jika kosong
     {
@@ -796,22 +681,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // BankAccounts: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
-    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy. Finance
-    // Add-on (menu Finance) punya sumber data rekening bank sendiri yang terpisah total
-    // (endpoint /api/v1/finance/bank-accounts), jadi tidak terpengaruh oleh perubahan ini.
-    {
-      setBankAccounts(bankAccountsLoaded);
-    }
-
-    // Budgets: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS di
-    // server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy. Finance
-    // Add-on (menu Finance) punya modul anggaran sendiri yang terpisah total (endpoint
-    // /api/v1/finance/budgets), jadi tidak terpengaruh oleh perubahan ini.
-    {
-      setBudgets(budgetsLoaded);
-    }
-
     // LivestreamLinks: load dari DB, mulai kosong jika belum ada
     {
       const loaded = livestreamLinksLoaded;
@@ -834,13 +703,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else {
         setReminderSettings(loaded);
       }
-    }
-
-    // Liabilities: modul klasik Keuangan sudah nonaktif (lihat DORMANT_FINANCE_COLLECTIONS
-    // di server/routes/data.ts) -- load apa adanya dari DB, TANPA seed data dummy (percobaan
-    // simpan ke koleksi ini akan selalu ditolak server).
-    {
-      setLiabilities(liabilitiesLoaded);
     }
 
     // FiscalYearSettings: load dari DB, seed 2 tahun default jika kosong
@@ -1819,33 +1681,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addFinancialRecord = (recordData: Omit<FinancialRecord, 'id' | 'createdAt'>) => {
-    const newRecord: FinancialRecord = { ...recordData, id: `fin${Date.now()}`, createdAt: new Date().toISOString() };
-    setFinancialRecords([...financialRecords, newRecord]);
-    apiSave('financialRecords', newRecord.id, newRecord);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'FinancialRecord', entityId: newRecord.id, amount: newRecord.amount, entityName: newRecord.description || newRecord.category, details: `${newRecord.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} — ${newRecord.category} Rp${newRecord.amount.toLocaleString('id-ID')}` });
-    }
-  };
-
-  const updateFinancialRecord = (id: string, recordData: Partial<FinancialRecord>) => {
-    const rec = financialRecords.find(r => r.id === id);
-    setFinancialRecords(financialRecords.map(r => r.id === id ? { ...r, ...recordData } : r));
-    if (rec) apiSave('financialRecords', id, { ...rec, ...recordData });
-    if (currentUser && rec) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'FinancialRecord', entityId: id, amount: recordData.amount ?? rec.amount, entityName: rec.description || rec.category, details: `Data keuangan diperbarui — ${rec.category}` });
-    }
-  };
-
-  const deleteFinancialRecord = (id: string) => {
-    const rec = financialRecords.find(r => r.id === id);
-    setFinancialRecords(financialRecords.filter(r => r.id !== id));
-    apiRemove('financialRecords', id);
-    if (currentUser && rec) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'FinancialRecord', entityId: id, amount: rec.amount, entityName: rec.description || rec.category, details: `${rec.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} dihapus — Rp${rec.amount.toLocaleString('id-ID')}` });
-    }
-  };
-
   const addMinistrySchedule = (scheduleData: Omit<MinistrySchedule, 'id'>) => {
     const newSchedule: MinistrySchedule = { ...scheduleData, id: `sch${Date.now()}` };
     setMinistrySchedules([...ministrySchedules, newSchedule]);
@@ -2271,51 +2106,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'RoomBooking', entityId: id, entityName: `${existing.roomName} — ${existing.bookedBy}`, details: `Booking ${existing.date} dihapus` });
   };
 
-  // ── BuildingProject CRUD ──────────────────────────────────────────────────────
-  const addBuildingProject = (data: Omit<BuildingProject, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newProj: BuildingProject = { ...data, id: `bp${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    setBuildingProjects(prev => [...prev, newProj]);
-    apiSave('buildingProjects', newProj.id, newProj);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'BuildingProject', entityId: newProj.id, entityName: newProj.name, details: `Proyek pembangunan baru dibuat` });
-  };
-
-  const updateBuildingProject = (id: string, data: Partial<BuildingProject>) => {
-    const existing = buildingProjects.find(p => p.id === id);
-    const updated = existing ? { ...existing, ...data, updatedAt: new Date().toISOString() } : null;
-    setBuildingProjects(prev => prev.map(p => p.id === id ? { ...p, ...data, updatedAt: new Date().toISOString() } : p));
-    if (updated) apiSave('buildingProjects', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'BuildingProject', entityId: id, entityName: existing.name, details: `Proyek pembangunan diperbarui` });
-  };
-
-  const deleteBuildingProject = (id: string) => {
-    const existing = buildingProjects.find(p => p.id === id);
-    setBuildingProjects(prev => prev.filter(p => p.id !== id));
-    apiRemove('buildingProjects', id);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'BuildingProject', entityId: id, entityName: existing.name, details: `Proyek pembangunan dihapus` });
-  };
-
-  // ── FinancialCategory CRUD ────────────────────────────────────────────────────
-  const addFinancialCategory = (data: Omit<FinancialCategory, 'id'>) => {
-    const newCat: FinancialCategory = { ...data, id: `fc${Date.now()}` };
-    setFinancialCategories(prev => [...prev, newCat]);
-    apiSave('financialCategories', newCat.id, newCat);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'FinancialCategory', entityId: newCat.id, entityName: newCat.name, details: `Kategori keuangan baru — ${newCat.type}` });
-  };
-
-  const updateFinancialCategory = (id: string, data: Partial<FinancialCategory>) => {
-    const existing = financialCategories.find(c => c.id === id);
-    setFinancialCategories(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
-    if (existing) apiSave('financialCategories', id, { ...existing, ...data });
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'FinancialCategory', entityId: id, entityName: existing.name, details: `Kategori keuangan diperbarui` });
-  };
-
-  const deleteFinancialCategory = (id: string) => {
-    const existing = financialCategories.find(c => c.id === id);
-    setFinancialCategories(prev => prev.filter(c => c.id !== id));
-    apiRemove('financialCategories', id);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'FinancialCategory', entityId: id, entityName: existing.name, details: `Kategori keuangan dihapus` });
-  };
-
   // ── Attestation CRUD ──────────────────────────────────────────────────────────
   const addAttestation = (data: Omit<Attestation, 'id' | 'createdAt' | 'updatedAt'>) => {
     const newAtt: Attestation = { ...data, id: `att${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -2337,43 +2127,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAttestations(prev => prev.filter(a => a.id !== id));
     apiRemove('attestations', id);
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Attestation', entityId: id, entityName: existing.memberName, details: `Atestasi ${existing.type} dihapus` });
-  };
-
-  // ── PettyCash CRUD ────────────────────────────────────────────────────────────
-  const addPettyCash = (data: Omit<PettyCash, 'id' | 'createdAt'>) => {
-    const newPC: PettyCash = { ...data, id: `pc${Date.now()}`, createdAt: new Date().toISOString() };
-    setPettyCash(prev => [newPC, ...prev]);
-    apiSave('pettyCash', newPC.id, newPC);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'PettyCash', entityId: newPC.id, amount: newPC.amount, entityName: newPC.description, details: `Kas kecil ${newPC.category} — Rp${newPC.amount.toLocaleString('id-ID')}` });
-  };
-
-  const updatePettyCash = (id: string, data: Partial<PettyCash>) => {
-    const existing = pettyCash.find(r => r.id === id);
-    const updated = existing ? { ...existing, ...data } : null;
-    setPettyCash(prev => prev.map(r => r.id === id ? { ...r, ...data } : r));
-    if (updated) apiSave('pettyCash', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'PettyCash', entityId: id, amount: data.amount ?? existing.amount, entityName: existing.description, details: `Kas kecil diperbarui — status: ${data.status ?? existing.status}` });
-  };
-
-  const deletePettyCash = (id: string) => {
-    const existing = pettyCash.find(r => r.id === id);
-    setPettyCash(prev => prev.filter(r => r.id !== id));
-    apiRemove('pettyCash', id);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'PettyCash', entityId: id, amount: existing.amount, entityName: existing.description, details: `Kas kecil ${existing.category} dihapus` });
-  };
-
-  const addPcTopUp = (data: Omit<PcTopUp, 'id' | 'createdAt'>) => {
-    const newTopUp: PcTopUp = { ...data, id: `tu${Date.now()}`, createdAt: new Date().toISOString() };
-    setPcTopUps(prev => [newTopUp, ...prev]);
-    apiSave('pettyCashTopUps', newTopUp.id, newTopUp);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'PcTopUp', entityId: newTopUp.id, amount: newTopUp.amount, entityName: newTopUp.description, details: `Top up kas kecil Rp${newTopUp.amount.toLocaleString('id-ID')} dari ${newTopUp.source}` });
-  };
-
-  const deletePcTopUp = (id: string) => {
-    const existing = pcTopUps.find(t => t.id === id);
-    setPcTopUps(prev => prev.filter(t => t.id !== id));
-    apiRemove('pettyCashTopUps', id);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'PcTopUp', entityId: id, amount: existing.amount, entityName: existing.description, details: `Top up kas kecil ${existing.date} dihapus` });
   };
 
   // ── ChurchAsset CRUD ──────────────────────────────────────────────────────────
@@ -2454,58 +2207,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'AssetLoan', entityId: id, entityName: existing.assetName ?? existing.assetId, details: `Status pinjam diperbarui — ${data.status ?? existing.status}` });
   };
 
-  // ── BankAccount CRUD ─────────────────────────────────────────────────────────
-  const addBankAccount = (data: Omit<BankAccount, 'id'>) => {
-    const newAcc: BankAccount = { ...data, id: `ba${Date.now()}` };
-    setBankAccounts(prev => [...prev, newAcc]);
-    apiSave('bankAccounts', newAcc.id, newAcc);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'BankAccount', entityId: newAcc.id, amount: newAcc.balance, entityName: `Rekening ${newAcc.bankName}` });
-  };
-
-  const updateBankAccount = (id: string, data: Partial<BankAccount>) => {
-    const acc = bankAccounts.find(a => a.id === id);
-    setBankAccounts(prev => prev.map(a => {
-      if (a.id !== id) return a;
-      const updated = { ...a, ...data };
-      apiSave('bankAccounts', id, updated);
-      return updated;
-    }));
-    if (currentUser && acc) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'BankAccount', entityId: id, amount: data.balance ?? acc.balance, entityName: `Rekening ${acc.bankName}`, details: `Data rekening bank diperbarui` });
-  };
-
-  const deleteBankAccount = (id: string) => {
-    const acc = bankAccounts.find(a => a.id === id);
-    setBankAccounts(prev => prev.filter(a => a.id !== id));
-    apiRemove('bankAccounts', id);
-    if (currentUser && acc) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'BankAccount', entityId: id, amount: acc.balance, entityName: `Rekening ${acc.bankName}`, details: `Rekening bank dihapus` });
-  };
-
-  // ── Budget CRUD ──────────────────────────────────────────────────────────────
-  const addBudget = (data: Omit<Budget, 'id'>) => {
-    const newBudget: Budget = { ...data, id: `b${Date.now()}` };
-    setBudgets(prev => [...prev, newBudget]);
-    apiSave('budgets', newBudget.id, newBudget);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Budget', entityId: newBudget.id, amount: newBudget.budgeted, entityName: newBudget.category, details: `Anggaran ${newBudget.category} Rp${newBudget.budgeted.toLocaleString('id-ID')}` });
-  };
-
-  const updateBudget = (id: string, data: Partial<Budget>) => {
-    const bgt = budgets.find(b => b.id === id);
-    setBudgets(prev => prev.map(b => {
-      if (b.id !== id) return b;
-      const updated = { ...b, ...data };
-      apiSave('budgets', id, updated);
-      return updated;
-    }));
-    if (currentUser && bgt) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Budget', entityId: id, amount: data.budgeted ?? bgt.budgeted, entityName: bgt.category, details: `Anggaran diperbarui` });
-  };
-
-  const deleteBudget = (id: string) => {
-    const bgt = budgets.find(b => b.id === id);
-    setBudgets(prev => prev.filter(b => b.id !== id));
-    apiRemove('budgets', id);
-    if (currentUser && bgt) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Budget', entityId: id, amount: bgt.budgeted, entityName: bgt.category, details: `Anggaran dihapus` });
-  };
-
   // ── LivestreamLink CRUD ───────────────────────────────────────────────────────
   const addLivestreamLink = (data: Omit<LivestreamLink, 'id'>) => {
     const newLink: LivestreamLink = { ...data, id: `ls${Date.now()}` };
@@ -2546,32 +2247,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteReminderSetting = async (id: string) => {
     await api.delete(`/api/data/reminderSettings/${id}`);
     setReminderSettings(prev => prev.filter(r => r.id !== id));
-  };
-
-  // ── Liability CRUD ────────────────────────────────────────────────────────────
-  const addLiability = (data: Omit<Liability, 'id'>) => {
-    const newL: Liability = { ...data, id: `lib${Date.now()}` };
-    setLiabilities(prev => [...prev, newL]);
-    apiSave('liabilities', newL.id, newL);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Liability', entityId: newL.id, amount: newL.nilai, entityName: newL.nama, details: `Kewajiban/Hutang ${newL.kategori} Rp${newL.nilai.toLocaleString('id-ID')}` });
-  };
-
-  const updateLiability = (id: string, data: Partial<Liability>) => {
-    const lib = liabilities.find(l => l.id === id);
-    setLiabilities(prev => prev.map(l => {
-      if (l.id !== id) return l;
-      const updated = { ...l, ...data };
-      apiSave('liabilities', id, updated);
-      return updated;
-    }));
-    if (currentUser && lib) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Liability', entityId: id, amount: data.nilai ?? lib.nilai, entityName: lib.nama, details: `Data kewajiban diperbarui` });
-  };
-
-  const deleteLiability = (id: string) => {
-    const lib = liabilities.find(l => l.id === id);
-    setLiabilities(prev => prev.filter(l => l.id !== id));
-    apiRemove('liabilities', id);
-    if (currentUser && lib) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Liability', entityId: id, amount: lib.nilai, entityName: lib.nama, details: `Kewajiban/Hutang dihapus` });
   };
 
   // ── FiscalYearSetting CRUD ────────────────────────────────────────────────────
@@ -3182,8 +2857,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notifications,
       notificationsLoaded,
       announcements,
-      financialRecords,
-      financialCategories,
       ministrySchedules,
       churchName,
       addMember,
@@ -3220,9 +2893,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addAnnouncement,
       updateAnnouncement,
       deleteAnnouncement,
-      addFinancialRecord,
-      updateFinancialRecord,
-      deleteFinancialRecord,
       addMinistrySchedule,
       updateMinistrySchedule,
       deleteMinistrySchedule,
@@ -3247,7 +2917,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       // NEW: Modul 3 - Keuangan & Persembahan
       offerings,
-      buildingProjects,
       addOffering,
       updateOffering,
       markOfferingsDeposited,
@@ -3306,29 +2975,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateRoomBooking,
       deleteRoomBooking,
 
-      // BuildingProject CRUD
-      addBuildingProject,
-      updateBuildingProject,
-      deleteBuildingProject,
 
-      // FinancialCategory CRUD
-      addFinancialCategory,
-      updateFinancialCategory,
-      deleteFinancialCategory,
 
       // Attestation CRUD
       addAttestation,
       updateAttestation,
       deleteAttestation,
 
-      // PettyCash CRUD
-      pettyCash,
-      pcTopUps,
-      addPettyCash,
-      updatePettyCash,
-      deletePettyCash,
-      addPcTopUp,
-      deletePcTopUp,
 
       // ChurchAsset CRUD
       churchAssets,
@@ -3343,17 +2996,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addAssetLoanHistory,
       updateAssetLoanHistory,
 
-      // BankAccount CRUD
-      bankAccounts,
-      addBankAccount,
-      updateBankAccount,
-      deleteBankAccount,
 
-      // Budget CRUD
-      budgets,
-      addBudget,
-      updateBudget,
-      deleteBudget,
 
       // LivestreamLink CRUD
       livestreamLinks,
@@ -3367,11 +3010,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateReminderSetting,
       deleteReminderSetting,
 
-      // Liability CRUD
-      liabilities,
-      addLiability,
-      updateLiability,
-      deleteLiability,
 
       // FiscalYearSetting CRUD
       fiscalYearSettings,

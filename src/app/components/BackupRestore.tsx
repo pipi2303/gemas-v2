@@ -10,7 +10,7 @@ import { api, getToken } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   backupAllData, exportMembersToExcel, exportMembersToPDF,
-  exportAttendanceToExcel, exportFinancialToExcel, exportFamiliesToExcel,
+  exportAttendanceToExcel, exportFamiliesToExcel,
 } from '../utils/exportUtils';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
@@ -67,6 +67,11 @@ const ORDERED_COLLECTIONS = Object.keys(COLLECTION_LABELS);
 
 type SyncStatus = 'idle' | 'loading' | 'ok' | 'error';
 
+const LEGACY_FINANCE_COLLECTIONS = [
+  'financialRecords', 'financialCategories', 'buildingProjects', 'pettyCash',
+  'pettyCashTopUps', 'bankAccounts', 'budgets', 'liabilities',
+];
+
 const BACKUP_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   koleksi: 220, browser: 110, server: 110, status: 120,
 };
@@ -75,16 +80,16 @@ export function BackupRestore() {
   const {
     members, families, sectors, users, ministries, events,
     prayerRequests, attendance, activityLogs, announcements,
-    financialRecords, financialCategories, ministrySchedules,
+    ministrySchedules,
     worshipSchedules, wartas, liturgies, offerings,
     attestations, baptisms, sidis, marriages,
     activityLogsLoaded, ensureActivityLogsLoaded,
     // Koleksi lain yang sudah dimuat AppContext tapi sebelumnya tidak
     // ditampilkan di tabel status backup/sinkronisasi di bawah ini
-    buildingProjects, serviceRequests, aidDistributions, resources,
-    roomBookings, notifications, pettyCash, pcTopUps, churchAssets,
-    assetMaintenances, assetLoanHistories, bankAccounts, budgets,
-    livestreamLinks, reminderSettings, liabilities, fiscalYearSettings,
+    serviceRequests, aidDistributions, resources,
+    roomBookings, notifications, churchAssets,
+    assetMaintenances, assetLoanHistories,
+    livestreamLinks, reminderSettings, fiscalYearSettings,
     rooms, customRoles, builtinRoleOverrides, masterDataItems, sectorTransfers,
   } = useApp();
 
@@ -104,15 +109,20 @@ export function BackupRestore() {
   const [otherCounts, setOtherCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      api.get<any[]>('/api/data/financeDocuments').catch(() => []),
-      api.get<any[]>('/api/data/attendanceCheckins').catch(() => []),
-    ]).then(([financeDocuments, attendanceCheckins]) => {
+    // Koleksi keuangan klasik (modul sudah nonaktif, server menolak tulis -- lihat
+    // DORMANT_FINANCE_COLLECTIONS di server/routes/data.ts) tidak lagi dimuat
+    // AppContext saat login; dihitung di sini saja supaya tabel status tetap
+    // jujur dan backup JSON server (semua koleksi) tetap bisa diaudit.
+    const names = [
+      ...LEGACY_FINANCE_COLLECTIONS, 'financeDocuments', 'attendanceCheckins',
+    ];
+    Promise.all(
+      names.map(n => api.get<any[]>(`/api/data/${n}`).catch(() => [] as any[]))
+    ).then(results => {
       if (!cancelled) {
-        setOtherCounts({
-          financeDocuments: (financeDocuments || []).length,
-          attendanceCheckins: (attendanceCheckins || []).length,
-        });
+        const counts: Record<string, number> = {};
+        names.forEach((n, i) => { counts[n] = (results[i] || []).length; });
+        setOtherCounts(counts);
       }
     });
     return () => { cancelled = true; };
@@ -123,19 +133,17 @@ export function BackupRestore() {
     users: users.length, ministries: ministries.length, events: events.length,
     prayerRequests: prayerRequests.length, attendance: attendance.length,
     activityLogs: activityLogs.length, announcements: announcements.length,
-    financialRecords: financialRecords.length, financialCategories: financialCategories.length,
     ministrySchedules: ministrySchedules.length, worshipSchedules: worshipSchedules.length,
     wartas: wartas.length, liturgies: liturgies.length, offerings: offerings.length,
     attestations: attestations.length, baptisms: baptisms.length,
     sidis: sidis.length, marriages: marriages.length,
-    buildingProjects: buildingProjects.length, serviceRequests: serviceRequests.length,
+    serviceRequests: serviceRequests.length,
     aidDistributions: aidDistributions.length, resources: resources.length,
     roomBookings: roomBookings.length, notifications: notifications.length,
-    pettyCash: pettyCash.length, pettyCashTopUps: pcTopUps.length,
     churchAssets: churchAssets.length, assetMaintenances: assetMaintenances.length,
-    assetLoanHistories: assetLoanHistories.length, bankAccounts: bankAccounts.length,
-    budgets: budgets.length, livestreamLinks: livestreamLinks.length,
-    reminderSettings: reminderSettings.length, liabilities: liabilities.length,
+    assetLoanHistories: assetLoanHistories.length,
+    livestreamLinks: livestreamLinks.length,
+    reminderSettings: reminderSettings.length,
     fiscalYearSettings: fiscalYearSettings.length, rooms: rooms.length,
     customRoles: customRoles.length, builtinRoleOverrides: builtinRoleOverrides.length,
     masterData: masterDataItems.length, sectorTransfers: sectorTransfers.length,
@@ -204,6 +212,7 @@ export function BackupRestore() {
   };
 
   const handleBackupExcel = () => {
+    // Koleksi keuangan klasik tidak ikut di Excel (sudah nonaktif); tetap ada di JSON Backup.
     // Sheet per koleksi, label memakai COLLECTION_LABELS supaya konsisten
     // dengan nama yang tampil di tabel status di atas. financeDocuments &
     // attendanceCheckins (otherCounts) sengaja tidak diikutkan di sini --
@@ -220,8 +229,6 @@ export function BackupRestore() {
       [COLLECTION_LABELS.attendance]: attendance,
       [COLLECTION_LABELS.activityLogs]: activityLogs,
       [COLLECTION_LABELS.announcements]: announcements,
-      [COLLECTION_LABELS.financialRecords]: financialRecords,
-      [COLLECTION_LABELS.financialCategories]: financialCategories,
       [COLLECTION_LABELS.ministrySchedules]: ministrySchedules,
       [COLLECTION_LABELS.worshipSchedules]: worshipSchedules,
       [COLLECTION_LABELS.wartas]: wartas,
@@ -231,22 +238,16 @@ export function BackupRestore() {
       [COLLECTION_LABELS.baptisms]: baptisms,
       [COLLECTION_LABELS.sidis]: sidis,
       [COLLECTION_LABELS.marriages]: marriages,
-      [COLLECTION_LABELS.buildingProjects]: buildingProjects,
       [COLLECTION_LABELS.serviceRequests]: serviceRequests,
       [COLLECTION_LABELS.aidDistributions]: aidDistributions,
       [COLLECTION_LABELS.resources]: resources,
       [COLLECTION_LABELS.roomBookings]: roomBookings,
       [COLLECTION_LABELS.notifications]: notifications,
-      [COLLECTION_LABELS.pettyCash]: pettyCash,
-      [COLLECTION_LABELS.pettyCashTopUps]: pcTopUps,
       [COLLECTION_LABELS.churchAssets]: churchAssets,
       [COLLECTION_LABELS.assetMaintenances]: assetMaintenances,
       [COLLECTION_LABELS.assetLoanHistories]: assetLoanHistories,
-      [COLLECTION_LABELS.bankAccounts]: bankAccounts,
-      [COLLECTION_LABELS.budgets]: budgets,
       [COLLECTION_LABELS.livestreamLinks]: livestreamLinks,
       [COLLECTION_LABELS.reminderSettings]: reminderSettings,
-      [COLLECTION_LABELS.liabilities]: liabilities,
       [COLLECTION_LABELS.fiscalYearSettings]: fiscalYearSettings,
       [COLLECTION_LABELS.rooms]: rooms,
       [COLLECTION_LABELS.customRoles]: customRoles,
@@ -553,7 +554,6 @@ export function BackupRestore() {
               { label: `Data Jemaat (${members.length})`, onExcel: () => exportMembersToExcel(members, sectors), onPDF: () => exportMembersToPDF(members, sectors), hasPDF: true },
               { label: `Data Keluarga (${families.length})`, onExcel: () => exportFamiliesToExcel(families, sectors), hasPDF: false },
               { label: `Data Kehadiran (${attendance.length})`, onExcel: () => exportAttendanceToExcel(attendance, members, sectors), hasPDF: false },
-              { label: `Transaksi Keuangan (${financialRecords.length})`, onExcel: () => exportFinancialToExcel(financialRecords), hasPDF: false },
             ].map(item => (
               <div key={item.label} className="flex items-center justify-between py-2 border-b border-gray-50">
                 <span className="text-sm text-gray-700">{item.label}</span>
