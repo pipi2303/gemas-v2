@@ -4,8 +4,9 @@
 // ============================================================
 // Modul Keuangan & Persembahan klasik (ChurchFinanceHub.tsx dkk) sudah
 // dihapus total dari frontend (commit dde3c20), digantikan Finance Add-on.
-// Tapi 5 collection lama (financialRecords/bankAccounts/budgets/pettyCash/
-// liabilities) masih berupa endpoint /api/data terbuka tanpa validator apa
+// Tapi 9 collection lama (financialRecords/bankAccounts/budgets/pettyCash/
+// liabilities + financialCategories/pettyCashTopUps/buildingProjects/
+// financeDocuments) masih berupa endpoint /api/data terbuka tanpa validator apa
 // pun -- ditutup total di POST/PUT/DELETE lewat blockDormantFinanceWrite().
 // GET sengaja tetap dibiarkan (lihat komentar di server/routes/data.ts)
 // supaya data lama masih bisa diinspeksi/diekspor untuk migrasi manual.
@@ -14,7 +15,10 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { getTestApp, authHeader, uniqueCode } from './helpers.js';
 
-const DORMANT_COLLECTIONS = ['financialRecords', 'bankAccounts', 'budgets', 'pettyCash', 'liabilities'];
+const DORMANT_COLLECTIONS = [
+  'financialRecords', 'bankAccounts', 'budgets', 'pettyCash', 'liabilities',
+  'financialCategories', 'pettyCashTopUps', 'buildingProjects', 'financeDocuments',
+];
 
 describe('Collection Keuangan klasik dorman -- diblokir total', () => {
   for (const collection of DORMANT_COLLECTIONS) {

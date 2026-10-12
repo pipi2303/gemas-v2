@@ -41,7 +41,14 @@ const ADMIN_WRITE = new Set(['users', 'letterNumberCounters', 'customRoles', 'rb
 // atau, lebih buruk, disalahartikan sebagai sumber kebenaran keuangan yang aktif.
 // Ditutup total (POST/PUT/DELETE) di sini -- GET tetap dibiarkan supaya data lama
 // (kalau ada) masih bisa diinspeksi/diekspor untuk migrasi manual bila perlu.
-const DORMANT_FINANCE_COLLECTIONS = new Set(['financialRecords', 'bankAccounts', 'budgets', 'pettyCash', 'liabilities']);
+// Okt 2026: AppContext berhenti memuat koleksi ini dan data produksi dikonfirmasi hanya
+// dummy, jadi arsip dilengkapi: 4 koleksi sisa modul klasik (financialCategories,
+// pettyCashTopUps, buildingProjects, financeDocuments) ikut dikunci tulis. Semuanya
+// tetap bisa dibaca (GET) dan ikut backup/restore (server/routes/backup.ts).
+const DORMANT_FINANCE_COLLECTIONS = new Set([
+  'financialRecords', 'bankAccounts', 'budgets', 'pettyCash', 'liabilities',
+  'financialCategories', 'pettyCashTopUps', 'buildingProjects', 'financeDocuments',
+]);
 
 function blockDormantFinanceWrite(collection: string): string | null {
   if (!DORMANT_FINANCE_COLLECTIONS.has(collection)) return null;
