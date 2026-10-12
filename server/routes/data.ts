@@ -630,6 +630,26 @@ async function checkRoomBookingConflict(id: string, data: Record<string, any>): 
   return null;
 }
 
+// Cek kapasitas ruangan server-side: client (RoomBooking.tsx handleSubmit/
+// handleUpdate) menolak booking dengan jumlah peserta melebihi kapasitas
+// ruangan, tapi panggilan API langsung bisa melewatinya. Kapasitas dibaca dari
+// master `rooms` (cocok persis nama ruangan, sama seperti cek bentrok di
+// atas). Dilewati kalau: peserta tidak diisi, ruangan tidak ada di master
+// (nama bebas/data lama), kapasitas master kosong/0, atau booking sudah
+// Rejected/Cancelled (tidak lagi memakai ruangan, jangan halangi pembatalan).
+async function checkRoomBookingCapacity(data: Record<string, any>): Promise<string | null> {
+  if (!data.roomName || typeof data.attendees !== 'number') return null;
+  if (data.status === 'Rejected' || data.status === 'Cancelled') return null;
+  const rooms = await getAll<any>('rooms').catch(() => []);
+  const room = (rooms || []).find((r: any) => r.name === data.roomName && r.isActive !== false);
+  const capacity = Number(room?.capacity);
+  if (!room || !(capacity > 0)) return null;
+  if (data.attendees > capacity) {
+    return `Jumlah peserta (${data.attendees}) melebihi kapasitas ruangan ${data.roomName} (${capacity} orang). Pilih ruangan lain atau kurangi jumlah peserta.`;
+  }
+  return null;
+}
+
 // Audit gap fix (Fasilitas & Inventaris): hapus ruangan yang masih punya
 // riwayat booking sebelumnya cuma dicegah di client (handleDeleteRoom() di
 // RoomBooking.tsx) -- panggilan DELETE /api/data/rooms/:id langsung tetap
@@ -1673,6 +1693,8 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
   if (collection === 'roomBookings') {
     const conflictErr = await checkRoomBookingConflict(id, data);
     if (conflictErr) { res.status(400).json({ error: conflictErr }); return; }
+    const capacityErr = await checkRoomBookingCapacity(data);
+    if (capacityErr) { res.status(400).json({ error: capacityErr }); return; }
   }
 
   // Fetch previous state for diff & audit trail
@@ -1785,6 +1807,8 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
   if (collection === 'roomBookings') {
     const conflictErr = await checkRoomBookingConflict(data.id, data);
     if (conflictErr) { res.status(400).json({ error: conflictErr }); return; }
+    const capacityErr = await checkRoomBookingCapacity(data);
+    if (capacityErr) { res.status(400).json({ error: capacityErr }); return; }
   }
 
   if (collection === 'users' && data.password && !isHashed(String(data.password))) {

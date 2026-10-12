@@ -118,3 +118,41 @@ describe('DELETE /api/data/rooms/:id -- guard ruangan masih punya riwayat bookin
     expect(del.body.error).toMatch(/masih punya riwayat booking/);
   });
 });
+
+describe('POST/PUT /api/data/roomBookings -- cek kapasitas ruangan server-side', () => {
+  const base = (roomName: string, attendees: number, extra: Record<string, any> = {}) => ({
+    roomName, bookedBy: 'Panitia K', phone: '081200000009', purpose: 'Rapat Kapasitas',
+    date: '2026-04-01', startTime: '09:00', endTime: '10:00', status: 'Approved', attendees, ...extra,
+  });
+
+  it('peserta melebihi kapasitas master ruangan ditolak 400; sama dengan kapasitas diterima', async () => {
+    const app = await getTestApp();
+    const admin = authHeader('user-admin-roomcap-test');
+    const roomName = uniqueCode('RuangKap');
+    const roomRes = await request(app).post('/api/data/rooms').set('Authorization', admin).send({
+      id: `room-${roomName}`, name: roomName, capacity: 20, facilities: [], isActive: true,
+    });
+    expect(roomRes.status).toBe(200);
+
+    const over = await request(app).post('/api/data/roomBookings').set('Authorization', admin).send(base(roomName, 21));
+    expect(over.status).toBe(400);
+    expect(over.body.error).toMatch(/melebihi kapasitas ruangan/);
+
+    const ok = await request(app).post('/api/data/roomBookings').set('Authorization', admin).send(base(roomName, 20));
+    expect(ok.status).toBe(200);
+  });
+
+  it('ruangan yang tidak ada di master (nama bebas) atau booking Cancelled tidak kena cek kapasitas', async () => {
+    const app = await getTestApp();
+    const admin = authHeader('user-admin-roomcap-test');
+    const free = await request(app).post('/api/data/roomBookings').set('Authorization', admin).send(base(uniqueCode('Bebas'), 9999));
+    expect(free.status).toBe(200);
+
+    const roomName = uniqueCode('RuangKap2');
+    await request(app).post('/api/data/rooms').set('Authorization', admin).send({
+      id: `room-${roomName}`, name: roomName, capacity: 5, facilities: [], isActive: true,
+    });
+    const cancelled = await request(app).post('/api/data/roomBookings').set('Authorization', admin).send(base(roomName, 50, { status: 'Cancelled' }));
+    expect(cancelled.status).toBe(200);
+  });
+});
