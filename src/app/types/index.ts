@@ -13,6 +13,7 @@ export type MasterDataCategory =
   | 'jenis_jadwal_ibadah'
   | 'buku_nyanyian'
   | 'tipe_nyanyian_ibadah'
+  | 'kategori_petugas_ibadah'
   | 'tempat_sakramen'
   | 'prioritas_pengumuman'
   | 'status_peminjaman_ruangan'
@@ -238,7 +239,7 @@ export interface ActivityLog {
   userName: string;
   userRole?: string;
   action: 'Menambahkan' | 'Mengubah' | 'Menghapus' | 'Login' | 'Logout' | 'Export' | 'Import' | 'Restore' | 'StatusChange' | string;
-  domain?: 'Member' | 'Financial' | 'Asset' | 'System' | 'Service' | 'Worship';
+  domain?: 'Member' | 'Financial' | 'Asset' | 'System' | 'Service' | 'Worship' | 'Correspondence';
   entityType: 'Member' | 'Family' | 'Sector' | 'User' | 'Ministry' | 'Event' | 'Attendance' | 'Warta' | 'Baptism' | 'Sidi' | 'Marriage' | 'ServiceRequest' | 'AidDistribution' | 'Resource' | 'RoomBooking' | 'BuildingProject' | 'FinancialCategory' | 'Offering' | 'WorshipSchedule' | 'MasterData' | 'Attestation' | 'MinistrySchedule' | 'PrayerRequest' | 'Announcement' | 'FinancialRecord' | 'PettyCash' | 'PcTopUp' | 'ChurchAsset' | 'AssetMaintenance' | 'AssetLoan' | 'BankAccount' | 'Budget' | 'Liability' | 'SectorTransfer' | string;
   entityId: string;
   entityName: string;

@@ -6,7 +6,6 @@
 6	server/routes/outgoingLetters.ts | TS2345 | Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
 1	src/app/App.tsx | TS2322 | Type '{ children: any; key: any; }' is not assignable to type 'Props'.
 1	src/app/components/ActivityLog.tsx | TS2322 | Type '{ key: any; onViewAll: () => any; }' is not assignable to type 'AuditLogProps'.
-1	src/app/components/ActivityLog.tsx | TS2367 | This comparison appears to be unintentional because the types '"System" | "Service" | "Worship"' and '"Correspondence"' have no overlap.
 1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"amount"' is not assignable to parameter of type 'never'.
 1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"recipientName"' is not assignable to parameter of type 'never'.
 1	src/app/components/AidDistribution.tsx | TS2345 | Argument of type '"requestedDate"' is not assignable to parameter of type 'never'.
@@ -58,7 +57,6 @@
 1	src/app/components/finance/FinanceReports.tsx | TS2322 | Type '{ key: string; funds: any; }' is not assignable to type '{ funds: any[]; }'.
 1	src/app/components/finance/FinanceReports.tsx | TS2347 | Untyped function calls may not accept type arguments.
 3	src/app/components/finance/FinanceTransaction.tsx | TS2347 | Untyped function calls may not accept type arguments.
-1	src/app/context/AppContext.tsx | TS2345 | Argument of type '"kategori_petugas_ibadah"' is not assignable to parameter of type 'MasterDataCategory'.
 1	src/app/utils/financeReportExport.ts | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
 1	src/hooks/useResizableColumns.ts | TS2503 | Cannot find namespace 'React'.
 1	src/lib/useDraggable.ts | TS2503 | Cannot find namespace 'React'.
