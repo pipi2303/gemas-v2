@@ -223,7 +223,10 @@ export function LaporanSensus() {
 
       doc.setFontSize(15);
       doc.setTextColor(223, 183, 116); // Gold text
-      doc.text('JEMAAT "BAHTERA KASIH"', pageWidth / 2, 16, { align: 'center' });
+      // Nama jemaat diambil dari pengaturan gereja (churchName), bukan hardcode.
+      // Baris di atasnya sudah menulis "(GPIB)", jadi awalan "GPIB " dibuang di sini.
+      const jemaatName = (churchName || 'GPIB Bahtera Kasih').replace(/^GPIB\s+/i, '').toUpperCase();
+      doc.text(`JEMAAT "${jemaatName}"`, pageWidth / 2, 16, { align: 'center' });
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
