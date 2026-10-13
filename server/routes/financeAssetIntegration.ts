@@ -28,7 +28,7 @@ import { requireFinancePermission as requireFinancePermissionBase } from '../mid
 import { recordFinanceAudit } from '../lib/financeAudit.js';
 import {
   capitalizeAsset, getChurchAssetById, runAssetDepreciationJob,
-  getAssetAccountingMode, setAssetAccountingMode, getAssetAccountingStatus, backfillCapitalization,
+  getAssetAccountingMode, setAssetAccountingMode, getAssetAccountingStatus, backfillCapitalization, getCapitalizedAssetIds,
 } from '../lib/financeAssetIntegration.js';
 import { logger } from '../lib/logger.js';
 
@@ -49,6 +49,17 @@ router.get('/settings', requireAuth, requireRealDb, async (_req: AuthRequest, re
   } catch (err) {
     logger.error('GET asset-integration/settings', { message: String(err) });
     res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal membaca pengaturan integrasi aset' } });
+  }
+});
+
+// Daftar id aset yang sudah dikapitalisasi: dipakai UI Manajemen Aset untuk
+// mengunci field jurnal di form edit dan menyesuaikan teks konfirmasi hapus.
+router.get('/capitalized-ids', requireAuth, requireRealDb, async (_req: AuthRequest, res: Response) => {
+  try {
+    res.json({ success: true, data: await getCapitalizedAssetIds(getPool()) });
+  } catch (err) {
+    logger.error('GET asset-integration/capitalized-ids', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal membaca daftar aset terkapitalisasi' } });
   }
 });
 

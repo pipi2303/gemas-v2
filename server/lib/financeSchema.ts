@@ -975,6 +975,23 @@ CREATE TABLE IF NOT EXISTS finance.asset_depreciation_log (
   CONSTRAINT uq_asset_depreciation_log UNIQUE (organization_id, asset_id, period_year_month)
 );
 
+-- Log idempoten jurnal PELEPASAN aset (Okt 2026): satu baris per aset yang
+-- dihapus dari Manajemen Aset setelah pernah dikapitalisasi. Jurnal pelepasan
+-- membalik kapitalisasi (Debit Akumulasi Penyusutan + Debit Investasi dalam
+-- Aset Tetap sebesar nilai buku, Kredit Aset Tetap sebesar nilai perolehan).
+CREATE TABLE IF NOT EXISTS finance.asset_disposal_log (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id   TEXT NOT NULL DEFAULT 'gpib-bahtera-kasih',
+  asset_id          TEXT NOT NULL,
+  transaction_id    UUID REFERENCES finance.transactions(id) ON DELETE SET NULL,
+  journal_id        UUID REFERENCES finance.journals(id) ON DELETE SET NULL,
+  cost              NUMERIC(20,2) NOT NULL,
+  accumulated       NUMERIC(20,2) NOT NULL,
+  net_book_value    NUMERIC(20,2) NOT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_asset_disposal_log UNIQUE (organization_id, asset_id)
+);
+
 -- Pengaturan mode integrasi aset (Okt 2026): satu baris per organisasi.
 --   JOURNALED = kapitalisasi + penyusutan bulanan dijurnal otomatis ke buku
 --               besar Finance (perilaku sebelum ada pengaturan ini).

@@ -41,6 +41,14 @@
 // lawan di sisi Aset Tetap dan Neraca jadi janggal. Aset yang dibuat saat mode
 // SEPARATE dapat dikapitalisasi belakangan lewat backfillCapitalization().
 //
+// PELEPASAN (Okt 2026): menghapus aset yang sudah dikapitalisasi dari Manajemen
+// Aset memposting jurnal pelepasan otomatis (disposeAssetOnDelete, dipanggil dari
+// DELETE /api/data/churchAssets/:id) -- kebalikan persis kapitalisasi, tetap tidak
+// menyentuh Kas/Bank. Jurnal gagal (peta akun belum lengkap, periode tertutup) =
+// penghapusan aset DITOLAK supaya Neraca tidak menyimpan aset hantu. Berlaku di
+// kedua mode integrasi. Nilai perolehan, kategori, tanggal perolehan, dan umur
+// ekonomis aset yang sudah dikapitalisasi dikunci (findCapitalizedFieldChange).
+//
 // SEMUA nilai finansial (acquisitionValue, category, usefulLifeYears, dst.)
 // SELALU diambil ulang dari record ChurchAsset yang tersimpan di
 // `churchAssets` (bukan dipercaya dari body request) — endpoint pemanggil
@@ -381,6 +389,15 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
   if (capRes.rows.length === 0) {
     return [{ skipped: true, reason: 'Aset belum dikapitalisasi ke Finance — penyusutan dilewati' }];
   }
+  // Aset yang sudah dilepas (jurnal pelepasan terposting) tidak boleh disusutkan
+  // lagi, mis. kalau penghapusan record aset gagal sesudah jurnal terposting.
+  const dispRes = await client.query(
+    'SELECT 1 FROM finance.asset_disposal_log WHERE organization_id = $1 AND asset_id = $2',
+    [FINANCE_ORG, asset.id]
+  );
+  if (dispRes.rows.length > 0) {
+    return [{ skipped: true, reason: 'Aset sudah dilepas dari Finance — penyusutan dilewati' }];
+  }
 
   const expenseMap = await resolveMap(client, `EXPENSE_${catKey}`);
   const accumMap = await resolveMap(client, `ACCUM_DEP_${catKey}`);
@@ -547,6 +564,130 @@ export async function backfillCapitalization(pool: { connect: () => Promise<any>
     }
   }
   return { processed: assets.length, capitalized, skipped, errors, reasons: [...reasons].slice(0, 5) };
+}
+
+export async function getCapitalizedAssetIds(pool: { connect: () => Promise<any> }): Promise<string[]> {
+  const client = await pool.connect();
+  try {
+    const r = await client.query('SELECT asset_id FROM finance.asset_capitalization_log WHERE organization_id = $1', [FINANCE_ORG]);
+    return r.rows.map((x: any) => x.asset_id as string);
+  } finally {
+    client.release();
+  }
+}
+
+function missingFinanceSchema(err: any): boolean {
+  return err?.code === '42P01'; // undefined_table: skema finance belum ada (mis. dev tanpa Finance)
+}
+
+/**
+ * Cegah perubahan field yang menentukan jurnal pada aset yang SUDAH dikapitalisasi.
+ * Mengembalikan pesan penolakan, atau null kalau boleh. Fail-open hanya bila skema
+ * finance belum ada; error lain ikut ditolak supaya tidak diam-diam melonggarkan kunci.
+ */
+export async function findCapitalizedFieldChange(pool: { connect: () => Promise<any> }, assetId: string, incoming: Record<string, any>): Promise<string | null> {
+  try {
+    const stored = await getOne<any>('churchAssets', assetId);
+    if (!stored) return null;
+    const client = await pool.connect();
+    let capitalized = false;
+    try {
+      const r = await client.query('SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2', [FINANCE_ORG, assetId]);
+      capitalized = r.rows.length > 0;
+    } finally {
+      client.release();
+    }
+    if (!capitalized) return null;
+    const changed: string[] = [];
+    if (incoming.category !== undefined && incoming.category !== stored.category) changed.push('kategori');
+    if (incoming.acquisitionDate !== undefined && String(incoming.acquisitionDate).slice(0, 10) !== String(stored.acquisitionDate).slice(0, 10)) changed.push('tanggal perolehan');
+    if (incoming.acquisitionValue !== undefined && Number(incoming.acquisitionValue) !== Number(stored.acquisitionValue)) changed.push('nilai perolehan');
+    if (incoming.usefulLifeYears !== undefined && Number(incoming.usefulLifeYears) !== Number(stored.usefulLifeYears)) changed.push('umur ekonomis');
+    if (changed.length === 0) return null;
+    return `Aset ini sudah dikapitalisasi ke Finance — ${changed.join(', ')} tidak dapat diubah. Kalau salah input, hapus aset lalu buat ulang.`;
+  } catch (err) {
+    if (missingFinanceSchema(err)) return null;
+    logger.error('findCapitalizedFieldChange gagal', { assetId, message: String(err) });
+    return 'Gagal memeriksa status kapitalisasi aset — coba lagi.';
+  }
+}
+
+/**
+ * Jurnal pelepasan sebelum record aset dihapus. Mengembalikan null kalau boleh lanjut
+ * menghapus (aset tidak pernah dikapitalisasi, sudah dilepas, atau jurnal berhasil
+ * diposting), atau pesan penolakan kalau penghapusan harus dibatalkan.
+ */
+export async function disposeAssetOnDelete(pool: { connect: () => Promise<any> }, assetId: string): Promise<string | null> {
+  let client: any;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const capRes = await client.query(
+      'SELECT amount FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2 FOR UPDATE',
+      [FINANCE_ORG, assetId]
+    );
+    if (capRes.rows.length === 0) { await client.query('ROLLBACK'); return null; }
+    const disp = await client.query('SELECT 1 FROM finance.asset_disposal_log WHERE organization_id = $1 AND asset_id = $2', [FINANCE_ORG, assetId]);
+    if (disp.rows.length > 0) { await client.query('ROLLBACK'); return null; }
+
+    const asset = await getOne<ChurchAssetLite>('churchAssets', assetId);
+    if (!asset) { await client.query('ROLLBACK'); return null; }
+    const catKey = ASSET_CATEGORY_KEY[asset.category];
+    const assetMap = catKey ? await resolveMap(client, `ASSET_${catKey}`) : null;
+    const accumMap = catKey ? await resolveMap(client, `ACCUM_DEP_${catKey}`) : null;
+    const equityMap = await resolveMap(client, 'EQUITY_CREDIT');
+    if (!assetMap?.accountId || !accumMap?.accountId || !equityMap?.accountId) {
+      await client.query('ROLLBACK');
+      return 'Aset ini sudah dikapitalisasi ke Finance, tetapi Peta Akuntansi Aset belum lengkap sehingga jurnal pelepasan tidak dapat diposting — lengkapi di Finance > Master Data > Peta Akuntansi Aset, lalu coba hapus lagi.';
+    }
+
+    const cost = Number(capRes.rows[0].amount);
+    const accRes = await client.query('SELECT COALESCE(SUM(amount),0) AS total FROM finance.asset_depreciation_log WHERE organization_id = $1 AND asset_id = $2', [FINANCE_ORG, assetId]);
+    const accumulated = Math.round(Number(accRes.rows[0].total) * 100) / 100;
+    const nbv = Math.round((cost - accumulated) * 100) / 100;
+    if (nbv < 0) {
+      await client.query('ROLLBACK');
+      return 'Akumulasi penyusutan aset ini melebihi nilai yang dikapitalisasi — periksa jurnalnya secara manual sebelum menghapus aset.';
+    }
+
+    const lines: JournalLineInput[] = [];
+    if (accumulated > 0) lines.push({ accountId: accumMap.accountId, debit: accumulated, credit: 0 });
+    if (nbv > 0) lines.push({ accountId: equityMap.accountId, debit: nbv, credit: 0 });
+    lines.push({ accountId: assetMap.accountId, debit: 0, credit: cost });
+
+    const result = await createAndPostSystemJournal(client, {
+      voucherTypeCode: 'BM',
+      transactionDate: new Date().toISOString().slice(0, 10),
+      description: `Pelepasan aset ${asset.assetCode} - ${asset.name} (dihapus dari Manajemen Aset)`,
+      lines,
+    });
+    if (result.skipped) {
+      await client.query('ROLLBACK');
+      return `Jurnal pelepasan aset tidak dapat diposting ke Finance: ${result.reason}. Aset belum dihapus.`;
+    }
+    await client.query(
+      `INSERT INTO finance.asset_disposal_log (organization_id, asset_id, transaction_id, journal_id, cost, accumulated, net_book_value)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [FINANCE_ORG, assetId, result.transactionId, result.journalId, cost, accumulated, nbv]
+    );
+    await client.query('COMMIT');
+    await writeSystemAuditEntry({
+      action: 'Pelepasan Aset Otomatis',
+      entityType: 'FinanceAssetDisposal',
+      entityId: assetId,
+      entityName: `${asset.assetCode} - ${asset.name}`,
+      details: `Aset dilepas dari Finance sebagai jurnal ${result.journalNumber}: nilai perolehan ${cost}, akumulasi penyusutan ${accumulated}, nilai buku ${nbv}.`,
+      severity: 'sensitive',
+    });
+    return null;
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (missingFinanceSchema(err)) return null;
+    logger.error('disposeAssetOnDelete gagal', { assetId, message: String(err) });
+    return 'Gagal memposting jurnal pelepasan aset ke Finance — aset belum dihapus, coba lagi.';
+  } finally {
+    if (client) client.release();
+  }
 }
 
 // Dipakai endpoint capitalize untuk mengambil ulang data aset yang sebenarnya

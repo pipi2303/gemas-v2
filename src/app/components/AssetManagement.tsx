@@ -245,6 +245,16 @@ export function AssetManagement() {
       .catch(() => { /* keterangan netral */ });
     return () => { cancelled = true; };
   }, []);
+  // Id aset yang sudah dikapitalisasi ke Finance: field yang menentukan jurnal (kategori,
+  // tanggal/nilai perolehan, masa manfaat) dikunci di form edit, dan teks konfirmasi hapus
+  // menyebut jurnal pelepasan. Dimuat saat mount dan disegarkan saat form edit dibuka.
+  const [capitalizedIds, setCapitalizedIds] = useState<Set<string>>(new Set());
+  const refreshCapitalizedIds = () => {
+    api.get<{ data?: string[] }>('/api/v1/finance/asset-integration/capitalized-ids')
+      .then(res => setCapitalizedIds(new Set(res?.data ?? [])))
+      .catch(() => { /* gagal baca = tidak ada kunci di UI; server tetap menolak perubahan terlarang */ });
+  };
+  useEffect(() => { refreshCapitalizedIds(); }, []);
   const financeIntegrationNote =
     financeAssetMode === 'JOURNALED'
       ? '✅ Keuangan: terhubung ke Finance Add-on — aset baru dikapitalisasi dan disusutkan tiap bulan otomatis ke buku besar & neraca'
@@ -388,6 +398,7 @@ export function AssetManagement() {
   };
 
   const openEdit = (a: ChurchAsset) => {
+    refreshCapitalizedIds();
     setEditAsset(a);
     setForm({ name:a.name, category:a.category, description:a.description||'', location:a.location,
       condition:a.condition, acquisitionDate:a.acquisitionDate, acquisitionValue:a.acquisitionValue,
@@ -468,6 +479,7 @@ export function AssetManagement() {
     try {
       await deleteChurchAsset(id);
       toast.success('Aset berhasil dihapus');
+      refreshCapitalizedIds();
     } catch (err: any) {
       toast.error(err?.message || 'Gagal menghapus aset');
       return;
@@ -2386,7 +2398,7 @@ export function AssetManagement() {
                 </div>
                 <div>
                   <label style={{ fontSize:11,fontWeight:700,color:'#4b5563',display:'block',marginBottom:4 }}>Kategori</label>
-                  <select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value as AssetCategory}))}
+                  <select value={form.category} disabled={(!!editAsset && capitalizedIds.has(editAsset.id))} onChange={e=>setForm(f=>({...f,category:e.target.value as AssetCategory}))}
                     className="w-full px-3 py-2 rounded-xl border outline-none text-sm" style={{ borderColor:'#e2e8f0', fontSize:13 }}>
                     {CATEGORIES.map(c=><option key={c} value={c}>{c}</option>)}
                   </select>
@@ -2412,7 +2424,7 @@ export function AssetManagement() {
                 </div>
                 <div>
                   <label style={{ fontSize:11,fontWeight:700,color:'#4b5563',display:'block',marginBottom:4 }}>Tanggal Perolehan</label>
-                  <input type="date" value={form.acquisitionDate} onChange={e=>setForm(f=>({...f,acquisitionDate:e.target.value}))}
+                  <input type="date" value={form.acquisitionDate} disabled={(!!editAsset && capitalizedIds.has(editAsset.id))} onChange={e=>setForm(f=>({...f,acquisitionDate:e.target.value}))}
                     className="w-full px-3 py-2 rounded-xl border outline-none text-sm" style={{ borderColor:'#e2e8f0', fontSize:13 }} />
                 </div>
                 <div>
@@ -2420,14 +2432,19 @@ export function AssetManagement() {
                     Nilai Perolehan (Rp)
 
                   </label>
-                  <input type="number" value={form.acquisitionValue||''} onChange={e=>setForm(f=>({...f,acquisitionValue:Number(e.target.value)}))} placeholder="0"
+                  <input type="number" value={form.acquisitionValue||''} disabled={(!!editAsset && capitalizedIds.has(editAsset.id))} onChange={e=>setForm(f=>({...f,acquisitionValue:Number(e.target.value)}))} placeholder="0"
                     className="w-full px-3 py-2 rounded-xl border outline-none text-sm" style={{ borderColor:'#e2e8f0', fontSize:13 }} />
                 </div>
                 <div>
                   <label style={{ fontSize:11,fontWeight:700,color:'#4b5563',display:'block',marginBottom:4 }}>Masa Manfaat (Tahun)</label>
-                  <input type="number" value={form.usefulLifeYears||''} onChange={e=>setForm(f=>({...f,usefulLifeYears:Number(e.target.value)}))} placeholder="0 = tidak disusutkan"
+                  <input type="number" value={form.usefulLifeYears||''} disabled={(!!editAsset && capitalizedIds.has(editAsset.id))} onChange={e=>setForm(f=>({...f,usefulLifeYears:Number(e.target.value)}))} placeholder="0 = tidak disusutkan"
                     className="w-full px-3 py-2 rounded-xl border outline-none text-sm" style={{ borderColor:'#e2e8f0', fontSize:13 }} />
                 </div>
+                {(!!editAsset && capitalizedIds.has(editAsset.id)) && (
+                  <p className="col-span-2" style={{ fontSize:11.5, color:'#92400e', background:'#fffbeb', border:'1px solid #fde68a', borderRadius:10, padding:'8px 10px' }}>
+                    Aset ini sudah dikapitalisasi ke Finance — kategori, tanggal perolehan, nilai perolehan, dan masa manfaat tidak dapat diubah. Kalau salah input, hapus aset lalu buat ulang.
+                  </p>
+                )}
                 <div>
                   <label style={{ fontSize:11,fontWeight:700,color:'#4b5563',display:'block',marginBottom:4 }}>Penanggungjawab</label>
                   <select
@@ -2905,6 +2922,11 @@ export function AssetManagement() {
             <h2 style={{ fontSize:15,fontWeight:800,color:'#0f172a',textAlign:'center',marginBottom:4 }}>Hapus Aset?</h2>
             <p style={{ fontSize:12,color:'#64748b',textAlign:'center',marginBottom:20 }}>
               Aset "<strong>{assets.find(a=>a.id===deleteConfirmId)?.name}</strong>" akan dihapus permanen beserta dokumen pendukung yang diupload. Riwayat peminjaman & pemeliharaan yang sudah selesai tetap tersimpan sebagai jejak audit (tidak ikut terhapus).
+              {capitalizedIds.has(deleteConfirmId) && (
+                <span style={{ display:'block', marginTop:8, color:'#92400e' }}>
+                  Aset ini sudah dikapitalisasi ke Finance — jurnal pelepasan akan diposting otomatis (membalik nilai perolehan dan akumulasi penyusutan). Kalau jurnal gagal diposting, aset tidak dihapus.
+                </span>
+              )}
             </p>
             <div className="flex gap-2">
               <button onClick={()=>setDeleteConfirmId(null)} className="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-gray-50" style={{ borderColor:'#e2e8f0',color:'#64748b' }}>Batal</button>

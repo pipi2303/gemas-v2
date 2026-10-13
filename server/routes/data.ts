@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
-import { getAll, getAllPaged, getOne, upsert, remove } from '../lib/db.js';
+import { getAll, getAllPaged, getOne, upsert, remove, getPool } from '../lib/db.js';
+import { findCapitalizedFieldChange, disposeAssetOnDelete } from '../lib/financeAssetIntegration.js';
 import { parsePagination, paginationMeta } from '../lib/pagination.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/checkPermission.js';
@@ -1641,6 +1642,11 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
     return;
   }
 
+  if (collection === 'churchAssets') {
+    const capErr = await findCapitalizedFieldChange(getPool(), id, data);
+    if (capErr) { res.status(403).json({ error: capErr }); return; }
+  }
+
   // blockNonEditableLetterWrite() di atas hanya menolak PUT kalau status YANG
   // TERSIMPAN sudah lewat tahap awal — tapi tanpa langkah ini, client yang masih
   // di tahap awal bisa "lompat" langsung mengirim status/field tahap-lanjut lewat
@@ -1818,6 +1824,12 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
     if (capacityErr) { res.status(400).json({ error: capacityErr }); return; }
   }
 
+  if (collection === 'churchAssets') {
+    // POST adalah upsert: id yang sudah ada bisa tertimpa -- kunci yang sama dgn PUT.
+    const capErr = await findCapitalizedFieldChange(getPool(), data.id, data);
+    if (capErr) { res.status(403).json({ error: capErr }); return; }
+  }
+
   if (collection === 'users' && data.password && !isHashed(String(data.password))) {
     data.password = await hashPassword(String(data.password));
   }
@@ -1906,6 +1918,13 @@ router.delete('/:collection/:id', requireAuth, requirePermission(), async (req: 
   if (collection === 'churchAssets' || collection === 'assets') {
     const assetErr = await blockAssetDeletionInUse(id);
     if (assetErr) { res.status(403).json({ error: assetErr }); return; }
+  }
+
+  if (collection === 'churchAssets') {
+    // Aset yang sudah dikapitalisasi ke Finance: posting jurnal pelepasan dulu.
+    // Gagal = penghapusan dibatalkan (lihat financeAssetIntegration.ts).
+    const disposalErr = await disposeAssetOnDelete(getPool(), id);
+    if (disposalErr) { res.status(409).json({ error: disposalErr }); return; }
   }
 
   if (collection === 'masterData') {
