@@ -85,8 +85,12 @@ export async function listFinanceTables(db: PgQueryable): Promise<string[]> {
  *  sendiri -- lihat komentar di routes/backup.ts). */
 async function listTableColumns(db: PgQueryable, table: string): Promise<string[]> {
   const res = await db.query(
+    // is_generated = 'NEVER': kolom hasil hitung (GENERATED ALWAYS AS ... STORED,
+    // mis. budget_lines.available_amount) tidak boleh ikut di-INSERT/UPSERT --
+    // Postgres menolak ("cannot insert a non-DEFAULT value") dan seluruh restore
+    // gagal begitu ada satu baris RKA. Nilainya dihitung ulang otomatis.
     `SELECT column_name FROM information_schema.columns
-     WHERE table_schema = 'finance' AND table_name = $1
+     WHERE table_schema = 'finance' AND table_name = $1 AND is_generated = 'NEVER'
      ORDER BY ordinal_position`,
     [table]
   );

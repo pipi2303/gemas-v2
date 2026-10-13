@@ -60,6 +60,20 @@ describe('Finance — Backup & Restore skema relasional', () => {
     expect(vendorRes.status).toBe(201);
     const vendorId = vendorRes.body.data.id;
 
+    // Satu RKA + baris anggaran: budget_lines.available_amount adalah kolom
+    // GENERATED -- regresi untuk restore yang dulu gagal 100% begitu ada RKA
+    // (kolom hasil hitung ikut di-INSERT). Dibuat di sini supaya test ini tidak
+    // bergantung pada isi database dari file test lain.
+    const rkaCode = uniqueCode('RKABR');
+    const rkaRes = await request(app).post('/api/v1/finance/budgets').set('Authorization', admin).send({
+      fiscal_year_id: seed.fiscalYearId, code: rkaCode, name: `RKA backup-restore ${rkaCode}`,
+    });
+    expect(rkaRes.status).toBe(201);
+    const rkaLineRes = await request(app).post(`/api/v1/finance/budgets/${rkaRes.body.data.id}/lines`).set('Authorization', admin).send({
+      account_id: seed.expenseAccountId, period_id: seed.periods[0].id, budget_amount: 3000000,
+    });
+    expect(rkaLineRes.status).toBe(201);
+
     // Baca kondisi "sebelum" langsung dari Postgres -- jadi acuan dibanding
     // "sesudah restore", termasuk tanggalnya persis apa adanya (string
     // 'YYYY-MM-DD', bukan lewat JSON API yang mungkin ikut memproses ulang).
