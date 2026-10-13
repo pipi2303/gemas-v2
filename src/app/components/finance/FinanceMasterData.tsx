@@ -8,6 +8,7 @@ import {
   Truck, Gift, Target, QrCode, Check, ToggleRight, ToggleLeft, Users, Boxes,
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
+import { AssetAccountingModeCard } from './AssetAccountingModeCard';
 import type { MasterDataCategory } from '../../types';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
@@ -1655,7 +1656,10 @@ export function FinanceMasterData({ onNavigate }: { onNavigate?: (page: string) 
             ) : activeTab === 'metode-pembayaran' ? (
               <OfferingCategorySection category="metode_pembayaran" entityLabel="Metode Pembayaran" checkUsage={false} />
             ) : activeConfig ? (
-              <EntitySection key={activeTab} config={activeConfig} canEdit={canEdit} onMutated={loadLookups} />
+              <>
+                {activeTab === 'asset-accounting-map' && <AssetAccountingModeCard canEdit={canEdit} />}
+                <EntitySection key={activeTab} config={activeConfig} canEdit={canEdit} onMutated={loadLookups} />
+              </>
             ) : null}
           </div>
         </div>

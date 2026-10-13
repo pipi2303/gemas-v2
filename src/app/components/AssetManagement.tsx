@@ -235,6 +235,22 @@ export function AssetManagement() {
   // tetap benar walau fetch di bawah belum selesai atau admin belum pernah
   // membuka Master Data sama sekali (lihat assetNumbering.ts).
   const [assetOrgCode, setAssetOrgCode] = useState('');
+  // Mode integrasi Manajemen Aset -> Finance Add-on (Master Data > Peta Akuntansi
+  // Aset). Dibaca hanya untuk keterangan di tab Laporan; gagal baca = keterangan netral.
+  const [financeAssetMode, setFinanceAssetMode] = useState<'JOURNALED' | 'SEPARATE' | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get<{ data?: { mode?: 'JOURNALED' | 'SEPARATE' } }>('/api/v1/finance/asset-integration/settings')
+      .then(res => { if (!cancelled) setFinanceAssetMode(res?.data?.mode ?? null); })
+      .catch(() => { /* keterangan netral */ });
+    return () => { cancelled = true; };
+  }, []);
+  const financeIntegrationNote =
+    financeAssetMode === 'JOURNALED'
+      ? '✅ Keuangan: terhubung ke Finance Add-on — aset baru dikapitalisasi dan disusutkan tiap bulan otomatis ke buku besar & neraca'
+      : financeAssetMode === 'SEPARATE'
+        ? 'ℹ️ Keuangan: mode Dipisah — nilai buku di sini berdiri sendiri, tidak masuk jurnal/Neraca Finance (ubah di Finance > Master Data > Peta Akuntansi Aset)'
+        : 'ℹ️ Keuangan: integrasi ke Finance Add-on diatur di Finance > Master Data > Peta Akuntansi Aset';
   useEffect(() => {
     let cancelled = false;
     api.get<MemberNumberingSettings[]>('/api/data/memberNumberingSettings')
@@ -1830,7 +1846,7 @@ export function AssetManagement() {
                     <p style={{ fontSize:13,fontWeight:700,color:'#1d4ed8',marginBottom:6 }}>Integrasi dengan Modul Lain</p>
                     <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
                       {[
-                        '⚠️ Keuangan: Manajemen Aset TIDAK terhubung otomatis ke Finance Add-on -- nilai buku di sini berdiri sendiri, tidak masuk jurnal/Neraca Finance',
+                        financeIntegrationNote,
                         '🏛 Budget Planning: Biaya pemeliharaan aset dapat dimasukkan ke anggaran operasional',
                         '👤 Data Jemaat: Penanggungjawab aset terhubung ke database anggota',
                         '⛪ Unit Pelayanan: Aset dapat diklasifikasikan per unit pelayanan gereja',

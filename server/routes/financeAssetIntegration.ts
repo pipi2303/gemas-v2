@@ -26,12 +26,91 @@ import { requireRealDb } from '../lib/financeCrud.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
 import { requireFinancePermission as requireFinancePermissionBase } from '../middleware/checkFinancePermission.js';
 import { recordFinanceAudit } from '../lib/financeAudit.js';
-import { capitalizeAsset, getChurchAssetById, runAssetDepreciationJob } from '../lib/financeAssetIntegration.js';
+import {
+  capitalizeAsset, getChurchAssetById, runAssetDepreciationJob,
+  getAssetAccountingMode, setAssetAccountingMode, getAssetAccountingStatus, backfillCapitalization,
+} from '../lib/financeAssetIntegration.js';
 import { logger } from '../lib/logger.js';
 
 const requireFinancePermission = (action?: string) => requireFinancePermissionBase(action, 'finance-period-closing');
 
+// Pengaturan mode & backfill dikunci ke submenu Master Data (tempat kartu
+// pengaturannya tampil), terpisah dari alias Tutup Buku di atas.
+const requireSettingsPermission = (action?: string) => requireFinancePermissionBase(action, 'finance-master-data');
+
 const router = Router();
+
+// GET /settings: hanya requireAuth -- modul Manajemen Aset (yang penggunanya
+// belum tentu punya izin Finance) membacanya untuk menampilkan keterangan
+// integrasi yang benar. Isinya bukan data sensitif (mode + hitungan aset).
+router.get('/settings', requireAuth, requireRealDb, async (_req: AuthRequest, res: Response) => {
+  try {
+    res.json({ success: true, data: await getAssetAccountingStatus(getPool()) });
+  } catch (err) {
+    logger.error('GET asset-integration/settings', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal membaca pengaturan integrasi aset' } });
+  }
+});
+
+router.put('/settings', requireAuth, requireRealDb, requireSettingsPermission('edit'), async (req: AuthRequest, res: Response) => {
+  const mode = req.body?.mode;
+  if (mode !== 'JOURNALED' && mode !== 'SEPARATE') {
+    res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: "mode harus 'JOURNALED' atau 'SEPARATE'" } });
+    return;
+  }
+  const pool = getPool();
+  try {
+    const client = await pool.connect();
+    try {
+      const before = await getAssetAccountingMode(client);
+      if (before !== mode) {
+        await setAssetAccountingMode(client, mode, req.user?.username || req.user?.userId || 'unknown');
+        await recordFinanceAudit(
+          req,
+          'Ubah Mode Integrasi Aset',
+          'FinanceAssetAccountingSettings',
+          'asset-accounting-mode',
+          'Mode Integrasi Aset',
+          `Mode integrasi aset diubah dari ${before} ke ${mode}. Jurnal yang sudah terposting tidak berubah.`,
+          'sensitive'
+        );
+      }
+    } finally {
+      client.release();
+    }
+    res.json({ success: true, data: await getAssetAccountingStatus(pool) });
+  } catch (err) {
+    logger.error('PUT asset-integration/settings', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal menyimpan pengaturan integrasi aset' } });
+  }
+});
+
+router.post('/backfill-capitalization', requireAuth, requireRealDb, requireSettingsPermission('edit'), async (req: AuthRequest, res: Response) => {
+  try {
+    const pool = getPool();
+    const client = await pool.connect();
+    let mode;
+    try { mode = await getAssetAccountingMode(client); } finally { client.release(); }
+    if (mode === 'SEPARATE') {
+      res.status(409).json({ success: false, error: { code: 'MODE_SEPARATE', message: 'Mode integrasi aset sedang Dipisah — ubah ke Dijurnal dulu sebelum mengkapitalisasi aset.' } });
+      return;
+    }
+    const result = await backfillCapitalization(pool);
+    await recordFinanceAudit(
+      req,
+      'Kapitalisasi Aset Massal',
+      'FinanceAssetCapitalization',
+      new Date().toISOString().slice(0, 10),
+      'Kapitalisasi aset yang belum tercatat',
+      `${result.capitalized} aset dikapitalisasi, ${result.skipped} dilewati, ${result.errors} error, dari ${result.processed} aset layak.`,
+      'sensitive'
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    logger.error('POST asset-integration/backfill-capitalization', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal mengkapitalisasi aset' } });
+  }
+});
 
 router.post('/capitalize', requireAuth, requireRealDb, async (req: AuthRequest, res: Response) => {
   const { assetId } = req.body || {};

@@ -975,6 +975,21 @@ CREATE TABLE IF NOT EXISTS finance.asset_depreciation_log (
   CONSTRAINT uq_asset_depreciation_log UNIQUE (organization_id, asset_id, period_year_month)
 );
 
+-- Pengaturan mode integrasi aset (Okt 2026): satu baris per organisasi.
+--   JOURNALED = kapitalisasi + penyusutan bulanan dijurnal otomatis ke buku
+--               besar Finance (perilaku sebelum ada pengaturan ini).
+--   SEPARATE  = Manajemen Aset berdiri sendiri, tidak ada jurnal baru.
+-- Tidak ada baris seed: baris yang belum ada diperlakukan JOURNALED oleh kode
+-- (lihat getAssetAccountingMode di server/lib/financeAssetIntegration.ts),
+-- jadi database lama tidak berubah perilakunya sampai ada yang menyimpan.
+CREATE TABLE IF NOT EXISTS finance.asset_accounting_settings (
+  organization_id   TEXT PRIMARY KEY DEFAULT 'gpib-bahtera-kasih',
+  mode              VARCHAR(12) NOT NULL DEFAULT 'JOURNALED',
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by        TEXT,
+  CONSTRAINT ck_asset_accounting_mode CHECK (mode IN ('JOURNALED','SEPARATE'))
+);
+
 
 -- ── QRIS CODES (Data QRIS) ────────────────────────────────────────────────────
 -- Menyimpan gambar kode QRIS statis yang dipakai aplikasi (ditampilkan ke

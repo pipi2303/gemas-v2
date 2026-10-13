@@ -32,6 +32,15 @@
 // operasional gereja) harus tetap jalan normal walau sisi finance-nya
 // gagal/tertunda; kegagalan cukup dicatat ke log & Log Aktivitas.
 //
+// MODE (Okt 2026): integrasi ini bisa dimatikan per organisasi lewat
+// finance.asset_accounting_settings -- JOURNALED (default, perilaku di atas)
+// atau SEPARATE (Manajemen Aset berdiri sendiri, tidak ada jurnal baru).
+// Mengganti mode TIDAK pernah menghapus/membalik jurnal yang sudah terposting.
+// Penyusutan hanya berjalan untuk aset yang SUDAH punya jurnal kapitalisasi
+// (asset_capitalization_log) -- tanpa itu Akumulasi Penyusutan tidak punya
+// lawan di sisi Aset Tetap dan Neraca jadi janggal. Aset yang dibuat saat mode
+// SEPARATE dapat dikapitalisasi belakangan lewat backfillCapitalization().
+//
 // SEMUA nilai finansial (acquisitionValue, category, usefulLifeYears, dst.)
 // SELALU diambil ulang dari record ChurchAsset yang tersimpan di
 // `churchAssets` (bukan dipercaya dari body request) — endpoint pemanggil
@@ -87,6 +96,59 @@ async function resolveMap(client: any, mapKey: string): Promise<{ accountId: str
   );
   if (r.rows.length === 0) return null;
   return { accountId: r.rows[0].account_id, fundId: r.rows[0].fund_id };
+}
+
+export type AssetAccountingMode = 'JOURNALED' | 'SEPARATE';
+
+/** Mode integrasi aset; baris belum ada -> JOURNALED (kompatibel dengan data lama). */
+export async function getAssetAccountingMode(client: { query: (sql: string, params?: any[]) => Promise<any> }): Promise<AssetAccountingMode> {
+  const r = await client.query(
+    'SELECT mode FROM finance.asset_accounting_settings WHERE organization_id = $1',
+    [FINANCE_ORG]
+  );
+  return r.rows[0]?.mode === 'SEPARATE' ? 'SEPARATE' : 'JOURNALED';
+}
+
+export async function setAssetAccountingMode(client: { query: (sql: string, params?: any[]) => Promise<any> }, mode: AssetAccountingMode, user: string): Promise<void> {
+  await client.query(
+    `INSERT INTO finance.asset_accounting_settings (organization_id, mode, updated_at, updated_by)
+     VALUES ($1, $2, NOW(), $3)
+     ON CONFLICT (organization_id) DO UPDATE SET mode = EXCLUDED.mode, updated_at = NOW(), updated_by = EXCLUDED.updated_by`,
+    [FINANCE_ORG, mode, user]
+  );
+}
+
+function isEligibleForCapitalization(a: ChurchAssetLite): boolean {
+  return (Number(a.acquisitionValue) || 0) > 0
+    && (Number(a.usefulLifeYears) || 0) > 0
+    && !!ASSET_CATEGORY_KEY[a.category];
+}
+
+export interface AssetAccountingStatus {
+  mode: AssetAccountingMode;
+  totalAssets: number;
+  capitalizedCount: number;
+  /** Aset layak kapitalisasi (nilai & masa manfaat > 0, kategori dikenal) yang belum punya jurnal kapitalisasi. */
+  uncapitalizedCount: number;
+}
+
+export async function getAssetAccountingStatus(pool: { connect: () => Promise<any> }): Promise<AssetAccountingStatus> {
+  const client = await pool.connect();
+  try {
+    const mode = await getAssetAccountingMode(client);
+    const assets = await getAll<ChurchAssetLite>('churchAssets');
+    const logRes = await client.query('SELECT asset_id FROM finance.asset_capitalization_log WHERE organization_id = $1', [FINANCE_ORG]);
+    const done = new Set<string>(logRes.rows.map((r: any) => r.asset_id));
+    const eligible = assets.filter(isEligibleForCapitalization);
+    return {
+      mode,
+      totalAssets: assets.length,
+      capitalizedCount: eligible.filter(a => done.has(a.id)).length,
+      uncapitalizedCount: eligible.filter(a => !done.has(a.id)).length,
+    };
+  } finally {
+    client.release();
+  }
 }
 
 /**
@@ -246,6 +308,9 @@ async function writeSystemAuditEntry(params: {
  * BEGIN..COMMIT milik pemanggil (pemanggil yang bertanggung jawab commit/rollback).
  */
 export async function capitalizeAsset(client: any, asset: ChurchAssetLite): Promise<PostResult & { alreadyDone?: boolean }> {
+  if ((await getAssetAccountingMode(client)) === 'SEPARATE') {
+    return { skipped: true, reason: 'Mode integrasi aset: Dipisah — aset tidak dijurnal ke Finance' };
+  }
   const existing = await client.query(
     'SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2',
     [FINANCE_ORG, asset.id]
@@ -306,6 +371,16 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
   if (value <= 0 || usefulLife <= 0) return [];
   const catKey = ASSET_CATEGORY_KEY[asset.category];
   if (!catKey) return [{ skipped: true, reason: `Kategori aset "${asset.category}" tidak dikenal` }];
+
+  // Penyusutan tanpa kapitalisasi akan membuat Akumulasi Penyusutan tidak punya
+  // lawan di sisi Aset Tetap -- lewati sampai aset ini dikapitalisasi.
+  const capRes = await client.query(
+    'SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2',
+    [FINANCE_ORG, asset.id]
+  );
+  if (capRes.rows.length === 0) {
+    return [{ skipped: true, reason: 'Aset belum dikapitalisasi ke Finance — penyusutan dilewati' }];
+  }
 
   const expenseMap = await resolveMap(client, `EXPENSE_${catKey}`);
   const accumMap = await resolveMap(client, `ACCUM_DEP_${catKey}`);
@@ -384,8 +459,19 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
  * tidak membatalkan aset lain yang sudah berhasil diproses dalam run yang
  * sama.
  */
-export async function runAssetDepreciationJob(pool: { connect: () => Promise<any> }): Promise<{ processed: number; posted: number; skipped: number; errors: number }> {
+export async function runAssetDepreciationJob(pool: { connect: () => Promise<any> }): Promise<{ processed: number; posted: number; skipped: number; errors: number; mode: AssetAccountingMode }> {
   const today = new Date();
+  const modeClient = await pool.connect();
+  let mode: AssetAccountingMode;
+  try {
+    mode = await getAssetAccountingMode(modeClient);
+  } finally {
+    modeClient.release();
+  }
+  if (mode === 'SEPARATE') {
+    logger.info('Cron penyusutan aset dilewati: mode integrasi aset = Dipisah');
+    return { processed: 0, posted: 0, skipped: 0, errors: 0, mode };
+  }
   const assets = await getAll<ChurchAssetLite>('churchAssets');
   let posted = 0;
   let skipped = 0;
@@ -421,7 +507,46 @@ export async function runAssetDepreciationJob(pool: { connect: () => Promise<any
       severity: errors > 0 ? 'sensitive' : 'normal',
     });
   }
-  return { processed: assets.length, posted, skipped, errors };
+  return { processed: assets.length, posted, skipped, errors, mode };
+}
+
+/**
+ * Kapitalisasi massal aset layak yang belum punya jurnal kapitalisasi (mis. aset
+ * yang dibuat saat mode Dipisah, lalu mode dikembalikan ke Dijurnal). Satu
+ * transaksi per aset supaya satu kegagalan tidak membatalkan yang lain. Hanya
+ * berjalan di mode JOURNALED (capitalizeAsset sendiri juga menolak di SEPARATE).
+ */
+export async function backfillCapitalization(pool: { connect: () => Promise<any> }): Promise<{ processed: number; capitalized: number; skipped: number; errors: number; reasons: string[] }> {
+  const assets = (await getAll<ChurchAssetLite>('churchAssets')).filter(isEligibleForCapitalization);
+  let capitalized = 0;
+  let skipped = 0;
+  let errors = 0;
+  const reasons = new Set<string>();
+  for (const asset of assets) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await capitalizeAsset(client, asset);
+      if (result.skipped) {
+        await client.query('ROLLBACK');
+        // "sudah dikapitalisasi" = kondisi normal, bukan dilewati karena masalah.
+        if (!result.alreadyDone) {
+          skipped++;
+          if (result.reason) reasons.add(result.reason);
+        }
+      } else {
+        await client.query('COMMIT');
+        capitalized++;
+      }
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      errors++;
+      logger.error('backfillCapitalization gagal untuk 1 aset', { assetId: asset.id, message: String(err) });
+    } finally {
+      client.release();
+    }
+  }
+  return { processed: assets.length, capitalized, skipped, errors, reasons: [...reasons].slice(0, 5) };
 }
 
 // Dipakai endpoint capitalize untuk mengambil ulang data aset yang sebenarnya
