@@ -61,6 +61,26 @@ import { logger } from './logger.js';
 
 export const FINANCE_ORG = 'gpib-bahtera-kasih';
 
+/**
+ * Tanggal kalender HARI INI menurut Asia/Jakarta ('YYYY-MM-DD'), terlepas dari TZ
+ * proses Node. Dulu jurnal sistem memakai toISOString() (UTC): cron `0 3 1 * *`
+ * Asia/Jakarta berjalan 20:00 UTC hari sebelumnya, sehingga jurnal bertanggal akhir
+ * bulan LALU (periode berbeda, bisa sudah CLOSED), sementara hitungan bulan penyusutan
+ * memakai getMonth() lokal -- dua acuan berbeda dalam satu fungsi.
+ */
+export function jakartaDateString(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** Jumlah bulan penyusutan yang sudah "berhutang" per `today` (bulan kalender Jakarta),
+ *  dihitung dari bulan SETELAH tanggal perolehan, dibatasi umur ekonomis. */
+export function depreciationMonthsOwed(acquisitionDate: string, today: Date, totalMonths: number): number {
+  const [ay, am] = String(acquisitionDate).slice(0, 10).split('-').map(Number);
+  const [ty, tm] = jakartaDateString(today).split('-').map(Number);
+  if (!ay || !am || !ty || !tm) return 0;
+  return Math.min((ty - ay) * 12 + (tm - am), totalMonths);
+}
+
 export const ASSET_CATEGORY_KEY: Record<string, string> = {
   'Tanah': 'TANAH',
   'Bangunan': 'BANGUNAN',
@@ -339,7 +359,7 @@ export async function capitalizeAsset(client: any, asset: ChurchAssetLite): Prom
     return { skipped: true, reason: 'Peta Akuntansi Aset belum lengkap dikonfigurasi — cek Master Data > Peta Akuntansi Aset' };
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jakartaDateString();
   const result = await createAndPostSystemJournal(client, {
     voucherTypeCode: 'BM',
     transactionDate: today,
@@ -357,10 +377,6 @@ export async function capitalizeAsset(client: any, asset: ChurchAssetLite): Prom
     [FINANCE_ORG, asset.id, result.transactionId, result.journalId, value]
   );
   return result;
-}
-
-function monthsBetween(d1: Date, d2: Date): number {
-  return (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
 }
 
 /**
@@ -382,8 +398,11 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
 
   // Penyusutan tanpa kapitalisasi akan membuat Akumulasi Penyusutan tidak punya
   // lawan di sisi Aset Tetap -- lewati sampai aset ini dikapitalisasi.
+  // FOR SHARE: berlomba dengan disposeAssetOnDelete (yang mengunci baris ini FOR UPDATE
+  // lalu menjumlah akumulasi). Tanpa kunci ini penyusutan bisa terposting setelah
+  // pelepasan menghitung akumulasi -> Akumulasi Penyusutan tanpa lawan di sisi Aset.
   const capRes = await client.query(
-    'SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2',
+    'SELECT 1 FROM finance.asset_capitalization_log WHERE organization_id = $1 AND asset_id = $2 FOR SHARE',
     [FINANCE_ORG, asset.id]
   );
   if (capRes.rows.length === 0) {
@@ -408,8 +427,9 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
   const totalMonths = usefulLife * 12;
   const monthlyAmount = Math.round((value / totalMonths) * 100) / 100;
 
-  const acqDate = new Date(asset.acquisitionDate + 'T00:00:00Z');
-  const monthsOwed = Math.min(monthsBetween(acqDate, today), totalMonths);
+  const acqDate = new Date(String(asset.acquisitionDate).slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(acqDate.getTime())) return [{ skipped: true, reason: `Tanggal perolehan aset tidak valid: ${asset.acquisitionDate}` }];
+  const monthsOwed = depreciationMonthsOwed(asset.acquisitionDate, today, totalMonths);
   if (monthsOwed <= 0) return [];
 
   const existingRes = await client.query(
@@ -424,7 +444,7 @@ export async function runDepreciationForAsset(client: any, asset: ChurchAssetLit
   );
   let accumulatedSoFar = Number(accSumRes.rows[0].total);
 
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = jakartaDateString(today);
   const results: PostResult[] = [];
 
   for (let n = 1; n <= monthsOwed; n++) {
@@ -518,8 +538,8 @@ export async function runAssetDepreciationJob(pool: { connect: () => Promise<any
     await writeSystemAuditEntry({
       action: 'Penyusutan Otomatis',
       entityType: 'FinanceAssetDepreciation',
-      entityId: today.toISOString().slice(0, 10),
-      entityName: `Run penyusutan ${today.toISOString().slice(0, 10)}`,
+      entityId: jakartaDateString(today),
+      entityName: `Run penyusutan ${jakartaDateString(today)}`,
       details: `${posted} jurnal penyusutan diposting, ${skipped} dilewati, ${errors} error, dari ${assets.length} aset diperiksa.`,
       severity: errors > 0 ? 'sensitive' : 'normal',
     });
@@ -657,7 +677,7 @@ export async function disposeAssetOnDelete(pool: { connect: () => Promise<any> }
 
     const result = await createAndPostSystemJournal(client, {
       voucherTypeCode: 'BM',
-      transactionDate: new Date().toISOString().slice(0, 10),
+      transactionDate: jakartaDateString(),
       description: `Pelepasan aset ${asset.assetCode} - ${asset.name} (dihapus dari Manajemen Aset)`,
       lines,
     });

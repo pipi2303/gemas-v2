@@ -87,6 +87,17 @@ export interface MasterDataConfig {
    *  berubah (mis. requires_approval di Jenis Voucher). Kegagalan hook ini tidak
    *  membatalkan response sukses PUT -- hanya dicatat ke logger. */
   onUpdate?: (before: Record<string, any>, after: Record<string, any>, req: AuthRequest) => Promise<void>;
+  /** Hook opsional dipanggil SEBELUM PUT dengan baris sekarang & body yang masuk (sudah
+   *  disaring ke `fields`). Kembalikan pesan penolakan (HTTP 409) atau null kalau boleh --
+   *  dipakai mengunci field yang menentukan makna angka (mis. tipe/saldo normal akun)
+   *  setelah master data itu dipakai di jurnal. */
+  beforeUpdate?: (before: Record<string, any>, incoming: Record<string, any>, pool: Pool) => Promise<string | null>;
+  /** Hook opsional dipanggil (di-await) SETELAH POST berhasil -- mis. audit pembuatan
+   *  master data yang mengubah kontrol internal. Kegagalan hook hanya dicatat ke logger. */
+  onCreate?: (row: Record<string, any>, req: AuthRequest) => Promise<void>;
+  /** true = nilai hasil deriveDefaults MENANG atas nilai dari body (mis. tipe akun
+   *  harus mengikuti Kelompok Akun, tidak boleh ditimpa klien). */
+  enforceDerived?: boolean;
 }
 
 function sanitizeBody(body: Record<string, any>, fields: string[]): Record<string, any> {
@@ -145,7 +156,7 @@ export function createMasterDataRouter(cfg: MasterDataConfig): Router {
       }
       const pool = getPool();
       const defaults = cfg.deriveDefaults ? await cfg.deriveDefaults(body, pool) : {};
-      const merged = { ...defaults, ...body };
+      const merged = cfg.enforceDerived ? { ...body, ...defaults } : { ...defaults, ...body };
       const cols = cfg.fields.filter(f => merged[f] !== undefined);
       const values = cols.map(f => merged[f]);
       const insertCols = ['organization_id', 'created_by', ...cols];
@@ -154,6 +165,9 @@ export function createMasterDataRouter(cfg: MasterDataConfig): Router {
       const result = await pool.query(sql, [FINANCE_ORG, req.user!.userId, ...values]);
       const row = result.rows[0] ?? null;
       logger.info(`Finance master data created`, { table: cfg.table, user: req.user?.username, id: row?.id });
+      if (cfg.onCreate && row) {
+        await cfg.onCreate(row, req).catch(err => logger.error(`onCreate hook gagal untuk ${cfg.table}`, { message: String(err) }));
+      }
       res.status(201).json({ success: true, data: row });
     } catch (err: any) {
       logger.error(`POST ${cfg.table}`, { message: String(err) });
@@ -177,9 +191,16 @@ export function createMasterDataRouter(cfg: MasterDataConfig): Router {
       // Hanya query baris SEBELUM update kalau memang ada onUpdate hook yang butuh
       // membandingkannya -- tidak menambah query untuk 7 tabel master data lain
       // yang tidak memakai hook ini.
-      const beforeRow = cfg.onUpdate
+      const beforeRow = (cfg.onUpdate || cfg.beforeUpdate)
         ? (await pool.query(`SELECT * FROM ${cfg.table} WHERE id = $1 AND organization_id = $2`, [req.params.id, FINANCE_ORG])).rows[0] ?? null
         : null;
+      if (cfg.beforeUpdate && beforeRow) {
+        const blocked = await cfg.beforeUpdate(beforeRow, body, pool);
+        if (blocked) {
+          res.status(409).json({ success: false, error: { code: 'LOCKED_FIELD', message: blocked } });
+          return;
+        }
+      }
       const setClauses = cols.map((f, i) => `${f} = $${i + 4}`);
       const values = cols.map(f => body[f]);
       const sql = `UPDATE ${cfg.table} SET ${setClauses.join(', ')}, updated_at = NOW(), updated_by = $3
@@ -190,7 +211,8 @@ export function createMasterDataRouter(cfg: MasterDataConfig): Router {
         return;
       }
       if (cfg.onUpdate && beforeRow) {
-        cfg.onUpdate(beforeRow, result.rows[0], req).catch(err => logger.error(`onUpdate hook gagal untuk ${cfg.table}`, { message: String(err) }));
+        // Di-await (bukan fire-and-forget) supaya jejak audit sudah tertulis saat respons sukses terkirim.
+        await cfg.onUpdate(beforeRow, result.rows[0], req).catch(err => logger.error(`onUpdate hook gagal untuk ${cfg.table}`, { message: String(err) }));
       }
       res.json({ success: true, data: result.rows[0] });
     } catch (err: any) {

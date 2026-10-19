@@ -35,11 +35,12 @@ describe('Finance Reconciliation — segregation of duties pada complete/approve
 
   async function createBalancedSession(periodIndex: number) {
     const stmtRes = await request(app).post('/api/v1/finance/reconciliation/bank-statements').set('Authorization', completer).send({
-      bank_account_id: bankAccountId, statement_date: seed.transactionDate,
+      // Tanggal rekening koran harus berada di dalam periode sesi (divalidasi server).
+      bank_account_id: bankAccountId, statement_date: seed.periods[periodIndex].start_date,
       opening_balance: 0, closing_balance: 0,
       lines: [
-        { transaction_date: seed.transactionDate, credit: 100000 },
-        { transaction_date: seed.transactionDate, debit: 100000 },
+        { transaction_date: seed.periods[periodIndex].start_date, credit: 100000 },
+        { transaction_date: seed.periods[periodIndex].start_date, debit: 100000 },
       ],
     });
     expect(stmtRes.status).toBe(201);

@@ -28,7 +28,7 @@ import { requireFinancePermission as requireFinancePermissionBase } from '../mid
 import { recordFinanceAudit } from '../lib/financeAudit.js';
 import {
   capitalizeAsset, getChurchAssetById, runAssetDepreciationJob,
-  getAssetAccountingMode, setAssetAccountingMode, getAssetAccountingStatus, backfillCapitalization, getCapitalizedAssetIds,
+  jakartaDateString, getAssetAccountingMode, setAssetAccountingMode, getAssetAccountingStatus, backfillCapitalization, getCapitalizedAssetIds,
 } from '../lib/financeAssetIntegration.js';
 import { logger } from '../lib/logger.js';
 
@@ -111,7 +111,7 @@ router.post('/backfill-capitalization', requireAuth, requireRealDb, requireSetti
       req,
       'Kapitalisasi Aset Massal',
       'FinanceAssetCapitalization',
-      new Date().toISOString().slice(0, 10),
+      jakartaDateString(),
       'Kapitalisasi aset yang belum tercatat',
       `${result.capitalized} aset dikapitalisasi, ${result.skipped} dilewati, ${result.errors} error, dari ${result.processed} aset layak.`,
       'sensitive'
@@ -191,8 +191,8 @@ router.post('/run-depreciation', requireAuth, requireRealDb, requireFinancePermi
       req,
       'Jalankan Penyusutan Manual',
       'FinanceAssetDepreciation',
-      new Date().toISOString().slice(0, 10),
-      `Run manual ${new Date().toISOString().slice(0, 10)}`,
+      jakartaDateString(),
+      `Run manual ${jakartaDateString()}`,
       `${result.posted} jurnal penyusutan diposting, ${result.skipped} dilewati, ${result.errors} error, dari ${result.processed} aset.`,
       'sensitive'
     );

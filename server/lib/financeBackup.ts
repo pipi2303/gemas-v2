@@ -97,6 +97,22 @@ async function listTableColumns(db: PgQueryable, table: string): Promise<string[
   return res.rows.map(r => r.column_name as string);
 }
 
+/** Kolom primary key ASLI satu tabel finance.* (dari katalog Postgres). Dipakai
+ *  sebagai target ON CONFLICT saat restore -- BUKAN asumsi kolom `id`, karena
+ *  ada tabel pengaturan (mis. finance.asset_accounting_settings) yang kuncinya
+ *  organization_id dan tidak punya kolom `id` sama sekali. */
+async function listPrimaryKeyColumns(db: PgQueryable, table: string): Promise<string[]> {
+  const res = await db.query(
+    `SELECT a.attname AS column_name
+       FROM pg_index i
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+      WHERE i.indrelid = ('finance.' || quote_ident($1))::regclass AND i.indisprimary
+      ORDER BY array_position(i.indkey::int2[], a.attnum)`,
+    [table]
+  );
+  return res.rows.map(r => r.column_name as string);
+}
+
 /** Ubah satu baris hasil query jadi object yang aman di-JSON.stringify --
  *  lihat catatan DATE di kepala file. `fields` adalah metadata kolom dari
  *  node-pg (QueryResult.fields), dipakai untuk tahu OID tipe asli tiap
@@ -150,7 +166,7 @@ export async function dumpFinanceSchema(db: PgQueryable): Promise<Record<string,
  * aplikasi biasa) -- cukup jadi pemilik tabel, yang pasti dimiliki oleh role
  * yang sama yang menjalankan initSchema().
  *
- * Insert memakai INSERT ... ON CONFLICT (id) DO UPDATE (upsert per-id),
+ * Insert memakai INSERT ... ON CONFLICT (<primary key tabel>) DO UPDATE (upsert per-PK),
  * BUKAN asumsi tabel kosong -- konsisten dengan restore gemas_store yang
  * sudah ada (clearFirst opsional, bukan satu-satunya jalur aman).
  */
@@ -188,7 +204,13 @@ export async function restoreFinanceSchema(
       const columns = Object.keys(rows[0]).filter(c => liveColumns.has(c));
       if (columns.length === 0) continue;
 
-      const updateSet = columns.filter(c => c !== 'id').map(c => `"${c}" = EXCLUDED."${c}"`).join(', ');
+      // Target konflik = primary key tabel itu sendiri (bukan selalu `id`).
+      const pkColumns = await listPrimaryKeyColumns(client, table);
+      const pkInBackup = pkColumns.length > 0 && pkColumns.every(c => columns.includes(c));
+      const conflictTarget = pkInBackup ? `(${pkColumns.map(c => `"${c}"`).join(', ')})` : '';
+      const updateSet = pkInBackup
+        ? columns.filter(c => !pkColumns.includes(c)).map(c => `"${c}" = EXCLUDED."${c}"`).join(', ')
+        : '';
       const colList = columns.map(c => `"${c}"`).join(', ');
 
       const CHUNK = 200;
@@ -203,8 +225,8 @@ export async function restoreFinanceSchema(
           return `(${placeholders.join(', ')})`;
         });
         const sql = updateSet
-          ? `INSERT INTO finance.${table} (${colList}) VALUES ${tuples.join(', ')} ON CONFLICT (id) DO UPDATE SET ${updateSet}`
-          : `INSERT INTO finance.${table} (${colList}) VALUES ${tuples.join(', ')} ON CONFLICT (id) DO NOTHING`;
+          ? `INSERT INTO finance.${table} (${colList}) VALUES ${tuples.join(', ')} ON CONFLICT ${conflictTarget} DO UPDATE SET ${updateSet}`
+          : `INSERT INTO finance.${table} (${colList}) VALUES ${tuples.join(', ')} ON CONFLICT ${conflictTarget} DO NOTHING`;
         await client.query(sql, values);
         restored += chunk.length;
       }

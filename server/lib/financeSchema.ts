@@ -694,6 +694,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_statement_external_hash
   ON finance.bank_statement_lines (statement_id, external_hash) WHERE external_hash IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_bank_statement_lines_matching ON finance.bank_statement_lines (statement_id, matching_status);
 
+-- Tautan transaksi penyesuaian rekonsiliasi -> baris rekening koran asalnya, supaya
+-- create-adjustment tidak membuat voucher ganda untuk baris yang sama (klik ganda / retry).
+ALTER TABLE finance.transactions
+  ADD COLUMN IF NOT EXISTS source_statement_line_id UUID REFERENCES finance.bank_statement_lines(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_transactions_source_statement_line ON finance.transactions (source_statement_line_id) WHERE source_statement_line_id IS NOT NULL;
+
 -- ── RECONCILIATION ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS finance.reconciliations (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),

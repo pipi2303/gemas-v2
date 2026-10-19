@@ -201,6 +201,52 @@ describe('Finance — Backup & Restore skema relasional', () => {
     expect(restored.rows[0].end_date).toBe(endDate);
   });
 
+  it('restore tetap berhasil kalau tabel tanpa kolom id (finance.asset_accounting_settings) berisi baris', async () => {
+    // Regresi: restore memakai ON CONFLICT (id) untuk semua tabel, sehingga SATU baris
+    // pengaturan mode integrasi aset (kunci primer organization_id, tanpa kolom id)
+    // menggagalkan SELURUH restore (gemas_store ikut di-ROLLBACK).
+    const pool = getPool();
+    await pool.query(
+      `INSERT INTO finance.asset_accounting_settings (organization_id, mode, updated_by)
+       VALUES ('gpib-bahtera-kasih', 'SEPARATE', 'test-restore')
+       ON CONFLICT (organization_id) DO UPDATE SET mode = 'SEPARATE', updated_by = 'test-restore'`
+    );
+    try {
+      const exportRes = await request(app).get('/api/backup/export').set('Authorization', admin);
+      expect(exportRes.status).toBe(200);
+
+      // Ubah nilainya lalu pulihkan dari backup: nilai backup (SEPARATE) harus menang.
+      await pool.query(`UPDATE finance.asset_accounting_settings SET mode = 'JOURNALED' WHERE organization_id = 'gpib-bahtera-kasih'`);
+      const restoreRes = await request(app).post('/api/backup/restore').set('Authorization', admin).send({
+        encrypted: exportRes.text, clearFirst: false,
+      });
+      expect(restoreRes.status).toBe(200);
+
+      const after = await pool.query(`SELECT mode FROM finance.asset_accounting_settings WHERE organization_id = 'gpib-bahtera-kasih'`);
+      expect(after.rows.length).toBe(1);
+      expect(after.rows[0].mode).toBe('SEPARATE');
+
+      // clearFirst=true (wipe lalu isi ulang) -- tabel tanpa id juga harus pulih, tanpa dobel.
+      const dump = await dumpFinanceSchema(pool);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await restoreFinanceSchema(client, { asset_accounting_settings: dump.asset_accounting_settings }, { clearFirst: true });
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      const again = await pool.query(`SELECT mode FROM finance.asset_accounting_settings`);
+      expect(again.rows.length).toBe(1);
+      expect(again.rows[0].mode).toBe('SEPARATE');
+    } finally {
+      await pool.query(`DELETE FROM finance.asset_accounting_settings WHERE organization_id = 'gpib-bahtera-kasih'`);
+    }
+  });
+
   it('restore lewat body.data mentah (tidak terenkripsi) TIDAK memulihkan data finance', async () => {
     const vendorRes = await request(app).post('/api/v1/finance/vendors').set('Authorization', admin).send({
       code: uniqueCode('VND'), name: `Vendor Jalur Tidak Aman ${uniqueCode('V')}`,

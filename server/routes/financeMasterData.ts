@@ -43,6 +43,26 @@ router.use('/accounts', createMasterDataRouter({
   orderBy: 'code ASC',
   deleteMode: 'deleted_at',
   entityLabel: 'Akun',
+  // Tipe akun & saldo normal HARUS mengikuti Kelompok Akun (tidak boleh ditimpa body).
+  enforceDerived: true,
+  // Setelah akun dipakai di baris transaksi/jurnal, field yang menentukan makna angkanya
+  // dikunci -- kalau diubah, Neraca/Aktivitas/dashboard berubah retroaktif (termasuk
+  // periode yang sudah CLOSED) tanpa jejak.
+  beforeUpdate: async (before, incoming, pool) => {
+    const changed: string[] = [];
+    const differs = (k: string) => k in incoming && String(incoming[k] ?? '') !== String(before[k] ?? '');
+    for (const k of ['group_id', 'account_type', 'normal_balance']) if (differs(k)) changed.push(k);
+    if ('opening_balance' in incoming && Number(incoming.opening_balance ?? 0) !== Number(before.opening_balance ?? 0)) changed.push('opening_balance');
+    if ('is_postable' in incoming && before.is_postable === true && incoming.is_postable === false) changed.push('is_postable');
+    if (changed.length === 0) return null;
+    const used = await pool.query(
+      `SELECT 1 FROM finance.transaction_lines WHERE account_id = $1
+       UNION ALL SELECT 1 FROM finance.journal_lines WHERE account_id = $1 LIMIT 1`,
+      [before.id]
+    );
+    if (used.rows.length === 0) return null;
+    return `Akun ini sudah dipakai di transaksi/jurnal — ${changed.join(', ')} tidak dapat diubah. Buat akun baru dan nonaktifkan yang lama.`;
+  },
   deriveDefaults: async (body, pool) => {
     const out: Record<string, any> = {};
     if (body.group_id) {
@@ -115,6 +135,11 @@ router.use('/cash-accounts', createMasterDataRouter({
   orderBy: 'code ASC',
   deleteMode: 'is_active',
   entityLabel: 'Kas',
+  beforeUpdate: async (before, incoming, pool) => {
+    if (!('account_id' in incoming) || String(incoming.account_id ?? '') === String(before.account_id ?? '')) return null;
+    const used = await pool.query('SELECT 1 FROM finance.transaction_lines WHERE cash_account_id = $1 LIMIT 1', [before.id]);
+    return used.rows.length > 0 ? 'Kas ini sudah dipakai di transaksi — akun buku besarnya tidak dapat dialihkan.' : null;
+  },
   deriveDefaults: async (body) => (body.opening_balance !== undefined ? { current_balance: body.opening_balance } : {}),
 }));
 
@@ -183,6 +208,11 @@ router.use('/bank-accounts', createMasterDataRouter({
   orderBy: 'bank_name ASC, account_name ASC',
   deleteMode: 'is_active',
   entityLabel: 'Rekening Bank',
+  beforeUpdate: async (before, incoming, pool) => {
+    if (!('account_id' in incoming) || String(incoming.account_id ?? '') === String(before.account_id ?? '')) return null;
+    const used = await pool.query('SELECT 1 FROM finance.transaction_lines WHERE bank_account_id = $1 LIMIT 1', [before.id]);
+    return used.rows.length > 0 ? 'Rekening bank ini sudah dipakai di transaksi — akun buku besarnya tidak dapat dialihkan.' : null;
+  },
   deriveDefaults: async (body) => (body.opening_balance !== undefined ? { current_balance: body.opening_balance } : {}),
 }));
 
@@ -194,6 +224,20 @@ router.use('/voucher-types', createMasterDataRouter({
   orderBy: 'code ASC',
   deleteMode: 'is_active',
   entityLabel: 'Jenis Voucher',
+  onCreate: async (row, req) => {
+    // Jenis voucher BARU tanpa approval wajib = jalur posting tanpa 4-mata; harus berjejak juga.
+    if (row.requires_approval === false) {
+      await recordFinanceAudit(
+        req,
+        'Buat Jenis Voucher Tanpa Approval',
+        'voucher_type',
+        String(row.id),
+        `${row.code} - ${row.name}`,
+        'Jenis voucher dibuat dengan approval wajib = Tidak (transaksi langsung diposting saat diajukan).',
+        'critical'
+      );
+    }
+  },
   onUpdate: async (before, after, req) => {
     // Catat ke Audit Trail Finance setiap kali status wajib-approval sebuah
     // jenis voucher diubah — ini mengubah kontrol internal (SoD 4-mata),

@@ -92,6 +92,21 @@ async function recomputeTotals(client: any, transactionId: string) {
   return { total_debit: Number(total_debit), total_credit: Number(total_credit) };
 }
 
+/** Pertahanan terakhir sebelum jurnal dibuat: jumlah BARIS transaksi harus seimbang dan sama
+ *  dengan total di header. Jurnal & CHECK ck_journal_totals memakai total header, jadi baris yang
+ *  tidak seimbang (mis. race dua POST /lines) tidak akan tertangkap di tempat lain. */
+async function linesBalanceError(client: any, transactionId: string): Promise<string | null> {
+  const r = await client.query(
+    `SELECT COALESCE(SUM(l.debit),0) AS d, COALESCE(SUM(l.credit),0) AS c, MAX(t.total_debit) AS hd, MAX(t.total_credit) AS hc
+     FROM finance.transactions t LEFT JOIN finance.transaction_lines l ON l.transaction_id = t.id WHERE t.id = $1`,
+    [transactionId]
+  );
+  const { d, c, hd, hc } = r.rows[0];
+  if (Math.abs(Number(d) - Number(c)) > 0.005) return `Baris transaksi tidak seimbang — total debit ${d} ≠ total kredit ${c}`;
+  if (Math.abs(Number(d) - Number(hd)) > 0.005 || Math.abs(Number(c) - Number(hc)) > 0.005) return 'Total transaksi tidak sinkron dengan baris jurnalnya — muat ulang lalu coba lagi';
+  return null;
+}
+
 // ── Sinkronisasi realisasi RKA (actual_amount) ──────────────────────────────
 // Dipanggil dari /:id/post (direction=1, menambah realisasi) dan
 // /:id/reverse (direction=-1, mengembalikan realisasi) untuk baris transaksi
@@ -112,7 +127,10 @@ async function syncBudgetActualAmount(client: any, lines: any[], direction: 1 | 
     const net = rawNet * direction;
     if (net === 0) continue;
     await client.query(
-      `UPDATE finance.budget_lines SET actual_amount = actual_amount + $2, updated_at = NOW(), updated_by = $3 WHERE id = $1`,
+      // GREATEST(...,0): transaksi tanpa-approval yang diposting SEBELUM perbaikan
+      // sinkron auto-post tidak pernah menambah realisasi; membaliknya tidak boleh
+      // membuat actual_amount negatif (melanggar ck_budget_actual -> reverse gagal 500).
+      `UPDATE finance.budget_lines SET actual_amount = GREATEST(actual_amount + $2, 0), updated_at = NOW(), updated_by = $3 WHERE id = $1`,
       [line.budget_line_id, net, updatedBy]
     );
   }
@@ -797,6 +815,14 @@ router.put('/:id/submit', requireFinancePermission('edit'), async (req: AuthRequ
       res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: `Transaksi belum seimbang — total debit ${tx.total_debit} ≠ total kredit ${tx.total_credit}` } });
       return;
     }
+    {
+      const balErr = await linesBalanceError(client, tx.id);
+      if (balErr) {
+        await client.query('ROLLBACK');
+        res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: balErr } });
+        return;
+      }
+    }
     // ── Cek apakah jenis voucher transaksi ini butuh approval wajib ────────────
     // (voucher_types.requires_approval, bisa diaktif/nonaktifkan Admin/Majelis
     // lewat Master Data > Jenis Voucher). Default TRUE kalau nilainya somehow
@@ -861,6 +887,11 @@ router.put('/:id/submit', requireFinancePermission('edit'), async (req: AuthRequ
         );
       }
 
+      // Sama seperti /:id/post: realisasi RKA harus ikut bertambah, kalau tidak
+      // /:id/reverse (yang mengurangi) bisa melanggar ck_budget_actual atau
+      // membuat realisasi kurang dari seharusnya.
+      await syncBudgetActualAmount(client, linesRes.rows, 1, req.user!.userId);
+
       const updated = await client.query(
         `UPDATE finance.transactions SET status = 'POSTED', submitted_at = NOW(), submitted_by = $3, posted_at = NOW(), posted_by = $3, updated_at = NOW(), updated_by = $3
          WHERE id = $1 AND organization_id = $2 RETURNING *`,
@@ -922,6 +953,11 @@ router.put('/:id/verify', requireApprovalPermission('approve'), async (req: Auth
       res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pembuat transaksi tidak bisa memverifikasi transaksinya sendiri — perlu orang lain (segregation of duties)' } });
       return;
     }
+    if (tx.submitted_by && tx.submitted_by === req.user!.userId) {
+      await client.query('ROLLBACK');
+      res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pengaju transaksi tidak bisa memverifikasi transaksi yang diajukannya sendiri — perlu orang lain (segregation of duties)' } });
+      return;
+    }
     const result = await client.query(
       `UPDATE finance.transactions SET status = 'VERIFIED', verified_at = NOW(), verified_by = $3, updated_at = NOW(), updated_by = $3
        WHERE id = $1 AND organization_id = $2 RETURNING *`,
@@ -961,6 +997,11 @@ router.put('/:id/approve', requireApprovalPermission('approve'), async (req: Aut
     if (tx.created_by === req.user!.userId) {
       await client.query('ROLLBACK');
       res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pembuat transaksi tidak bisa menyetujui transaksinya sendiri — perlu orang lain (segregation of duties)' } });
+      return;
+    }
+    if (tx.submitted_by && tx.submitted_by === req.user!.userId) {
+      await client.query('ROLLBACK');
+      res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pengaju transaksi tidak bisa menyetujui transaksi yang diajukannya sendiri — perlu orang lain (segregation of duties)' } });
       return;
     }
     if (tx.verified_by === req.user!.userId) {
@@ -1087,6 +1128,19 @@ router.put('/:id/post', requireApprovalPermission('approve'), async (req: AuthRe
       res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pembuat transaksi tidak bisa memposting transaksinya sendiri — perlu orang lain (segregation of duties)' } });
       return;
     }
+    if (tx.submitted_by && tx.submitted_by === req.user!.userId) {
+      await client.query('ROLLBACK');
+      res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Pengaju transaksi tidak bisa memposting transaksi yang diajukannya sendiri — perlu orang lain (segregation of duties)' } });
+      return;
+    }
+    {
+      const balErr = await linesBalanceError(client, tx.id);
+      if (balErr) {
+        await client.query('ROLLBACK');
+        res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: balErr } });
+        return;
+      }
+    }
     const periodRes = await client.query('SELECT * FROM finance.periods WHERE id = $1', [tx.period_id]);
     const period = periodRes.rows[0];
     if (!period || period.status !== 'OPEN') {
@@ -1155,6 +1209,10 @@ router.put('/:id/post', requireApprovalPermission('approve'), async (req: AuthRe
 
 // ── Balik jurnal (Posted → Reversed): jurnal pembalik, jurnal asli tetap ada ────
 router.put('/:id/reverse', requireApprovalPermission('approve'), async (req: AuthRequest, res: Response) => {
+  if (!String(req.body?.reason ?? '').trim()) {
+    res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Alasan pembalikan wajib diisi' } });
+    return;
+  }
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -1200,10 +1258,15 @@ router.put('/:id/reverse', requireApprovalPermission('approve'), async (req: Aut
     const reason = String(req.body?.reason ?? '').trim();
     const description = reason ? `Pembalikan ${origJournal.journal_number}: ${reason}` : `Pembalikan ${origJournal.journal_number}`;
 
+    // Tanggal jurnal pembalik = tanggal jurnal asal (bukan CURRENT_DATE): endpoint ini
+    // mewajibkan periode asal masih OPEN dan jurnal pembalik ber-period_id periode asal,
+    // jadi tanggalnya HARUS jatuh di periode yang sama -- kalau tidak, Neraca Saldo per
+    // periode dan laporan per tanggal (Neraca, Aktivitas, Arus Kas) saling tidak cocok
+    // dan jurnal pembalik bisa masuk ke periode lain yang sudah CLOSED.
     const reversalRes = await client.query(
       `INSERT INTO finance.journals
         (organization_id, transaction_id, voucher_id, fiscal_year_id, period_id, journal_number, journal_date, description, total_debit, total_credit, posted_by, reversal_of_journal_id)
-       VALUES ($1,$2,$3,$4,$5,$6,CURRENT_DATE,$7,$8,$9,$10,$11) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,(SELECT journal_date FROM finance.journals WHERE id = $11),$7,$8,$9,$10,$11) RETURNING *`,
       [FINANCE_ORG, tx.id, tx.voucher_id, tx.fiscal_year_id, period.id, journalNumber, description, origJournal.total_debit, origJournal.total_credit, req.user!.userId, origJournal.id]
     );
     const reversalJournal = reversalRes.rows[0];
@@ -1266,7 +1329,10 @@ router.post('/:id/lines', requireFinancePermission('edit'), async (req: AuthRequ
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const txRes = await client.query('SELECT * FROM finance.transactions WHERE id = $1 AND organization_id = $2', [req.params.id, FINANCE_ORG]);
+    // FOR UPDATE: serialisasi dengan POST /lines lain, DELETE baris, dan /submit. Tanpa kunci ini
+    // dua request paralel (klik ganda) sama-sama menghitung ulang total tanpa melihat baris satu
+    // sama lain (READ COMMITTED) sehingga total header tampak seimbang padahal barisnya tidak.
+    const txRes = await client.query('SELECT * FROM finance.transactions WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const tx = txRes.rows[0];
     if (!tx) {
       await client.query('ROLLBACK');
@@ -1303,6 +1369,15 @@ router.post('/:id/lines', requireFinancePermission('edit'), async (req: AuthRequ
     // data yang sudah dinonaktifkan lewat Master Data UI (menonaktifkan
     // sebelumnya tidak benar-benar mencegah pemakaian baru sama sekali).
     await assertMasterDataActive(client, 'finance.accounts', account_id, 'Akun', true);
+    // Akun induk/header (is_postable = FALSE) tidak boleh dipakai di baris jurnal:
+    // Neraca, Laporan Aktivitas, dan dashboard memfilter is_postable = TRUE, jadi
+    // nominalnya hilang dari laporan dan Neraca tampak tidak seimbang.
+    const postableRes = await client.query('SELECT is_postable FROM finance.accounts WHERE id = $1 AND organization_id = $2', [account_id, FINANCE_ORG]);
+    if (postableRes.rows[0] && postableRes.rows[0].is_postable === false) {
+      await client.query('ROLLBACK');
+      res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Akun ini adalah akun induk (tidak dapat diposting) — pilih akun rincian di bawahnya' } });
+      return;
+    }
     await assertMasterDataActive(client, 'finance.funds', nullable(body.fund_id), 'Dana', true);
     await assertMasterDataActive(client, 'finance.cost_centers', nullable(body.cost_center_id), 'Pusat Biaya', true);
     await assertMasterDataActive(client, 'finance.cash_accounts', nullable(body.cash_account_id), 'Kas', false);
@@ -1373,7 +1448,7 @@ router.delete('/:id/lines/:lineId', requireFinancePermission('edit'), async (req
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const txRes = await client.query('SELECT * FROM finance.transactions WHERE id = $1 AND organization_id = $2', [req.params.id, FINANCE_ORG]);
+    const txRes = await client.query('SELECT * FROM finance.transactions WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const tx = txRes.rows[0];
     if (!tx) {
       await client.query('ROLLBACK');

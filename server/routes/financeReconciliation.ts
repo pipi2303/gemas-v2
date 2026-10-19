@@ -281,6 +281,19 @@ router.post('/', requireFinancePermission('edit'), async (req: AuthRequest, res:
     const statement = stRes.rows[0];
     if (!statement) { res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Rekening koran tidak ditemukan' } }); return; }
 
+    if (String(statement.bank_account_id) !== String(bank_account_id)) {
+      res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Rekening koran ini milik rekening bank yang berbeda — pilih rekening koran yang sesuai' } });
+      return;
+    }
+    const inPeriod = await pool.query(
+      'SELECT (bs.statement_date BETWEEN p.start_date AND p.end_date) AS ok FROM finance.bank_statements bs, finance.periods p WHERE bs.id = $1 AND p.id = $2',
+      [statement_id, period_id]
+    );
+    if (!inPeriod.rows[0]?.ok) {
+      res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Tanggal rekening koran berada di luar periode yang dipilih' } });
+      return;
+    }
+
     const systemBalance = await computeSystemBalance(pool, bankAccount.account_id, period.end_date);
     const bankBalance = Number(statement.closing_balance);
     const difference = bankBalance - systemBalance;
@@ -426,9 +439,9 @@ router.post('/:id/auto-match', requireFinancePermission('edit'), async (req: Aut
     const rRes = await client.query('SELECT * FROM finance.reconciliations WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const session = rRes.rows[0];
     if (!session) { await client.query('ROLLBACK'); res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Sesi rekonsiliasi tidak ditemukan' } }); return; }
-    if (session.status === 'APPROVED' || session.status === 'CANCELLED') {
+    if (session.status !== 'DRAFT' && session.status !== 'IN_PROGRESS') {
       await client.query('ROLLBACK');
-      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah final — tidak bisa dicocokkan lagi' } });
+      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah diselesaikan/final — tidak bisa dicocokkan lagi (batalkan sesi dan buat ulang kalau ada yang perlu dikoreksi)' } });
       return;
     }
     const statementRes = await client.query('SELECT * FROM finance.bank_statements WHERE id = $1', [session.statement_id]);
@@ -526,9 +539,9 @@ router.post('/:id/matches', requireFinancePermission('edit'), async (req: AuthRe
     const rRes = await client.query('SELECT * FROM finance.reconciliations WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const session = rRes.rows[0];
     if (!session) { await client.query('ROLLBACK'); res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Sesi rekonsiliasi tidak ditemukan' } }); return; }
-    if (session.status === 'APPROVED' || session.status === 'CANCELLED') {
+    if (session.status !== 'DRAFT' && session.status !== 'IN_PROGRESS') {
       await client.query('ROLLBACK');
-      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah final — tidak bisa dicocokkan lagi' } });
+      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah diselesaikan/final — tidak bisa dicocokkan lagi (batalkan sesi dan buat ulang kalau ada yang perlu dikoreksi)' } });
       return;
     }
     // Fase B: kunci baris rekening koran DAN baris transaksi (FOR UPDATE)
@@ -624,9 +637,9 @@ router.delete('/:id/matches/:matchId', requireFinancePermission('edit'), async (
     const rRes = await client.query('SELECT * FROM finance.reconciliations WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const session = rRes.rows[0];
     if (!session) { await client.query('ROLLBACK'); res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Sesi rekonsiliasi tidak ditemukan' } }); return; }
-    if (session.status === 'APPROVED' || session.status === 'CANCELLED') {
+    if (session.status !== 'DRAFT' && session.status !== 'IN_PROGRESS') {
       await client.query('ROLLBACK');
-      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah final — tidak bisa diubah lagi' } });
+      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah diselesaikan/final — tidak bisa diubah lagi (batalkan sesi dan buat ulang kalau ada yang perlu dikoreksi)' } });
       return;
     }
     const matchRes = await client.query('SELECT * FROM finance.reconciliation_matches WHERE id = $1 AND reconciliation_id = $2', [req.params.matchId, req.params.id]);
@@ -690,9 +703,9 @@ router.post('/:id/statement-lines/:lineId/create-adjustment', requireReconciliat
     const rRes = await client.query('SELECT * FROM finance.reconciliations WHERE id = $1 AND organization_id = $2 FOR UPDATE', [req.params.id, FINANCE_ORG]);
     const session = rRes.rows[0];
     if (!session) { await client.query('ROLLBACK'); res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Sesi rekonsiliasi tidak ditemukan' } }); return; }
-    if (session.status === 'APPROVED' || session.status === 'CANCELLED') {
+    if (session.status !== 'DRAFT' && session.status !== 'IN_PROGRESS') {
       await client.query('ROLLBACK');
-      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah final — tidak bisa membuat penyesuaian baru' } });
+      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi ini sudah diselesaikan/final — tidak bisa membuat penyesuaian baru' } });
       return;
     }
     const lineRes = await client.query('SELECT * FROM finance.bank_statement_lines WHERE id = $1 AND statement_id = $2 FOR UPDATE', [req.params.lineId, session.statement_id]);
@@ -727,8 +740,28 @@ router.post('/:id/statement-lines/:lineId/create-adjustment', requireReconciliat
     const fiscalYear = fyRes.rows[0];
     if (!fiscalYear) { await client.query('ROLLBACK'); res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Tahun Fiskal tidak ditemukan' } }); return; }
 
+    // Idempoten: satu baris rekening koran hanya boleh punya SATU transaksi penyesuaian aktif
+    // (klik ganda / retry sebelumnya membuat dua voucher beban dan biaya tercatat dobel).
+    const dup = await client.query(
+      `SELECT v.voucher_number FROM finance.transactions t JOIN finance.vouchers v ON v.id = t.voucher_id
+       WHERE t.source_statement_line_id = $1 AND t.status NOT IN ('CANCELLED','REVERSED') LIMIT 1`,
+      [line.id]
+    );
+    if (dup.rows.length > 0) {
+      await client.query('ROLLBACK');
+      res.status(409).json({ success: false, error: { code: 'ALREADY_EXISTS', message: `Baris ini sudah punya transaksi penyesuaian aktif (${dup.rows[0].voucher_number}) — selesaikan atau batalkan transaksi itu dulu` } });
+      return;
+    }
     const isBankIn = Number(line.credit) > 0;
-    const amount = isBankIn ? Number(line.credit) : Number(line.debit);
+    // Jumlah = SISA yang belum cocok (baris PARTIAL tidak boleh disesuaikan sebesar nilai penuh).
+    const matchedRes = await client.query('SELECT COALESCE(SUM(matched_amount),0) AS total FROM finance.reconciliation_matches WHERE statement_line_id = $1', [line.id]);
+    const lineFull = isBankIn ? Number(line.credit) : Number(line.debit);
+    const amount = Math.round((lineFull - Number(matchedRes.rows[0].total)) * 100) / 100;
+    if (amount <= 0) {
+      await client.query('ROLLBACK');
+      res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Baris ini sudah cocok sepenuhnya' } });
+      return;
+    }
     const voucherTypeCode = isBankIn ? 'BBM' : 'BBK';
     const vtRes = await client.query(
       'SELECT * FROM finance.voucher_types WHERE organization_id = $1 AND code = $2 AND is_active = TRUE',
@@ -760,9 +793,9 @@ router.post('/:id/statement-lines/:lineId/create-adjustment', requireReconciliat
 
     const txRes = await client.query(
       `INSERT INTO finance.transactions
-        (organization_id, voucher_id, fiscal_year_id, period_id, transaction_type, transaction_date, description, total_debit, total_credit, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9) RETURNING *`,
-      [FINANCE_ORG, voucher.id, period.fiscal_year_id, period.id, voucherType.transaction_type, line.transaction_date, desc, amount, req.user!.userId]
+        (organization_id, voucher_id, fiscal_year_id, period_id, transaction_type, transaction_date, description, total_debit, total_credit, created_by, source_statement_line_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,$10) RETURNING *`,
+      [FINANCE_ORG, voucher.id, period.fiscal_year_id, period.id, voucherType.transaction_type, line.transaction_date, desc, amount, req.user!.userId, line.id]
     );
     const tx = txRes.rows[0];
 
@@ -790,9 +823,9 @@ router.post('/:id/statement-lines/:lineId/create-adjustment', requireReconciliat
       );
     }
 
-    await recordFinanceAudit(req, 'Dibuat (Penyesuaian Rekonsiliasi)', 'FinanceTransaction', tx.id, voucherNumber, `Draft transaksi penyesuaian ${voucherNumber} dibuat dari baris rekening koran (${map_key}) pada sesi rekonsiliasi`, 'sensitive');
-
     await client.query('COMMIT');
+    // Audit ditulis SESUDAH commit: kalau commit gagal tidak ada jejak untuk transaksi yang tidak pernah ada.
+    await recordFinanceAudit(req, 'Dibuat (Penyesuaian Rekonsiliasi)', 'FinanceTransaction', tx.id, voucherNumber, `Draft transaksi penyesuaian ${voucherNumber} dibuat dari baris rekening koran (${map_key}) pada sesi rekonsiliasi`, 'sensitive');
     logger.info('Reconciliation adjustment transaction created', { user: req.user?.username, reconciliationId: session.id, statementLineId: line.id, transactionId: tx.id, voucherNumber });
     res.status(201).json({ success: true, data: { transactionId: tx.id, voucherNumber } });
   } catch (err: any) {
@@ -867,6 +900,17 @@ router.put('/:id/approve', requireFinancePermission('approve'), async (req: Auth
       res.status(403).json({ success: false, error: { code: 'SEGREGATION_OF_DUTIES', message: 'Orang yang menyelesaikan sesi tidak bisa menyetujui sesinya sendiri — perlu orang lain (segregation of duties)' } });
       return;
     }
+    // Cek ulang keseimbangan saat persetujuan: kondisi data bisa berubah sejak sesi diselesaikan
+    // (mis. transaksi dibalik, atau match diubah di versi lama). Jangan menyetujui selisih yang tidak nol.
+    const detail = await loadSessionDetail(client as any, session.id);
+    if (!detail || !detail.balanced) {
+      await client.query('ROLLBACK');
+      res.status(400).json({
+        success: false,
+        error: { code: 'NOT_BALANCED', message: `Selisih rekonsiliasi saat ini belum nol (Rp ${Number(detail?.adjustedDifference ?? 0).toLocaleString('id-ID')}) — sesi tidak bisa disetujui. Batalkan sesi dan buat ulang.` },
+      });
+      return;
+    }
     const result = await client.query(
       `UPDATE finance.reconciliations SET status = 'APPROVED', approved_at = NOW(), approved_by = $2
        WHERE id = $1 RETURNING *`,
@@ -898,6 +942,15 @@ router.put('/:id/cancel', requireFinancePermission('edit'), async (req: AuthRequ
       res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Sesi yang sudah disetujui tidak bisa dibatalkan' } });
       return;
     }
+    // Bersihkan match sesi ini + kembalikan baris rekening koran ke UNMATCHED. Tanpa ini baris
+    // tetap MATCHED/PARTIAL dan transaksi yang pernah dicocokkan tidak muncul lagi sebagai belum
+    // cocok di sesi baru untuk statement yang sama (query unmatched menjumlah match lintas sesi).
+    await client.query('DELETE FROM finance.reconciliation_matches WHERE reconciliation_id = $1', [session.id]);
+    await client.query(
+      `UPDATE finance.bank_statement_lines SET matching_status = 'UNMATCHED'
+       WHERE statement_id = $1 AND matching_status <> 'UNMATCHED'`,
+      [session.statement_id]
+    );
     const result = await client.query(
       `UPDATE finance.reconciliations SET status = 'CANCELLED', notes = COALESCE($2, notes) WHERE id = $1 RETURNING *`,
       [session.id, req.body?.reason || null]

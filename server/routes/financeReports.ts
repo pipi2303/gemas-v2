@@ -138,17 +138,22 @@ router.get('/activity-statement', async (req: AuthRequest, res: Response) => {
     const totalExpense = expense.reduce((s: number, r: any) => s + r.amount, 0);
 
     const byFundParams: any[] = [FINANCE_ORG, from, to];
+    let byFundFilter = '';
+    if (req.query.fundId) { byFundParams.push(req.query.fundId); byFundFilter = ` AND jl.fund_id = $${byFundParams.length}`; }
+    // LEFT JOIN: baris jurnal tanpa dana (fund_id opsional di POST /lines) tetap masuk total; tanpa ini
+    // rincian per dana + roll-up ISAK 35 lebih kecil dari Surplus/(Defisit) di atas.
     const byFundRes = await pool.query(
-      `SELECT f.id AS fund_id, f.code, f.name, f.restriction_type,
+      `SELECT f.id AS fund_id, COALESCE(f.code, '-') AS code, COALESCE(f.name, 'Tanpa Dana (belum dikelompokkan)') AS name,
+         COALESCE(f.restriction_type::text, 'UNRESTRICTED') AS restriction_type, (f.id IS NULL) AS unassigned,
          COALESCE(SUM(CASE WHEN a.account_type = 'REVENUE' THEN jl.credit - jl.debit ELSE 0 END),0) AS revenue,
          COALESCE(SUM(CASE WHEN a.account_type = 'EXPENSE' THEN jl.debit - jl.credit ELSE 0 END),0) AS expense
        FROM finance.journal_lines jl
        JOIN finance.journals j ON j.id = jl.journal_id
        JOIN finance.accounts a ON a.id = jl.account_id
-       JOIN finance.funds f ON f.id = jl.fund_id
-       WHERE j.organization_id = $1 AND j.journal_date BETWEEN $2 AND $3 AND a.account_type IN ('REVENUE','EXPENSE')
+       LEFT JOIN finance.funds f ON f.id = jl.fund_id
+       WHERE j.organization_id = $1 AND j.journal_date BETWEEN $2 AND $3 AND a.account_type IN ('REVENUE','EXPENSE')${byFundFilter}
        GROUP BY f.id, f.code, f.name, f.restriction_type
-       ORDER BY f.code ASC`,
+       ORDER BY (f.id IS NULL) ASC, f.code ASC`,
       byFundParams
     );
     const byFund = byFundRes.rows.map((r: any) => ({ ...r, revenue: Number(r.revenue), expense: Number(r.expense), net: Number(r.revenue) - Number(r.expense) }));
@@ -364,25 +369,35 @@ router.get('/cash-flow', async (req: AuthRequest, res: Response) => {
       );
       const netSurplus = Number(netSurplusRes.rows[0].revenue) - Number(netSurplusRes.rows[0].expense);
 
-      const [beginAsset, endAsset, beginLiab, endLiab] = await Promise.all([
+      const [beginAsset, endAsset, beginLiab, endLiab, beginFund, endFund] = await Promise.all([
         nonCashTypeBalanceAsOf(beginningDate, ['ASSET']),
         nonCashTypeBalanceAsOf(to, ['ASSET']),
         nonCashTypeBalanceAsOf(beginningDate, ['LIABILITY']),
         nonCashTypeBalanceAsOf(to, ['LIABILITY']),
+        nonCashTypeBalanceAsOf(beginningDate, ['FUND_BALANCE']),
+        nonCashTypeBalanceAsOf(to, ['FUND_BALANCE']),
       ]);
-      const nonCashAssetChange = endAsset - beginAsset; // naik = kas "tertahan" di aset non-kas
-      const liabilityChange = endLiab - beginLiab; // naik = sumber kas tambahan
+      // nonCashTypeBalanceAsOf = opening + SUM(debit - kredit) (tanda debit-positif untuk SEMUA tipe).
+      const nonCashAssetChange = endAsset - beginAsset;            // kenaikan Aset non-kas (debit-positif)
+      const liabFundChange = -((endLiab - beginLiab) + (endFund - beginFund)); // kenaikan Kewajiban + Saldo Dana (kredit-positif)
+      // Perubahan Aset non-kas yang SUDAH tercermin sebagai arus kas Investasi (totalInvesting) dan
+      // perubahan Kewajiban/Saldo Dana yang SUDAH tercermin sebagai arus kas Pendanaan (totalFinancing)
+      // tidak boleh dihitung lagi di Operasi -- kalau tidak, pembelian aset tunai terhitung dua kali dan
+      // kenaikan kewajiban tanda-nya terbalik. Sisanya (mis. kapitalisasi aset tanpa kas, penyusutan,
+      // piutang/utang) adalah penyesuaian Operasi yang sebenarnya.
+      const assetAdjustment = -(nonCashAssetChange + totalInvesting);
+      const liabFundAdjustment = liabFundChange - totalFinancing;
 
       operatingLines = [
         { name: 'Surplus/(Defisit) Bersih periode berjalan', amount: netSurplus },
       ];
-      if (Math.abs(nonCashAssetChange) > 0.005) {
-        operatingLines.push({ name: 'Penyesuaian: (Kenaikan)/Penurunan Aset non-Kas', amount: -nonCashAssetChange });
+      if (Math.abs(assetAdjustment) > 0.005) {
+        operatingLines.push({ name: 'Penyesuaian: (Kenaikan)/Penurunan Aset non-Kas di luar Investasi', amount: assetAdjustment });
       }
-      if (Math.abs(liabilityChange) > 0.005) {
-        operatingLines.push({ name: 'Penyesuaian: Kenaikan/(Penurunan) Kewajiban', amount: liabilityChange });
+      if (Math.abs(liabFundAdjustment) > 0.005) {
+        operatingLines.push({ name: 'Penyesuaian: Kenaikan/(Penurunan) Kewajiban & Saldo Dana di luar Pendanaan', amount: liabFundAdjustment });
       }
-      totalOperating = netSurplus - nonCashAssetChange + liabilityChange;
+      totalOperating = netSurplus + assetAdjustment + liabFundAdjustment;
     } else {
       operatingLines = toLines(buckets.operating);
       totalOperating = operatingLines.reduce((s, l) => s + l.amount, 0);

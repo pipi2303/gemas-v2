@@ -14,6 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { getTestApp, authHeader, uniqueCode, findAuditEntry } from './helpers.js';
 import { getPool } from '../lib/db.js';
+import { jakartaDateString } from '../lib/financeAssetIntegration.js';
 
 const ORG = 'gpib-bahtera-kasih';
 
@@ -44,7 +45,7 @@ async function depLog(id: string) {
 }
 
 async function ensureOpenPeriodForToday(app: any, admin: string) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jakartaDateString();
   const q = await getPool().query(
     `SELECT 1 FROM finance.periods WHERE start_date <= $1 AND end_date >= $1 AND status = 'OPEN'`,
     [today]

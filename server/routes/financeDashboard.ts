@@ -56,6 +56,11 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     for (const r of sumsRes.rows) sumsByAccount.set(r.account_id, { debit: Number(r.total_debit), credit: Number(r.total_credit) });
     const balanceByAccount = new Map<string, number>();
     let totalAssets = 0, totalLiabilities = 0, totalFundBalanceRaw = 0;
+    // Surplus KUMULATIF sejak awal (sama seperti Neraca, GET /reports/balance-sheet): sistem belum
+    // punya jurnal penutup akhir tahun, jadi surplus tahun-tahun lalu tidak pernah dipindah ke Saldo
+    // Dana. Memakai surplus tahun fiskal ini saja membuat Saldo Dana Efektif dashboard berbeda dari
+    // Neraca (dan Aset != Kewajiban + Dana) mulai tahun fiskal kedua.
+    let cumulativeNetSurplus = 0;
     for (const a of acctRes.rows) {
       const s = sumsByAccount.get(a.id) || { debit: 0, credit: 0 };
       const net = a.normal_balance === 'DEBIT' ? s.debit - s.credit : s.credit - s.debit;
@@ -64,6 +69,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       if (a.account_type === 'ASSET') totalAssets += balance;
       else if (a.account_type === 'LIABILITY') totalLiabilities += balance;
       else if (a.account_type === 'FUND_BALANCE') totalFundBalanceRaw += balance;
+      else if (a.account_type === 'REVENUE') cumulativeNetSurplus += balance;
+      else if (a.account_type === 'EXPENSE') cumulativeNetSurplus -= balance;
     }
 
     // ── Pendapatan/Beban year-to-date (awal Tahun Fiskal s/d asOfDate) ──────────
@@ -82,7 +89,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       if (r.account_type === 'EXPENSE') ytdExpense = Number(r.total_debit) - Number(r.total_credit);
     }
     const ytdNetSurplus = ytdRevenue - ytdExpense;
-    const totalFundBalanceEffective = totalFundBalanceRaw + ytdNetSurplus;
+    const totalFundBalanceEffective = totalFundBalanceRaw + cumulativeNetSurplus;
 
     // ── Tren bulanan (per Periode di Tahun Fiskal ini) ──────────────────────────
     const trendRes = await pool.query(
