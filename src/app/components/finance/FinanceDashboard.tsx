@@ -49,11 +49,7 @@ import {
   Cell,
 } from 'recharts';
 import { FinancePageHeader } from './FinancePageHeader';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
+import { formatRp } from '../../utils/format';
 
 function formatRpShort(n: unknown) {
   const v = Number(n ?? 0);

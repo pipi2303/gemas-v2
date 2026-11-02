@@ -3,11 +3,7 @@ import { api } from '../../../lib/apiClient';
 import { toast } from 'sonner';
 import { ArrowLeft, BookOpen, Loader2, ScrollText, Scale } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
+import { formatRp } from '../../utils/format';
 
 interface PageMeta { total: number; page: number; pageSize: number; totalPages: number; totalDebit?: number; totalCredit?: number }
 

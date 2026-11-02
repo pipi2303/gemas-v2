@@ -19,13 +19,9 @@ import { toast } from 'sonner';
 import { ArrowLeft, Inbox, Loader2, ShieldCheck, CheckCircle2, Landmark } from 'lucide-react';
 import { TransactionDetail, Lookups } from './FinanceTransaction';
 import { FinancePageHeader } from './FinancePageHeader';
+import { formatRp } from '../../utils/format';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
 
 interface PageMeta { total: number; page: number; pageSize: number; totalPages: number }
 

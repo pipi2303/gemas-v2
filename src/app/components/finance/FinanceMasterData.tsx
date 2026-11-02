@@ -10,15 +10,11 @@ import {
 import { FinancePageHeader } from './FinancePageHeader';
 import { AssetAccountingModeCard } from './AssetAccountingModeCard';
 import type { MasterDataCategory } from '../../types';
+import { formatRp } from '../../utils/format';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
-
 function labelFor(options: { value: string; label: string }[], value: unknown): string {
   return options.find(o => o.value === value)?.label ?? (value ? String(value) : '—');
 }

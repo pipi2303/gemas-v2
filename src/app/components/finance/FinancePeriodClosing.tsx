@@ -15,13 +15,9 @@ import { api } from '../../../lib/apiClient';
 import { toast } from 'sonner';
 import { CalendarCheck, Loader2, CheckCircle2, XCircle, Lock, LockOpen, X } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
+import { formatRp } from '../../utils/format';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
 
 interface ApiResponse<T> {
   success: boolean;

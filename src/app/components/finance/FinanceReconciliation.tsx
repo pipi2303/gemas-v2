@@ -17,13 +17,9 @@ import {
   Link2, Unlink, RefreshCw, Ban, FileText,
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
+import { formatRp } from '../../utils/format';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
 
 interface PageMeta { total: number; page: number; pageSize: number; totalPages: number }
 

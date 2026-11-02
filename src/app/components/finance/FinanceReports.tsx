@@ -13,11 +13,7 @@ import { FileBarChart, Loader2, Scale, TrendingUp, PieChart, Wallet, FileDown, F
 import { FinancePageHeader } from './FinancePageHeader';
 import { exportFinanceReportPdf, exportFinanceReportExcel, type FinanceReportSection } from '../../utils/financeReportExport';
 import { useApp } from '../../context/AppContext';
-
-function formatRp(n: unknown) {
-  const v = Number(n ?? 0);
-  return `Rp ${v.toLocaleString('id-ID')}`;
-}
+import { formatRp } from '../../utils/format';
 
 interface ApiResponse<T> {
   success: boolean;
