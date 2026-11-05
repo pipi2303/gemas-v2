@@ -4,3 +4,9 @@ backups/
 .env
 .env.local
 *.log
+
+# laporan & backup dari migrate_members_v2.mjs (berisi data pribadi jemaat)
+laporan_update_v2_*/
+*.xlsx
+!public/**/*.xlsx
+backup_production_*.json

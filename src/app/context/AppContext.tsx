@@ -17,6 +17,7 @@ import {
   AuditDiffField, PendingLetterDraft, PendingMemberDraft, OrgLetterhead
 } from '../types';
 import { getDomainForEntityType, getAuditSeverity } from '../lib/auditUtils';
+import { createCrud, CrudOptions } from './crudFactory';
 import { DEFAULT_SEED_AUDIT_LOGS } from '../data/seedAuditLogs';
 import { DEFAULT_OFFICER_CATEGORIES, officerRecordToArray } from '../lib/worshipOfficers';
 
@@ -995,6 +996,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     apiSave('activityLogs', newLog.id, newLog);
   };
 
+  // Trio add/update/delete per koleksi dibangun dari satu pabrik (lihat crudFactory.ts).
+  const crud = <T extends { id: string }>(items: T[], setItems: React.Dispatch<React.SetStateAction<T[]>>, o: CrudOptions<T>) =>
+    createCrud(items, setItems, currentUser, logActivity, o);
+
   const ensureActivityLogsLoaded = useCallback(async () => {
     if (activityLogsLoaded) return;
     try {
@@ -1480,32 +1485,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addMinistry = (ministryData: Omit<Ministry, 'id'>) => {
-    const newMinistry: Ministry = { ...ministryData, id: `min${Date.now()}` };
-    setMinistries([...ministries, newMinistry]);
-    apiSave('ministries', newMinistry.id, newMinistry);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Ministry', entityId: newMinistry.id, entityName: newMinistry.name, details: `Pelayanan baru ditambahkan — ketua: ${newMinistry.leader}` });
-    }
-  };
-
-  const updateMinistry = (id: string, ministryData: Partial<Ministry>) => {
-    const min = ministries.find(m => m.id === id);
-    setMinistries(ministries.map(m => m.id === id ? { ...m, ...ministryData } : m));
-    if (min) apiSave('ministries', id, { ...min, ...ministryData });
-    if (currentUser && min) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Ministry', entityId: id, entityName: min.name, details: 'Data pelayanan diperbarui' });
-    }
-  };
-
-  const deleteMinistry = async (id: string) => {
-    const min = ministries.find(m => m.id === id);
-    await api.delete(`/api/data/ministries/${id}`);
-    setMinistries(ministries.filter(m => m.id !== id));
-    if (currentUser && min) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Ministry', entityId: id, entityName: min.name, details: 'Pelayanan dihapus' });
-    }
-  };
+  const { add: addMinistry, update: updateMinistry, remove: deleteMinistry } = crud<Ministry>(ministries, setMinistries, {
+    collection: 'ministries', idPrefix: 'min',
+    audit: { entityType: 'Ministry', nameOf: x => x.name,
+      add: x => `Pelayanan baru ditambahkan — ketua: ${x.leader}`,
+      update: (b, p) => 'Data pelayanan diperbarui',
+      remove: x => 'Pelayanan dihapus' },
+  });
 
   const addSectorTransfer = (data: Omit<SectorTransfer, 'id'>) => {
     const newT: SectorTransfer = { ...data, id: `st${Date.now()}` };
@@ -1544,70 +1530,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSectorTransfers(sectorTransfers.filter(t => t.id !== id));
   };
 
-  const addEvent = (eventData: Omit<Event, 'id'>) => {
-    const newEvent: Event = { ...eventData, id: `evt${Date.now()}` };
-    setEvents([...events, newEvent]);
-    apiSave('events', newEvent.id, newEvent);
-    
-    if (currentUser) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Menambahkan',
-        entityType: 'Event',
-        entityId: newEvent.id,
-        entityName: newEvent.title,
-        details: 'Event baru dibuat'
-      });
-    }
-  };
+  const { add: addEvent, update: updateEvent, remove: deleteEvent } = crud<Event>(events, setEvents, {
+    collection: 'events', idPrefix: 'evt',
+    audit: { entityType: 'Event', nameOf: x => x.title,
+      add: x => 'Event baru dibuat',
+      update: (b, p) => 'Data event diperbarui',
+      remove: x => 'Event dihapus' },
+  });
 
-  const updateEvent = (id: string, eventData: Partial<Event>) => {
-    const ev = events.find(e => e.id === id);
-    setEvents(events.map(e => e.id === id ? { ...e, ...eventData } : e));
-    if (ev) apiSave('events', id, { ...ev, ...eventData });
-    if (currentUser && ev) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Event', entityId: id, entityName: ev.title, details: 'Data event diperbarui' });
-    }
-  };
-
-  const deleteEvent = async (id: string) => {
-    const ev = events.find(e => e.id === id);
-    await api.delete(`/api/data/events/${id}`);
-    setEvents(events.filter(e => e.id !== id));
-    if (currentUser && ev) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Event', entityId: id, entityName: ev.title, details: 'Event dihapus' });
-    }
-  };
-
-  const addPrayerRequest = (requestData: Omit<PrayerRequest, 'id' | 'createdAt'>) => {
-    const newRequest: PrayerRequest = { ...requestData, id: `pr${Date.now()}`, createdAt: new Date().toISOString() };
-    setPrayerRequests([...prayerRequests, newRequest]);
-    apiSave('prayerRequests', newRequest.id, newRequest);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'PrayerRequest', entityId: newRequest.id, entityName: newRequest.category, details: `Permohonan doa baru — kategori: ${newRequest.category}` });
-    }
-  };
-
-  const updatePrayerRequest = (id: string, requestData: Partial<PrayerRequest>) => {
-    const pr = prayerRequests.find(r => r.id === id);
-    setPrayerRequests(prayerRequests.map(r => r.id === id ? { ...r, ...requestData } : r));
-    if (pr) apiSave('prayerRequests', id, { ...pr, ...requestData });
-    if (currentUser && pr) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'PrayerRequest', entityId: id, entityName: pr.category, details: `Status permohonan doa diperbarui — ${requestData.status || pr.status}` });
-    }
-  };
-
-  // Audit gap fix: fungsi ini sebelumnya tidak ada sama sekali -- padahal
-  // role Majelis per matrix default (CRD) sudah punya izin delete untuk
-  // modul Pelayanan Kasih & Komunikasi, cuma tidak ada cara memakainya
-  // sama sekali dari UI karena fungsinya memang belum pernah dibuat.
-  const deletePrayerRequest = async (id: string) => {
-    const existing = prayerRequests.find(r => r.id === id);
-    await api.delete(`/api/data/prayerRequests/${id}`);
-    setPrayerRequests(prev => prev.filter(r => r.id !== id));
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'PrayerRequest', entityId: id, entityName: existing.category, details: `Pokok doa dihapus` });
-  };
+  const { add: addPrayerRequest, update: updatePrayerRequest, remove: deletePrayerRequest } = crud<PrayerRequest>(prayerRequests, setPrayerRequests, {
+    collection: 'prayerRequests', idPrefix: 'pr', stamps: 'created',
+    audit: { entityType: 'PrayerRequest', nameOf: x => x.category,
+      add: x => `Permohonan doa baru — kategori: ${x.category}`,
+      update: (b, p) => `Status permohonan doa diperbarui — ${p.status || b.status}`,
+      remove: x => 'Pokok doa dihapus' },
+  });
 
   const addAttendance = (attendanceData: Omit<Attendance, 'id'>) => {
     const newAttendance: Attendance = { ...attendanceData, id: `att${Date.now()}` };
@@ -1654,59 +1591,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
-  const addAnnouncement = (announcementData: Omit<Announcement, 'id' | 'createdAt'>) => {
-    const newAnnouncement: Announcement = { ...announcementData, id: `ann${Date.now()}`, createdAt: new Date().toISOString() };
-    setAnnouncements([...announcements, newAnnouncement]);
-    apiSave('announcements', newAnnouncement.id, newAnnouncement);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Announcement', entityId: newAnnouncement.id, entityName: newAnnouncement.title, details: `Pengumuman baru — prioritas: ${newAnnouncement.priority}` });
-    }
-  };
+  const { add: addAnnouncement, update: updateAnnouncement, remove: deleteAnnouncement } = crud<Announcement>(announcements, setAnnouncements, {
+    collection: 'announcements', idPrefix: 'ann', stamps: 'created',
+    audit: { entityType: 'Announcement', nameOf: x => x.title,
+      add: x => `Pengumuman baru — prioritas: ${x.priority}`,
+      update: (b, p) => 'Pengumuman diperbarui',
+      remove: x => 'Pengumuman dihapus' },
+  });
 
-  const updateAnnouncement = (id: string, announcementData: Partial<Announcement>) => {
-    const ann = announcements.find(a => a.id === id);
-    setAnnouncements(announcements.map(a => a.id === id ? { ...a, ...announcementData } : a));
-    if (ann) apiSave('announcements', id, { ...ann, ...announcementData });
-    if (currentUser && ann) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Announcement', entityId: id, entityName: ann.title, details: 'Pengumuman diperbarui' });
-    }
-  };
-
-  const deleteAnnouncement = async (id: string) => {
-    const ann = announcements.find(a => a.id === id);
-    await api.delete(`/api/data/announcements/${id}`);
-    setAnnouncements(announcements.filter(a => a.id !== id));
-    if (currentUser && ann) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Announcement', entityId: id, entityName: ann.title, details: 'Pengumuman dihapus' });
-    }
-  };
-
-  const addMinistrySchedule = (scheduleData: Omit<MinistrySchedule, 'id'>) => {
-    const newSchedule: MinistrySchedule = { ...scheduleData, id: `sch${Date.now()}` };
-    setMinistrySchedules([...ministrySchedules, newSchedule]);
-    apiSave('ministrySchedules', newSchedule.id, newSchedule);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'MinistrySchedule', entityId: newSchedule.id, entityName: newSchedule.serviceType, details: `Jadwal pelayanan baru — ${newSchedule.date}` });
-    }
-  };
-
-  const updateMinistrySchedule = (id: string, scheduleData: Partial<MinistrySchedule>) => {
-    const sch = ministrySchedules.find(s => s.id === id);
-    setMinistrySchedules(ministrySchedules.map(s => s.id === id ? { ...s, ...scheduleData } : s));
-    if (sch) apiSave('ministrySchedules', id, { ...sch, ...scheduleData });
-    if (currentUser && sch) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'MinistrySchedule', entityId: id, entityName: sch.serviceType, details: `Jadwal pelayanan diperbarui — ${sch.date}` });
-    }
-  };
-
-  const deleteMinistrySchedule = async (id: string) => {
-    const sch = ministrySchedules.find(s => s.id === id);
-    await api.delete(`/api/data/ministrySchedules/${id}`);
-    setMinistrySchedules(ministrySchedules.filter(s => s.id !== id));
-    if (currentUser && sch) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'MinistrySchedule', entityId: id, entityName: sch.serviceType, details: `Jadwal pelayanan dihapus — ${sch.date}` });
-    }
-  };
+  const { add: addMinistrySchedule, update: updateMinistrySchedule, remove: deleteMinistrySchedule } = crud<MinistrySchedule>(ministrySchedules, setMinistrySchedules, {
+    collection: 'ministrySchedules', idPrefix: 'sch',
+    audit: { entityType: 'MinistrySchedule', nameOf: x => x.serviceType,
+      add: x => `Jadwal pelayanan baru — ${x.date}`,
+      update: (b, p) => `Jadwal pelayanan diperbarui — ${b.date}`,
+      remove: x => `Jadwal pelayanan dihapus — ${x.date}` },
+  });
 
   // Item 12 (QC 11 Sept 2026): saat sebuah Sakramen (Baptis/Sidi/Nikah) BARU dicatat
   // (bukan diedit) dan checkbox "Buat juga Jadwal Ibadah" di form dicentang, otomatis
@@ -1987,147 +1886,56 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // ── ServiceRequest CRUD ──────────────────────────────────────────────────────
-  const addServiceRequest = (data: Omit<ServiceRequest, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newReq: ServiceRequest = { ...data, id: `sr${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    setServiceRequests(prev => [...prev, newReq]);
-    apiSave('serviceRequests', newReq.id, newReq);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'ServiceRequest', entityId: newReq.id, entityName: newReq.requestedBy, details: `Permohonan layanan baru — ${newReq.type}` });
-    addNotification({
+  const { add: addServiceRequest, update: updateServiceRequest, remove: deleteServiceRequest } = crud<ServiceRequest>(serviceRequests, setServiceRequests, {
+    collection: 'serviceRequests', idPrefix: 'sr', stamps: 'both',
+    audit: { entityType: 'ServiceRequest', nameOf: x => x.requestedBy,
+      add: x => `Permohonan layanan baru — ${x.type}`,
+      update: (b, p) => `Permohonan layanan diperbarui — ${p.status ?? b.status}`,
+      remove: x => `Permohonan layanan dihapus — ${x.type}` },
+    afterAdd: x => addNotification({
       type: 'alert',
       title: 'Permohonan Pelayanan Baru',
-      message: `${newReq.requestedBy} mengajukan ${newReq.type} — menunggu tindak lanjut`,
+      message: `${x.requestedBy} mengajukan ${x.type} — menunggu tindak lanjut`,
       read: false,
       priority: 'high',
-    });
-  };
-
-  const updateServiceRequest = (id: string, data: Partial<ServiceRequest>) => {
-    const existing = serviceRequests.find(r => r.id === id);
-    const updated = existing ? { ...existing, ...data, updatedAt: new Date().toISOString() } : null;
-    setServiceRequests(prev => prev.map(r => r.id === id ? { ...r, ...data, updatedAt: new Date().toISOString() } : r));
-    if (updated) apiSave('serviceRequests', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'ServiceRequest', entityId: id, entityName: existing.requestedBy, details: `Permohonan layanan diperbarui — ${data.status ?? existing.status}` });
-  };
-
-  const deleteServiceRequest = async (id: string) => {
-    const existing = serviceRequests.find(r => r.id === id);
-    await api.delete(`/api/data/serviceRequests/${id}`);
-    setServiceRequests(prev => prev.filter(r => r.id !== id));
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'ServiceRequest', entityId: id, entityName: existing.requestedBy, details: `Permohonan layanan dihapus — ${existing.type}` });
-  };
+    }),
+  });
 
   // ── AidDistribution CRUD ─────────────────────────────────────────────────────
-  const addAidDistribution = (data: Omit<AidDistribution, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newAid: AidDistribution = { ...data, id: `aid${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    setAidDistributions(prev => [...prev, newAid]);
-    apiSave('aidDistributions', newAid.id, newAid);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'AidDistribution', entityId: newAid.id, amount: newAid.amount, entityName: newAid.recipientName, details: `Pengajuan bantuan baru — ${newAid.type}` });
-  };
-
-  // Status Distribusi Bantuan bisa berupa label Master Data yang sudah diedit
-  // admin (lihat komentar normStatusBantuan di AidDistribution.tsx) -- normalisasi
-  // ringan yang sama supaya pencatatan keuangan tidak diam-diam berhenti mendeteksi
-  // "Disalurkan" hanya karena labelnya diubah dari default.
-  const normAidStatus = (status?: string): string => {
-    const s = (status || '').toLowerCase();
-    if (s === 'disalurkan' || s.includes('salur')) return 'Disalurkan';
-    return status || '';
-  };
-
-  const updateAidDistribution = (id: string, data: Partial<AidDistribution>) => {
-    const existing = aidDistributions.find(a => a.id === id);
-    const updated = existing ? { ...existing, ...data, updatedAt: new Date().toISOString() } : null;
-    setAidDistributions(prev => prev.map(a => a.id === id ? { ...a, ...data, updatedAt: new Date().toISOString() } : a));
-    if (updated) apiSave('aidDistributions', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'AidDistribution', entityId: id, amount: data.amount ?? existing.amount, entityName: existing.recipientName, details: `Bantuan diperbarui — status: ${data.status ?? existing.status}` });
-
-    // Bug fix (QA pass 2026-09-20): dulu di sini ada "audit gap fix" yang
-    // mencoba mencatat setiap distribusi bantuan yang jadi "Disalurkan" sebagai
-    // entri financialRecords (jurnal transaksi keuangan lama). Tapi collection
-    // financialRecords sudah diblokir permanen di server sejak modul Finance
-    // klasik dipensiunkan (lihat blockDormantFinanceWrite di server/routes/data.ts)
-    // -- jadi panggilan itu SELALU gagal di server, hanya console.warn tanpa
-    // pernah terlihat, dan tidak pernah benar-benar tercatat. Dihapus karena
-    // tidak mungkin berhasil; distribusi bantuan tetap tercatat normal lewat
-    // modul Diakonia sendiri (aidDistributions), hanya tidak lagi dobel-catat
-    // ke jurnal Finance klasik yang sudah tidak aktif.
-  };
-
-  const deleteAidDistribution = async (id: string) => {
-    const existing = aidDistributions.find(a => a.id === id);
-    await api.delete(`/api/data/aidDistributions/${id}`);
-    setAidDistributions(prev => prev.filter(a => a.id !== id));
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'AidDistribution', entityId: id, amount: existing.amount, entityName: existing.recipientName, details: `Bantuan ${existing.type} dihapus` });
-  };
+  const { add: addAidDistribution, update: updateAidDistribution, remove: deleteAidDistribution } = crud<AidDistribution>(aidDistributions, setAidDistributions, {
+    collection: 'aidDistributions', idPrefix: 'aid', stamps: 'both',
+    audit: { entityType: 'AidDistribution', nameOf: x => x.recipientName, amountOf: x => x.amount,
+      add: x => `Pengajuan bantuan baru — ${x.type}`,
+      update: (b, p) => `Bantuan diperbarui — status: ${p.status ?? b.status}`,
+      remove: x => `Bantuan ${x.type} dihapus` },
+  });
 
   // ── Resource CRUD ────────────────────────────────────────────────────────────
-  const addResource = (data: Omit<Resource, 'id' | 'createdAt'>) => {
-    const newRes: Resource = { ...data, id: `res${Date.now()}`, createdAt: new Date().toISOString() };
-    setResources(prev => [...prev, newRes]);
-    apiSave('resources', newRes.id, newRes);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Resource', entityId: newRes.id, entityName: newRes.title, details: `Materi baru diupload — ${newRes.type}` });
-  };
-
-  const updateResource = (id: string, data: Partial<Resource>) => {
-    const existing = resources.find(r => r.id === id);
-    const updated = existing ? { ...existing, ...data } : null;
-    setResources(prev => prev.map(r => r.id === id ? { ...r, ...data } : r));
-    if (updated) apiSave('resources', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Resource', entityId: id, entityName: existing.title, details: `Materi diperbarui — ${existing.type}` });
-  };
-
-  const deleteResource = async (id: string) => {
-    const existing = resources.find(r => r.id === id);
-    await api.delete(`/api/data/resources/${id}`);
-    setResources(prev => prev.filter(r => r.id !== id));
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Resource', entityId: id, entityName: existing.title, details: `Materi ${existing.type} dihapus` });
-  };
+  const { add: addResource, update: updateResource, remove: deleteResource } = crud<Resource>(resources, setResources, {
+    collection: 'resources', idPrefix: 'res', stamps: 'created',
+    audit: { entityType: 'Resource', nameOf: x => x.title,
+      add: x => `Materi baru diupload — ${x.type}`,
+      update: (b, p) => `Materi diperbarui — ${b.type}`,
+      remove: x => `Materi ${x.type} dihapus` },
+  });
 
   // ── RoomBooking CRUD ─────────────────────────────────────────────────────────
-  const addRoomBooking = (data: Omit<RoomBooking, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newBooking: RoomBooking = { ...data, id: `rb${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    setRoomBookings(prev => [...prev, newBooking]);
-    apiSave('roomBookings', newBooking.id, newBooking);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'RoomBooking', entityId: newBooking.id, entityName: `${newBooking.roomName} — ${newBooking.bookedBy}`, details: `Peminjaman ruangan baru — ${newBooking.date}` });
-  };
-
-  const updateRoomBooking = (id: string, data: Partial<RoomBooking>) => {
-    const existing = roomBookings.find(b => b.id === id);
-    const updated = existing ? { ...existing, ...data, updatedAt: new Date().toISOString() } : null;
-    setRoomBookings(prev => prev.map(b => b.id === id ? { ...b, ...data, updatedAt: new Date().toISOString() } : b));
-    if (updated) apiSave('roomBookings', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'RoomBooking', entityId: id, entityName: `${existing.roomName} — ${existing.bookedBy}`, details: `Booking diperbarui — status: ${data.status ?? existing.status}` });
-  };
-
-  const deleteRoomBooking = async (id: string) => {
-    const existing = roomBookings.find(b => b.id === id);
-    await api.delete(`/api/data/roomBookings/${id}`);
-    setRoomBookings(prev => prev.filter(b => b.id !== id));
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'RoomBooking', entityId: id, entityName: `${existing.roomName} — ${existing.bookedBy}`, details: `Booking ${existing.date} dihapus` });
-  };
+  const { add: addRoomBooking, update: updateRoomBooking, remove: deleteRoomBooking } = crud<RoomBooking>(roomBookings, setRoomBookings, {
+    collection: 'roomBookings', idPrefix: 'rb', stamps: 'both',
+    audit: { entityType: 'RoomBooking', nameOf: x => `${x.roomName} — ${x.bookedBy}`,
+      add: x => `Peminjaman ruangan baru — ${x.date}`,
+      update: (b, p) => `Booking diperbarui — status: ${p.status ?? b.status}`,
+      remove: x => `Booking ${x.date} dihapus` },
+  });
 
   // ── Attestation CRUD ──────────────────────────────────────────────────────────
-  const addAttestation = (data: Omit<Attestation, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newAtt: Attestation = { ...data, id: `att${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    setAttestations(prev => [...prev, newAtt]);
-    apiSave('attestations', newAtt.id, newAtt);
-    if (currentUser) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Attestation', entityId: newAtt.id, entityName: newAtt.memberName, details: `Atestasi baru — ${newAtt.type}` });
-  };
-
-  const updateAttestation = (id: string, data: Partial<Attestation>) => {
-    const existing = attestations.find(a => a.id === id);
-    const updated = existing ? { ...existing, ...data, updatedAt: new Date().toISOString() } : null;
-    setAttestations(prev => prev.map(a => a.id === id ? { ...a, ...data, updatedAt: new Date().toISOString() } : a));
-    if (updated) apiSave('attestations', id, updated);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Attestation', entityId: id, entityName: existing.memberName, details: `Atestasi diperbarui — status: ${data.status ?? existing.status}` });
-  };
-
-  const deleteAttestation = (id: string) => {
-    const existing = attestations.find(a => a.id === id);
-    setAttestations(prev => prev.filter(a => a.id !== id));
-    apiRemove('attestations', id);
-    if (currentUser && existing) logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'Attestation', entityId: id, entityName: existing.memberName, details: `Atestasi ${existing.type} dihapus` });
-  };
+  const { add: addAttestation, update: updateAttestation, remove: deleteAttestation } = crud<Attestation>(attestations, setAttestations, {
+    collection: 'attestations', idPrefix: 'att', stamps: 'both', fireAndForgetDelete: true,
+    audit: { entityType: 'Attestation', nameOf: x => x.memberName,
+      add: x => `Atestasi baru — ${x.type}`,
+      update: (b, p) => `Atestasi diperbarui — status: ${p.status ?? b.status}`,
+      remove: x => `Atestasi ${x.type} dihapus` },
+  });
 
   // ── ChurchAsset CRUD ──────────────────────────────────────────────────────────
   const addChurchAsset = (data: Omit<ChurchAsset, 'id' | 'createdAt' | 'updatedAt'>): ChurchAsset => {
@@ -2208,46 +2016,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // ── LivestreamLink CRUD ───────────────────────────────────────────────────────
-  const addLivestreamLink = (data: Omit<LivestreamLink, 'id'>) => {
-    const newLink: LivestreamLink = { ...data, id: `ls${Date.now()}` };
-    setLivestreamLinks(prev => [...prev, newLink]);
-    apiSave('livestreamLinks', newLink.id, newLink);
-  };
-
-  const updateLivestreamLink = (id: string, data: Partial<LivestreamLink>) => {
-    setLivestreamLinks(prev => prev.map(l => {
-      if (l.id !== id) return l;
-      const updated = { ...l, ...data };
-      apiSave('livestreamLinks', id, updated);
-      return updated;
-    }));
-  };
-
-  const deleteLivestreamLink = async (id: string) => {
-    await api.delete(`/api/data/livestreamLinks/${id}`);
-    setLivestreamLinks(prev => prev.filter(l => l.id !== id));
-  };
+  const { add: addLivestreamLink, update: updateLivestreamLink, remove: deleteLivestreamLink } = crud<LivestreamLink>(livestreamLinks, setLivestreamLinks, {
+    collection: 'livestreamLinks', idPrefix: 'ls',
+  });
 
   // ── ReminderSetting CRUD ──────────────────────────────────────────────────────
-  const addReminderSetting = (data: Omit<ReminderSetting, 'id'>) => {
-    const newR: ReminderSetting = { ...data, id: `rs${Date.now()}` };
-    setReminderSettings(prev => [...prev, newR]);
-    apiSave('reminderSettings', newR.id, newR);
-  };
-
-  const updateReminderSetting = (id: string, data: Partial<ReminderSetting>) => {
-    setReminderSettings(prev => prev.map(r => {
-      if (r.id !== id) return r;
-      const updated = { ...r, ...data };
-      apiSave('reminderSettings', id, updated);
-      return updated;
-    }));
-  };
-
-  const deleteReminderSetting = async (id: string) => {
-    await api.delete(`/api/data/reminderSettings/${id}`);
-    setReminderSettings(prev => prev.filter(r => r.id !== id));
-  };
+  const { add: addReminderSetting, update: updateReminderSetting, remove: deleteReminderSetting } = crud<ReminderSetting>(reminderSettings, setReminderSettings, {
+    collection: 'reminderSettings', idPrefix: 'rs',
+  });
 
   // ── FiscalYearSetting CRUD ────────────────────────────────────────────────────
   const addFiscalYearSetting = (data: Omit<FiscalYearSetting, 'id'>) => {
@@ -2450,147 +2226,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // ── Warta CRUD ─────────────────────────────────────────────────────────────
-  const addWarta = (wartaData: Omit<Warta, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newWarta: Warta = {
-      ...wartaData,
-      id: `warta${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    setWartas([...wartas, newWarta]);
-    apiSave('wartas', newWarta.id, newWarta);
-    if (currentUser) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Menambahkan',
-        entityType: 'Warta',
-        entityId: newWarta.id,
-        entityName: newWarta.title,
-        details: 'E-Warta baru dibuat'
-      });
-    }
-  };
+  const { add: addWarta, update: updateWarta, remove: deleteWarta } = crud<Warta>(wartas, setWartas, {
+    collection: 'wartas', idPrefix: 'warta', stamps: 'both',
+    audit: { entityType: 'Warta', nameOf: x => x.title,
+      add: x => 'E-Warta baru dibuat',
+      update: (b, p) => 'E-Warta diperbarui',
+      remove: x => 'E-Warta dihapus dari sistem' },
+  });
 
-  const updateWarta = (id: string, wartaData: Partial<Warta>) => {
-    const warta = wartas.find(w => w.id === id);
-    setWartas(wartas.map(w => w.id === id ? { ...w, ...wartaData, updatedAt: new Date().toISOString() } : w));
-    if (warta) apiSave('wartas', id, { ...warta, ...wartaData, updatedAt: new Date().toISOString() });
-    if (currentUser && warta) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Mengubah',
-        entityType: 'Warta',
-        entityId: id,
-        entityName: warta.title,
-        details: 'E-Warta diperbarui'
-      });
-    }
-  };
+  const { add: addLiturgy, update: updateLiturgy, remove: deleteLiturgy } = crud<Liturgy>(liturgies, setLiturgies, {
+    collection: 'liturgies', idPrefix: 'lit', stamps: 'created', prepend: true,
+    audit: { entityType: 'Event', nameOf: x => x.theme,
+      add: x => 'Liturgi baru dibuat',
+      update: (b, p) => 'Liturgi diperbarui',
+      remove: x => 'Liturgi dihapus dari sistem' },
+  });
 
-  const deleteWarta = async (id: string) => {
-    const warta = wartas.find(w => w.id === id);
-    await api.delete(`/api/data/wartas/${id}`);
-    setWartas(wartas.filter(w => w.id !== id));
-    if (currentUser && warta) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Menghapus',
-        entityType: 'Warta',
-        entityId: id,
-        entityName: warta.title,
-        details: 'E-Warta dihapus dari sistem'
-      });
-    }
-  };
-
-  const addLiturgy = (liturgyData: Omit<Liturgy, 'id' | 'createdAt'>) => {
-    const newLiturgy: Liturgy = {
-      ...liturgyData,
-      id: `lit${Date.now()}`,
-      createdAt: new Date().toISOString()
-    };
-    setLiturgies(prev => [newLiturgy, ...prev]);
-    apiSave('liturgies', newLiturgy.id, newLiturgy);
-    if (currentUser) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Menambahkan',
-        entityType: 'Event',
-        entityId: newLiturgy.id,
-        entityName: newLiturgy.theme,
-        details: 'Liturgi baru dibuat'
-      });
-    }
-  };
-
-  const updateLiturgy = (id: string, liturgyData: Partial<Liturgy>) => {
-    const liturgy = liturgies.find(l => l.id === id);
-    setLiturgies(prev => prev.map(l => l.id === id ? { ...l, ...liturgyData } : l));
-    if (liturgy) apiSave('liturgies', id, { ...liturgy, ...liturgyData });
-    if (currentUser && liturgy) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Mengubah',
-        entityType: 'Event',
-        entityId: id,
-        entityName: liturgy.theme,
-        details: 'Liturgi diperbarui'
-      });
-    }
-  };
-
-  const deleteLiturgy = async (id: string) => {
-    const liturgy = liturgies.find(l => l.id === id);
-    await api.delete(`/api/data/liturgies/${id}`);
-    setLiturgies(prev => prev.filter(l => l.id !== id));
-    if (currentUser && liturgy) {
-      logActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Menghapus',
-        entityType: 'Event',
-        entityId: id,
-        entityName: liturgy.theme,
-        details: 'Liturgi dihapus dari sistem'
-      });
-    }
-  };
-
-  const addWorshipSchedule = (scheduleData: Omit<WorshipSchedule, 'id' | 'createdAt'>) => {
-    const newSchedule: WorshipSchedule = {
-      ...scheduleData,
-      id: `ws${Date.now()}`,
-      createdAt: new Date().toISOString()
-    };
-    setWorshipSchedules([...worshipSchedules, newSchedule]);
-    apiSave('worshipSchedules', newSchedule.id, newSchedule);
-    if (currentUser) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'WorshipSchedule', entityId: newSchedule.id, entityName: newSchedule.title, details: `Jadwal ibadah baru — ${newSchedule.date} ${newSchedule.time}` });
-    }
-  };
-
-  const updateWorshipSchedule = (id: string, scheduleData: Partial<WorshipSchedule>) => {
-    const ws = worshipSchedules.find(s => s.id === id);
-    setWorshipSchedules(worshipSchedules.map(s => s.id === id ? { ...s, ...scheduleData } : s));
-    if (ws) apiSave('worshipSchedules', id, { ...ws, ...scheduleData });
-    if (currentUser && ws) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'WorshipSchedule', entityId: id, entityName: ws.title, details: `Jadwal ibadah diperbarui — ${ws.date}` });
-    }
-  };
-
-  const deleteWorshipSchedule = async (id: string) => {
-    const ws = worshipSchedules.find(s => s.id === id);
-    await api.delete(`/api/data/worshipSchedules/${id}`);
-    setWorshipSchedules(worshipSchedules.filter(s => s.id !== id));
-    if (currentUser && ws) {
-      logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menghapus', entityType: 'WorshipSchedule', entityId: id, entityName: ws.title, details: `Jadwal ibadah dihapus — ${ws.date}` });
-    }
-  };
+  const { add: addWorshipSchedule, update: updateWorshipSchedule, remove: deleteWorshipSchedule } = crud<WorshipSchedule>(worshipSchedules, setWorshipSchedules, {
+    collection: 'worshipSchedules', idPrefix: 'ws', stamps: 'created',
+    audit: { entityType: 'WorshipSchedule', nameOf: x => x.title,
+      add: x => `Jadwal ibadah baru — ${x.date} ${x.time}`,
+      update: (b, p) => `Jadwal ibadah diperbarui — ${b.date}`,
+      remove: x => `Jadwal ibadah dihapus — ${x.date}` },
+  });
 
   const globalSearch = (query: string) => {
     const lowerQuery = query.toLowerCase();

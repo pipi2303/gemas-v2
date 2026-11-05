@@ -8,7 +8,7 @@ import { defineConfig } from 'vitest/config';
 // menimpa data satu sama lain.
 export default defineConfig({
   test: {
-    include: ['server/**/*.test.ts'],
+    include: ['server/**/*.test.ts', 'src/**/*.test.ts'],
     environment: 'node',
     fileParallelism: false,
     testTimeout: 20000,
