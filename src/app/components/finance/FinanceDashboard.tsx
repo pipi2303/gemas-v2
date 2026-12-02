@@ -50,6 +50,7 @@ import {
 } from 'recharts';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
 
 function formatRpShort(n: unknown) {
   const v = Number(n ?? 0);
@@ -779,21 +780,21 @@ export function FinanceDashboard({ onNavigate }: { onNavigate?: (page: string) =
                   <span className="text-xs text-slate-400">Satuan Mata Uang: Rupiah (IDR)</span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <LVTable className="w-full text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-                      <tr>
+                      <LVRow>
                         <th className="px-5 py-3">Periode</th>
                         <th className="px-5 py-3 text-right">Pendapatan</th>
                         <th className="px-5 py-3 text-right">Beban</th>
                         <th className="px-5 py-3 text-right">Surplus / (Defisit)</th>
                         <th className="px-5 py-3 text-center">Status</th>
-                      </tr>
+                      </LVRow>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <LVBody className="divide-y divide-slate-100">
                       {chartData.map((m: any, idx: number) => {
                         const isSurplus = m.Surplus >= 0;
                         return (
-                          <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                          <LVRow key={idx} className="hover:bg-slate-50/60 transition-colors">
                             <td className="px-5 py-3 font-semibold text-slate-800">{m.fullName}</td>
                             <td className="px-5 py-3 text-right font-medium text-emerald-700">{formatRp(m.Pendapatan)}</td>
                             <td className="px-5 py-3 text-right font-medium text-rose-700">{formatRp(m.Beban)}</td>
@@ -811,11 +812,11 @@ export function FinanceDashboard({ onNavigate }: { onNavigate?: (page: string) =
                                 </span>
                               )}
                             </td>
-                          </tr>
+                          </LVRow>
                         );
                       })}
-                    </tbody>
-                  </table>
+                    </LVBody>
+                  </LVTable>
                 </div>
               </div>
             </div>

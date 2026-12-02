@@ -22,6 +22,7 @@ import {
 import { api } from '../../lib/apiClient';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ── Absensi Kegiatan ─────────────────────────────────────────────────────────
 interface AbsensiRecord {
@@ -603,9 +604,9 @@ export function AttendanceStatsQR() {
               />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+              <LVTable className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
                 <thead style={{ background: '#f6f4f0' }}>
-                  <tr>
+                  <LVRow>
                     {[
                       { label: 'Kegiatan', col: 'kegiatan' },
                       { label: 'Tempat', col: 'tempat' },
@@ -618,11 +619,11 @@ export function AttendanceStatsQR() {
                         <ColResizeHandle onMouseDown={startResize(h.col)} />
                       </th>
                     ))}
-                  </tr>
+                  </LVRow>
                 </thead>
-                <tbody>
+                <LVBody>
                   {filteredMingguan.length === 0 ? (
-                    <tr><td colSpan={5} className="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada catatan untuk bulan ini</td></tr>
+                    <LVRow><td colSpan={5} className="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada catatan untuk bulan ini</td></LVRow>
                   ) : (() => {
                     const rowspans: Record<string, number> = {};
                     filteredMingguan.forEach(r => { rowspans[r.tanggal] = (rowspans[r.tanggal] || 0) + 1; });
@@ -631,7 +632,7 @@ export function AttendanceStatsQR() {
                       const isFirstOfDate = !rendered.has(r.tanggal);
                       if (isFirstOfDate) rendered.add(r.tanggal);
                       return (
-                        <tr key={r.id} className="hover:bg-[#f9fafb] transition-colors" style={{ borderTop: '1px solid #e5e7eb' }}>
+                        <LVRow key={r.id} className="hover:bg-[#f9fafb] transition-colors" style={{ borderTop: '1px solid #e5e7eb' }}>
                           <td className="px-5 py-4 text-base text-gray-800">{r.kegiatan}</td>
                           <td className="px-5 py-4 text-base text-gray-600">{r.tempat}</td>
                           {isFirstOfDate && (
@@ -663,12 +664,12 @@ export function AttendanceStatsQR() {
                               )}
                             </div>
                           </td>
-                        </tr>
+                        </LVRow>
                       );
                     });
                   })()}
-                </tbody>
-              </table>
+                </LVBody>
+              </LVTable>
             </div>
           </div>
 

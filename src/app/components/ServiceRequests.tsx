@@ -617,7 +617,7 @@ export function ServiceRequestsComponent({ onNavigate }: { onNavigate?: (page: s
 
       {/* Detail Dialog */}
       <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
-        <DialogContent className="sm:max-w-2xl p-0 gap-0 max-h-[90vh] flex flex-col">
+        <DialogContent variant="sheet" className="sm:max-w-2xl p-0 gap-0 max-h-[90vh] flex flex-col">
           {/* Header */}
           <div className="bg-white border-b border-gray-200 px-6 pt-6 pb-4 flex-shrink-0">
             <DialogHeader>

@@ -11,6 +11,7 @@ import { FinancePageHeader } from './FinancePageHeader';
 import { AssetAccountingModeCard } from './AssetAccountingModeCard';
 import type { MasterDataCategory } from '../../types';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable, useDismissOnOutside } from '../ui/list-view';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
@@ -578,28 +579,28 @@ function EntitySection({ config, canEdit, onMutated }: { config: EntityConfig; c
 
       {!loadError && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 {config.columns.map(c => <th key={c.key} className="px-4 py-2.5 font-medium whitespace-nowrap">{c.label}</th>)}
                 {canEdit && <th className="px-4 py-2.5 font-medium text-right">Aksi</th>}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {loading && (
-                <tr>
+                <LVRow>
                   <td colSpan={config.columns.length + 1} className="px-4 py-6 text-center text-slate-400">
                     <Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…
                   </td>
-                </tr>
+                </LVRow>
               )}
               {!loading && rows.length === 0 && (
-                <tr>
+                <LVRow>
                   <td colSpan={config.columns.length + 1} className="px-4 py-6 text-center text-slate-400">{config.emptyHint}</td>
-                </tr>
+                </LVRow>
               )}
               {!loading && rows.map(row => (
-                <tr key={row.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <LVRow key={row.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   {config.columns.map(c => (
                     <td key={c.key} className="px-4 py-2.5 text-slate-700 whitespace-nowrap">
                       {c.render ? c.render(row) : (row[c.key] ?? '—')}
@@ -615,10 +616,10 @@ function EntitySection({ config, canEdit, onMutated }: { config: EntityConfig; c
                       </button>
                     </td>
                   )}
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
       )}
 
@@ -744,6 +745,7 @@ function FiscalYearSection({ canEdit }: { canEdit: boolean }) {
   const [periodsByYear, setPeriodsByYear] = useState<Record<string, any[]>>({});
   const [periodsLoading, setPeriodsLoading] = useState<string | null>(null);
   const [settingCurrent, setSettingCurrent] = useState<string | null>(null);
+  useDismissOnOutside(!!expanded, `[data-lv-section="fy-${expanded}"]`, () => setExpanded(null));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -831,31 +833,31 @@ function FiscalYearSection({ canEdit }: { canEdit: boolean }) {
 
       {!loadError && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-4 py-2.5 font-medium w-6"></th>
                 <th className="px-4 py-2.5 font-medium">Kode</th>
                 <th className="px-4 py-2.5 font-medium">Nama</th>
                 <th className="px-4 py-2.5 font-medium">Periode</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
                 <th className="px-4 py-2.5 font-medium text-right">Aksi</th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {loading && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
               )}
               {!loading && years.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Belum ada Tahun Fiskal.</td></tr>
+                <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Belum ada Tahun Fiskal.</td></LVRow>
               )}
               {!loading && years.map(fy => (
                 <React.Fragment key={fy.id}>
-                  <tr className="border-b border-slate-50 hover:bg-slate-50/60">
+                  <LVRow data-lv-section={`fy-${fy.id}`} onClick={() => toggleExpand(fy)} className="border-b border-slate-50 hover:bg-slate-50/60">
                     <td className="px-4 py-2.5">
-                      <button onClick={() => toggleExpand(fy)} className="text-slate-400 hover:text-[#144f6b]">
+                      <span className="text-slate-400">
                         {expanded === fy.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                      </button>
+                      </span>
                     </td>
                     <td className="px-4 py-2.5 text-slate-700">{fy.code}</td>
                     <td className="px-4 py-2.5 text-slate-700">
@@ -879,9 +881,9 @@ function FiscalYearSection({ canEdit }: { canEdit: boolean }) {
                         </button>
                       )}
                     </td>
-                  </tr>
+                  </LVRow>
                   {expanded === fy.id && (
-                    <tr>
+                    <LVRow data-lv-section={`fy-${fy.id}`}>
                       <td colSpan={6} className="px-4 py-3 bg-slate-50/60">
                         {periodsLoading === fy.id ? (
                           <div className="text-xs text-slate-400 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Memuat periode…</div>
@@ -896,12 +898,12 @@ function FiscalYearSection({ canEdit }: { canEdit: boolean }) {
                           </div>
                         )}
                       </td>
-                    </tr>
+                    </LVRow>
                   )}
                 </React.Fragment>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
       )}
 
@@ -1100,9 +1102,9 @@ function QrisCodesSection({ canEdit }: { canEdit: boolean }) {
 
       {!loadError && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-4 py-2.5 font-medium">Gambar</th>
                 <th className="px-4 py-2.5 font-medium">Label</th>
                 <th className="px-4 py-2.5 font-medium">Kategori</th>
@@ -1110,17 +1112,17 @@ function QrisCodesSection({ canEdit }: { canEdit: boolean }) {
                 <th className="px-4 py-2.5 font-medium">Tampil?</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
                 {canEdit && <th className="px-4 py-2.5 font-medium text-right">Aksi</th>}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {loading && (
-                <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                <LVRow><td colSpan={7} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
               )}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400">Belum ada Kode QRIS. Tambahkan kode pertama untuk ditampilkan di Persembahan Digital/E-Warta.</td></tr>
+                <LVRow><td colSpan={7} className="px-4 py-6 text-center text-slate-400">Belum ada Kode QRIS. Tambahkan kode pertama untuk ditampilkan di Persembahan Digital/E-Warta.</td></LVRow>
               )}
               {!loading && rows.map(row => (
-                <tr key={row.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <LVRow key={row.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   <td className="px-4 py-2.5">
                     <img src={`data:${row.mime_type};base64,${row.image_data}`} alt={row.label} className="w-10 h-10 object-contain rounded border border-slate-200" />
                   </td>
@@ -1141,10 +1143,10 @@ function QrisCodesSection({ canEdit }: { canEdit: boolean }) {
                       )}
                     </td>
                   )}
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
       )}
 

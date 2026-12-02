@@ -17,6 +17,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const SACRAMENT_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   memberName: 200, type: 100, baptismDate: 140, baptismPlace: 160, minister: 150, certificateNumber: 140, status: 120,
@@ -602,7 +603,7 @@ function SacramentDocumentsModal({ item, label, onClose }: { item: any; label: s
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
+    <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
       <div className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'85vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         <div className="px-6 py-4 flex-shrink-0 border-b" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',borderColor:'#1e3a2a',cursor:'move'}} onMouseDown={onMouseDown}>
           <div className="flex items-center justify-between">
@@ -960,9 +961,9 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
       {/* Table */}
       <div className="rounded-2xl border bg-white overflow-hidden" style={{borderColor:'#e2e8f0'}}>
         <div className="overflow-x-auto">
-          <table className="w-full" style={{tableLayout:'fixed'}}>
+          <LVTable className="w-full" style={{tableLayout:'fixed'}}>
             <thead>
-              <tr style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
+              <LVRow style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
                 {tab==='baptism' && (
                   <>
                     {[{l:'Nama Jemaat',k:'memberName'},{l:'Tipe',k:'type'},{l:'Tanggal Baptis',k:'baptismDate'},{l:'Tempat',k:'baptismPlace'},{l:'Pendeta',k:'minister'},{l:'No. Surat',k:'certificateNumber'},{l:'Status',k:'status'}].map(h=>(
@@ -1005,13 +1006,13 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
                     </th>
                   </>
                 )}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {pageData.length===0 ? (
-                <tr><td colSpan={8} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Belum ada catatan {tc.label.toLowerCase()}</td></tr>
+                <LVRow><td colSpan={8} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Belum ada catatan {tc.label.toLowerCase()}</td></LVRow>
               ) : pageData.map((item:any)=>(
-                <tr 
+                <LVRow 
                   key={item.id} 
                   className="border-b hover:bg-[#f2f0ea] transition-colors cursor-pointer group" 
                   style={{borderColor:'#f8fafc'}}
@@ -1067,10 +1068,10 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
                       {canDelete && <button onClick={()=>setDeleteTarget(item)} data-tooltip="Hapus" className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"><Trash2 className="w-3.5 h-3.5 text-red-400"/></button>}
                     </div>
                   </td>
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
         {totalPages>1 && (
           <div className="flex items-center justify-between px-4 py-3 border-t" style={{borderColor:'#f1f5f9'}}>
@@ -1122,7 +1123,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
             })
           : kpiDetail.items;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
+          <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
             <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'85vh', transform:`translate(${offset2.x}px,${offset2.y}px)`}} onClick={e=>e.stopPropagation()}>
               {/* Header */}
               <div className="px-6 py-5 flex-shrink-0 flex items-center justify-between" style={{background:typeGradient,cursor:'move'}} onMouseDown={onMouseDown2}>

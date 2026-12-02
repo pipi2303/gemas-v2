@@ -3,14 +3,15 @@
 import * as React from "react";
 
 import { cn } from "./utils";
+import { LVTable, LVBody, LVRow } from "./list-view";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, ...props }: React.ComponentProps<"table"> & { lvPlain?: boolean }) {
   return (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >
-      <table
+      <LVTable
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
@@ -31,7 +32,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
 
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
-    <tbody
+    <LVBody
       data-slot="table-body"
       className={cn("[&_tr:last-child]:border-0", className)}
       {...props}
@@ -52,9 +53,9 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   );
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+function TableRow({ className, ...props }: React.ComponentProps<"tr"> & { lvStatic?: boolean }) {
   return (
-    <tr
+    <LVRow
       data-slot="table-row"
       className={cn(
         "hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors",

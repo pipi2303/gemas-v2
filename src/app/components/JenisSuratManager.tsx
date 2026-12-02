@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronRight, Plus, Pencil, Trash2, Check, X,
   ToggleLeft, ToggleRight, AlertTriangle,
 } from 'lucide-react';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ============================================================
 // JenisSuratManager — dipakai di Template Surat (jenis_surat_keluar)
@@ -38,7 +39,7 @@ function JenisSuratRow({
   };
 
   return (
-    <tr style={{ borderBottom: '1px solid #f1f5f9', opacity: item.isActive ? 1 : 0.55 }}>
+    <LVRow style={{ borderBottom: '1px solid #f1f5f9', opacity: item.isActive ? 1 : 0.55 }}>
       <td className="py-2 px-3" style={{ fontSize: '12px', color: '#94a3b8', width: 36 }}>{index}</td>
       <td className="py-2 px-3">
         {editing ? (
@@ -74,7 +75,7 @@ function JenisSuratRow({
           )}
         </div>
       </td>
-    </tr>
+    </LVRow>
   );
 }
 
@@ -186,15 +187,15 @@ export function JenisSuratManager({
 
       {expanded && (
         <div className="overflow-x-auto border-t" style={{ borderColor: '#e2e8f0' }}>
-          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+          <LVTable className="w-full" style={{ borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                 <th className="text-left py-2 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 36 }}>No</th>
                 <th className="text-left py-2 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Nama</th>
                 <th className="text-left py-2 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {items.map((item, idx) => (
                 <JenisSuratRow
                   key={item.id}
@@ -207,7 +208,7 @@ export function JenisSuratManager({
                 />
               ))}
               {adding && (
-                <tr style={{ borderBottom: '1px solid #f1f5f9', background: `${color}08` }}>
+                <LVRow style={{ borderBottom: '1px solid #f1f5f9', background: `${color}08` }}>
                   <td className="py-2 px-3"></td>
                   <td className="py-2 px-3">
                     <input
@@ -225,10 +226,10 @@ export function JenisSuratManager({
                       <button onClick={() => { setAdding(false); setNewLabel(''); }} className="p-1 rounded hover:bg-gray-100" title="Batal"><X className="w-3.5 h-3.5 text-gray-400" /></button>
                     </div>
                   </td>
-                </tr>
+                </LVRow>
               )}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
           {items.length === 0 && !adding && (
             <div className="w-full py-6 text-center" style={{ color: '#94a3b8', fontSize: '12.5px' }}>
               Belum ada data.{canEdit ? ' Klik "Tambah" untuk memulai.' : ''}

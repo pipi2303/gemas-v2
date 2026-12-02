@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, BookOpen, Loader2, ScrollText, Scale } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
 
 interface PageMeta { total: number; page: number; pageSize: number; totalPages: number; totalDebit?: number; totalCredit?: number }
 
@@ -152,9 +153,9 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm">
+        <LVTable className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+            <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
               <th className="px-4 py-2.5 font-medium">Tanggal</th>
               <th className="px-4 py-2.5 font-medium">No. Jurnal</th>
               <th className="px-4 py-2.5 font-medium">No. Voucher</th>
@@ -163,17 +164,17 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
               <th className="px-4 py-2.5 font-medium text-right">Debit</th>
               <th className="px-4 py-2.5 font-medium text-right">Kredit</th>
               {accountId && <th className="px-4 py-2.5 font-medium text-right">Saldo Berjalan</th>}
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
+          <LVBody>
             {loading && (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+              <LVRow><td colSpan={8} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
             )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">Belum ada jurnal terposting untuk filter ini.</td></tr>
+              <LVRow><td colSpan={8} className="px-4 py-6 text-center text-slate-400">Belum ada jurnal terposting untuk filter ini.</td></LVRow>
             )}
             {!loading && rows.map((e, idx) => (
-              <tr key={e.journal_line_id || e.id || `${e.journal_id || 'entry'}-${e.line_number ?? idx}-${idx}`} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+              <LVRow key={e.journal_line_id || e.id || `${e.journal_id || 'entry'}-${e.line_number ?? idx}-${idx}`} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                 <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{e.journal_date}</td>
                 <td className="px-4 py-2 text-slate-700 whitespace-nowrap">{e.journal_number}</td>
                 <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{e.voucher_number}</td>
@@ -182,20 +183,20 @@ function LedgerEntriesTab({ fiscalYearId, accounts }: { fiscalYearId: string; ac
                 <td className="px-4 py-2 text-right whitespace-nowrap">{Number(e.debit) > 0 ? formatRp(e.debit) : ''}</td>
                 <td className="px-4 py-2 text-right whitespace-nowrap">{Number(e.credit) > 0 ? formatRp(e.credit) : ''}</td>
                 {accountId && <td className="px-4 py-2 text-right whitespace-nowrap font-medium">{formatRp(e._running)}</td>}
-              </tr>
+              </LVRow>
             ))}
-          </tbody>
+          </LVBody>
           {!loading && rows.length > 0 && (
             <tfoot>
-              <tr className="border-t border-slate-200 font-medium text-slate-800">
+              <LVRow className="border-t border-slate-200 font-medium text-slate-800">
                 <td className="px-4 py-2" colSpan={accountId ? (accountId ? 4 : 5) : 5}>Total</td>
                 <td className="px-4 py-2 text-right">{formatRp(totalDebit)}</td>
                 <td className="px-4 py-2 text-right">{formatRp(totalCredit)}</td>
                 {accountId && <td />}
-              </tr>
+              </LVRow>
             </tfoot>
           )}
-        </table>
+        </LVTable>
         {entriesMeta && entriesMeta.page < entriesMeta.totalPages && (
           <div className="flex items-center justify-center py-3 border-t border-slate-100">
             <button onClick={loadMore} disabled={loadingMore}
@@ -251,47 +252,47 @@ function TrialBalanceTab({ fiscalYearId, periods }: { fiscalYearId: string; peri
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm">
+        <LVTable className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+            <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
               <th className="px-4 py-2.5 font-medium">Kode</th>
               <th className="px-4 py-2.5 font-medium">Nama Akun</th>
               <th className="px-4 py-2.5 font-medium text-right">Total Debit</th>
               <th className="px-4 py-2.5 font-medium text-right">Total Kredit</th>
               <th className="px-4 py-2.5 font-medium text-right">Saldo</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
+          <LVBody>
             {loading && (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+              <LVRow><td colSpan={5} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
             )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada jurnal terposting untuk Tahun Fiskal ini.</td></tr>
+              <LVRow><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada jurnal terposting untuk Tahun Fiskal ini.</td></LVRow>
             )}
             {!loading && rows.map((r, idx) => {
               const balance = r.normal_balance === 'DEBIT' ? Number(r.total_debit) - Number(r.total_credit) : Number(r.total_credit) - Number(r.total_debit);
               return (
-                <tr key={r.account_id || r.id || `${r.account_code || 'acc'}-${idx}`} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <LVRow key={r.account_id || r.id || `${r.account_code || 'acc'}-${idx}`} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{r.account_code}</td>
                   <td className="px-4 py-2 text-slate-700">{r.account_name}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">{formatRp(r.total_debit)}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">{formatRp(r.total_credit)}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap font-medium">{formatRp(balance)}</td>
-                </tr>
+                </LVRow>
               );
             })}
-          </tbody>
+          </LVBody>
           {!loading && rows.length > 0 && (
             <tfoot>
-              <tr className="border-t border-slate-200 font-medium text-slate-800">
+              <LVRow className="border-t border-slate-200 font-medium text-slate-800">
                 <td className="px-4 py-2" colSpan={2}>Total</td>
                 <td className="px-4 py-2 text-right">{formatRp(totalDebit)}</td>
                 <td className="px-4 py-2 text-right">{formatRp(totalCredit)}</td>
                 <td />
-              </tr>
+              </LVRow>
             </tfoot>
           )}
-        </table>
+        </LVTable>
       </div>
 
       {rows.length > 0 && (

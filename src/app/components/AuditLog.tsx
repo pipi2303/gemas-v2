@@ -42,6 +42,7 @@ import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
+import { LVBody, LVRow, LVTable, useDismissOnOutside } from './ui/list-view';
 
 export type AuditCategoryFilter = 'all' | 'role_access' | 'deletion' | 'financial_critical';
 
@@ -109,6 +110,7 @@ export function AuditLog({
   const [filterEntity, setFilterEntity] = useState<string>('all');
   const [filterTimeframe, setFilterTimeframe] = useState<string>('all');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  useDismissOnOutside(!!expandedLogId, `[data-lv-section="audit-${expandedLogId}"]`, () => setExpandedLogId(null));
   const [page, setPage] = useState(1);
   const PAGE_SIZE = limit && limit > 0 ? limit : 20;
   const [statsData, setStatsData] = useState<ActivityLogStats | null>(null);
@@ -473,6 +475,8 @@ export function AuditLog({
 
               return (
                 <div
+                  data-lv-section={`audit-${log.id}`}
+                  data-lv-active={isExpanded ? '' : undefined}
                   key={`${log.id}-${idx}`}
                   className={`transition-colors ${isExpanded ? 'bg-slate-50/90' : 'hover:bg-slate-50/50'}`}
                 >
@@ -596,17 +600,17 @@ export function AuditLog({
 
                           {hasDiff && (
                             <div className="rounded-lg border border-purple-200/80 bg-white overflow-hidden text-xs">
-                              <table className="w-full text-left">
+                              <LVTable className="w-full text-left">
                                 <thead className="bg-purple-100/50 border-b border-purple-200 text-[10.5px] font-semibold text-purple-900">
-                                  <tr>
+                                  <LVRow>
                                     <th className="p-2.5">Atribut</th>
                                     <th className="p-2.5 bg-rose-50/50 text-rose-900">Nilai Sebelumnya</th>
                                     <th className="p-2.5 bg-emerald-50/50 text-emerald-900">Nilai Ditetapkan</th>
-                                  </tr>
+                                  </LVRow>
                                 </thead>
-                                <tbody className="divide-y divide-purple-100">
+                                <LVBody className="divide-y divide-purple-100">
                                   {log.diff!.map((d, i) => (
-                                    <tr key={i} className="hover:bg-purple-50/30">
+                                    <LVRow key={i} className="hover:bg-purple-50/30">
                                       <td className="p-2.5 font-medium text-slate-800">
                                         {d.label || AUDIT_FIELD_LABELS[d.field] || d.field}
                                       </td>
@@ -616,10 +620,10 @@ export function AuditLog({
                                       <td className="p-2.5 font-mono text-[11px] text-emerald-700 bg-emerald-50/30 font-semibold">
                                         {d.newValue !== undefined && d.newValue !== null ? String(d.newValue) : '—'}
                                       </td>
-                                    </tr>
+                                    </LVRow>
                                   ))}
-                                </tbody>
-                              </table>
+                                </LVBody>
+                              </LVTable>
                             </div>
                           )}
                         </div>
@@ -671,17 +675,17 @@ export function AuditLog({
                         <div className="space-y-2 mb-4">
                           <p className="text-[11px] font-semibold text-slate-700">Rincian Nilai yang Dimodifikasi:</p>
                           <div className="rounded-lg border border-slate-200 overflow-hidden text-xs">
-                            <table className="w-full text-left">
+                            <LVTable className="w-full text-left">
                               <thead className="bg-slate-50 border-b border-slate-200 text-[10.5px] font-semibold text-slate-600">
-                                <tr>
+                                <LVRow>
                                   <th className="p-2.5">Atribut</th>
                                   <th className="p-2.5 bg-rose-50/50 text-rose-800">Sebelum</th>
                                   <th className="p-2.5 bg-emerald-50/50 text-emerald-800">Sesudah</th>
-                                </tr>
+                                </LVRow>
                               </thead>
-                              <tbody className="divide-y divide-slate-100">
+                              <LVBody className="divide-y divide-slate-100">
                                 {log.diff!.map((d, i) => (
-                                  <tr key={i} className="hover:bg-slate-50/50">
+                                  <LVRow key={i} className="hover:bg-slate-50/50">
                                     <td className="p-2.5 font-medium text-slate-800">{d.label || AUDIT_FIELD_LABELS[d.field] || d.field}</td>
                                     <td className="p-2.5 font-mono text-[11px] text-rose-700 bg-rose-50/30">
                                       {d.oldValue !== undefined && d.oldValue !== null ? String(d.oldValue) : '—'}
@@ -689,10 +693,10 @@ export function AuditLog({
                                     <td className="p-2.5 font-mono text-[11px] text-emerald-700 bg-emerald-50/30">
                                       {d.newValue !== undefined && d.newValue !== null ? String(d.newValue) : '—'}
                                     </td>
-                                  </tr>
+                                  </LVRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </LVBody>
+                            </LVTable>
                           </div>
                         </div>
                       )}

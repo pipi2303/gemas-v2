@@ -393,6 +393,13 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
   const sidebarWidth = !sidebarOpen ? '0px' : sidebarCollapsed ? '72px' : '260px';
   const mainMargin   = !sidebarOpen ? '0px' : sidebarCollapsed ? '72px' : '260px';
 
+  // Posisi SideSheet (muncul dari kiri area konten, di bawah header).
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--gs-content-left', mainMargin);
+    root.setProperty('--gs-content-top', '4rem');
+  }, [mainMargin]);
+
   const currentMeta = PAGE_LABELS[currentPage] || { title: 'Dashboard Utama', category: 'Utama' };
 
   return (

@@ -4,13 +4,15 @@ import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import { Card } from './ui/card';
 import {
-  Send, Plus, ArrowLeft, Loader2, Paperclip, Trash2, X, Save,
+  Send, Plus, ArrowLeft, Loader2, Paperclip, Trash2, X, Save, Pencil,
   CheckCircle2, RotateCcw, PenTool, Package, Archive, Download, Eye, FileText, Upload,
 } from 'lucide-react';
 import type {
   OutgoingLetter, OutgoingLetterAttachment, OutgoingLetterStatus,
   LetterTemplate, OrgLetterhead, SignatureAsset,
 } from '../types';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { SideSheet } from './ui/side-sheet';
 
 // ============================================================
 // Surat Keluar — Fase 2 (alur inti)
@@ -185,6 +187,9 @@ export function OutgoingLetters() {
   const jenisLabel = useCallback((id?: string) => jenisOptions.find(j => j.id === id)?.label || id || '-', [jenisOptions]);
 
   const [view, setView] = useState<'list' | 'edit'>('list');
+  // LIHAT → SideSheet (read-only) · EDIT → Modal. editSnapshot untuk batal edit.
+  const [editMode, setEditMode] = useState(false);
+  const [editSnapshot, setEditSnapshot] = useState<any>(null);
   const [letters, setLetters] = useState<OutgoingLetter[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<OutgoingLetterStatus | 'all'>('all');
@@ -268,18 +273,21 @@ export function OutgoingLetters() {
   }, []);
 
   const openNew = () => {
+    setEditMode(false);
     setCurrent(emptyDraft(currentUser?.id || ''));
     setAttachments([]);
     setView('edit');
   };
 
   const openExisting = (letter: OutgoingLetter) => {
+    setEditMode(false);
     setCurrent(letter);
     loadAttachments(letter.id);
     setView('edit');
   };
 
   const backToList = () => {
+    setEditMode(false);
     setCurrent(null);
     setView('list');
     loadList();
@@ -333,6 +341,7 @@ export function OutgoingLetters() {
       }
       toast.success('Draft surat disimpan');
       setCurrent(payload);
+      setEditMode(false);
       if (isNew) loadAttachments(id);
     } catch (err: any) {
       toast.error(err?.message || 'Gagal menyimpan draft');
@@ -460,8 +469,7 @@ export function OutgoingLetters() {
 
   const filteredLetters = statusFilter === 'all' ? letters : letters.filter(l => l.status === statusFilter);
 
-  if (view === 'list') {
-    return (
+  const listView = (
       <div className="space-y-5 pb-10">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -496,59 +504,60 @@ export function OutgoingLetters() {
           ) : filteredLetters.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">Belum ada surat pada kategori ini.</div>
           ) : (
-            <table className="w-full text-sm">
+            <LVTable className="w-full text-sm">
               <thead>
-                <tr style={{ background: '#f8fafc' }}>
+                <LVRow style={{ background: '#f8fafc' }}>
                   <th className="text-left px-4 py-2.5 font-semibold text-slate-600">No. Surat</th>
                   <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Perihal</th>
                   <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Penerima</th>
                   <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Jenis</th>
                   <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Status</th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {filteredLetters.map(l => (
-                  <tr key={l.id} className="border-t cursor-pointer hover:bg-slate-50" style={{ borderColor: '#e2e8f0' }} onClick={() => openExisting(l)}>
+                  <LVRow key={l.id} className="border-t cursor-pointer hover:bg-slate-50" style={{ borderColor: '#e2e8f0' }} onClick={() => openExisting(l)}>
                     <td className="px-4 py-2.5 font-mono text-xs text-slate-600">{l.letterNumber || '—'}</td>
                     <td className="px-4 py-2.5 font-medium text-slate-800">{l.subject}</td>
                     <td className="px-4 py-2.5 text-slate-600">{l.recipientName}</td>
                     <td className="px-4 py-2.5 text-slate-600">{jenisLabel(l.jenisSuratId)}</td>
                     <td className="px-4 py-2.5"><StatusBadge status={l.status} /></td>
-                  </tr>
+                  </LVRow>
                 ))}
-              </tbody>
-            </table>
+              </LVBody>
+            </LVTable>
           )}
         </Card>
       </div>
-    );
-  }
+  );
+  if (view === 'list') return listView;
 
   // ── View: editor / detail ──────────────────────────────────────────────
+  const formLocked = !isDraft || (!!current?.id && !editMode);
+  const inModal = !current?.id || editMode;
+  const startEdit = () => { setEditSnapshot(current); setEditMode(true); };
+  const cancelEdit = () => {
+    if (current?.id) { if (editSnapshot) setCurrent(editSnapshot); setEditMode(false); }
+    else backToList();
+  };
+
   return (
-    <div className="space-y-5 pb-10">
-      <div className="flex items-center gap-3">
-        <button onClick={backToList} className="p-2 rounded-lg hover:bg-slate-100"><ArrowLeft className="w-4 h-4 text-slate-500" /></button>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold flex items-center gap-2" style={{ color: '#1e293b' }}>
-            {current?.id ? (current.subject || '(Tanpa perihal)') : 'Surat Baru'}
-            <StatusBadge status={status} />
-          </h1>
-          {current?.letterNumber && <p className="text-xs font-mono text-slate-500">{current.letterNumber}</p>}
-        </div>
-      </div>
-
-      {current?.rejectReason && status === 'Draft' && (
-        <div className="text-xs px-3 py-2 rounded-lg" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca' }}>
-          Surat ini pernah dikembalikan. Alasan: {current.rejectReason}
-        </div>
-      )}
-
+    <>
+      {listView}
+      {inModal ? (
+        /* EDIT → Modal */
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,0.45)' }} onClick={cancelEdit}>
+          <div role="dialog" aria-modal="true" className="bg-slate-50 rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b bg-white sticky top-0 z-10" style={{ borderColor: '#e2e8f0' }}>
+              <h2 className="text-base font-bold" style={{ color: '#1e293b' }}>{current?.id ? 'Edit Draft Surat' : 'Surat Keluar Baru'}</h2>
+              <button onClick={cancelEdit} aria-label="Tutup"><X className="w-4 h-4 text-slate-400" /></button>
+            </div>
+            <div className="p-4">
       <Card className="p-5 space-y-4 max-w-3xl">
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Jenis Surat</label>
-            <select disabled={!isDraft} value={current?.jenisSuratId || ''}
+            <select disabled={formLocked} value={current?.jenisSuratId || ''}
               onChange={e => setCurrent(prev => prev && ({ ...prev, jenisSuratId: e.target.value }))}
               className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
               <option value="">— Pilih jenis surat —</option>
@@ -557,7 +566,7 @@ export function OutgoingLetters() {
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Tanggal Surat</label>
-            <input type="date" disabled={!isDraft} value={current?.letterDate || ''}
+            <input type="date" disabled={formLocked} value={current?.letterDate || ''}
               onChange={e => setCurrent(prev => prev && ({ ...prev, letterDate: e.target.value }))}
               className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
           </div>
@@ -578,19 +587,19 @@ export function OutgoingLetters() {
 
         <div>
           <label className="text-xs font-medium text-slate-600 block mb-1">Perihal</label>
-          <input disabled={!isDraft} value={current?.subject || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, subject: e.target.value }))}
+          <input disabled={formLocked} value={current?.subject || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, subject: e.target.value }))}
             className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Nama Penerima</label>
-            <input disabled={!isDraft} value={current?.recipientName || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientName: e.target.value }))}
+            <input disabled={formLocked} value={current?.recipientName || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientName: e.target.value }))}
               className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Institusi Penerima (opsional)</label>
-            <input disabled={!isDraft} value={current?.recipientInstitution || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientInstitution: e.target.value }))}
+            <input disabled={formLocked} value={current?.recipientInstitution || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientInstitution: e.target.value }))}
               className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
           </div>
         </div>
@@ -598,7 +607,7 @@ export function OutgoingLetters() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Jemaat Terkait (opsional)</label>
-            <select disabled={!isDraft} value={current?.memberId || ''}
+            <select disabled={formLocked} value={current?.memberId || ''}
               onChange={e => {
                 const memberId = e.target.value || undefined;
                 const member = members.find(m => m.id === memberId);
@@ -616,7 +625,7 @@ export function OutgoingLetters() {
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 block mb-1">Sektor (opsional)</label>
-            <select disabled={!isDraft} value={current?.sectorId || ''}
+            <select disabled={formLocked} value={current?.sectorId || ''}
               onChange={e => setCurrent(prev => prev && ({ ...prev, sectorId: e.target.value || undefined }))}
               className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
               <option value="">— Tidak per sektor —</option>
@@ -634,7 +643,7 @@ export function OutgoingLetters() {
             dirinya sendiri. */}
         <div>
           <label className="text-xs font-medium text-slate-600 block mb-1">Surat yang Digantikan/Direvisi (opsional)</label>
-          <select disabled={!isDraft} value={current?.replacesLetterId || ''}
+          <select disabled={formLocked} value={current?.replacesLetterId || ''}
             onChange={e => setCurrent(prev => prev && ({ ...prev, replacesLetterId: e.target.value || undefined }))}
             className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
             <option value="">— Bukan revisi/pengganti surat lain —</option>
@@ -649,11 +658,162 @@ export function OutgoingLetters() {
 
         <div>
           <label className="text-xs font-medium text-slate-600 block mb-1">Isi Surat</label>
-          <textarea disabled={!isDraft} rows={10} value={current?.body || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, body: e.target.value }))}
+          <textarea disabled={formLocked} rows={10} value={current?.body || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, body: e.target.value }))}
             className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
         </div>
 
-        {isDraft && (
+        {!formLocked && (
+          <div className="flex items-center gap-2 pt-2">
+            <button onClick={handleSaveDraft} disabled={saving} className="px-3.5 py-2 rounded-lg text-sm text-white flex items-center gap-1.5 disabled:opacity-60" style={{ background: '#0369a1' }}>
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} <Save className="w-3.5 h-3.5" /> Simpan Draft
+            </button>
+            {current?.id && (
+              <button onClick={handleDeleteDraft} className="px-3.5 py-2 rounded-lg text-sm text-red-600 border border-red-200 flex items-center gap-1.5">
+                <Trash2 className="w-3.5 h-3.5" /> Hapus Draft
+              </button>
+            )}
+          </div>
+        )}
+      </Card>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* LIHAT → SideSheet dari kiri */
+        <SideSheet bare width="lg" onClose={backToList}>
+          <div className="space-y-5 p-5">
+      <div className="flex items-center gap-3">
+        <button onClick={backToList} className="p-2 rounded-lg hover:bg-slate-100"><ArrowLeft className="w-4 h-4 text-slate-500" /></button>
+        <div className="flex-1">
+          <h1 className="text-lg font-bold flex items-center gap-2" style={{ color: '#1e293b' }}>
+            {current?.id ? (current.subject || '(Tanpa perihal)') : 'Surat Baru'}
+            <StatusBadge status={status} />
+          </h1>
+          {current?.letterNumber && <p className="text-xs font-mono text-slate-500">{current.letterNumber}</p>}
+        </div>
+        {current?.id && isDraft && (
+          <button onClick={startEdit} className="px-3 py-1.5 rounded-lg text-sm font-medium text-white flex items-center gap-1.5" style={{ background: '#0369a1' }}>
+            <Pencil className="w-3.5 h-3.5" /> Edit
+          </button>
+        )}
+      </div>
+
+      {current?.rejectReason && status === 'Draft' && (
+        <div className="text-xs px-3 py-2 rounded-lg" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca' }}>
+          Surat ini pernah dikembalikan. Alasan: {current.rejectReason}
+        </div>
+      )}
+
+      <Card className="p-5 space-y-4 max-w-3xl">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Jenis Surat</label>
+            <select disabled={formLocked} value={current?.jenisSuratId || ''}
+              onChange={e => setCurrent(prev => prev && ({ ...prev, jenisSuratId: e.target.value }))}
+              className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
+              <option value="">— Pilih jenis surat —</option>
+              {jenisOptions.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Tanggal Surat</label>
+            <input type="date" disabled={formLocked} value={current?.letterDate || ''}
+              onChange={e => setCurrent(prev => prev && ({ ...prev, letterDate: e.target.value }))}
+              className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
+          </div>
+        </div>
+
+        {isDraft && templates.filter(t => !current?.jenisSuratId || t.jenisSuratId === current.jenisSuratId).length > 0 && (
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Pakai Template</label>
+            <select value="" onChange={e => e.target.value && applyTemplate(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border text-sm bg-white" style={{ borderColor: '#e2e8f0' }}>
+              <option value="">— Sisipkan dari template (opsional) —</option>
+              {templates.filter(t => !current?.jenisSuratId || t.jenisSuratId === current.jenisSuratId).map(t => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div>
+          <label className="text-xs font-medium text-slate-600 block mb-1">Perihal</label>
+          <input disabled={formLocked} value={current?.subject || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, subject: e.target.value }))}
+            className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Nama Penerima</label>
+            <input disabled={formLocked} value={current?.recipientName || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientName: e.target.value }))}
+              className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Institusi Penerima (opsional)</label>
+            <input disabled={formLocked} value={current?.recipientInstitution || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, recipientInstitution: e.target.value }))}
+              className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Jemaat Terkait (opsional)</label>
+            <select disabled={formLocked} value={current?.memberId || ''}
+              onChange={e => {
+                const memberId = e.target.value || undefined;
+                const member = members.find(m => m.id === memberId);
+                setCurrent(prev => prev && ({
+                  ...prev,
+                  memberId,
+                  recipientName: (!prev.recipientName && member) ? member.fullName : prev.recipientName,
+                }));
+              }}
+              className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
+              <option value="">— Tidak terhubung ke jemaat tertentu —</option>
+              {members.map(m => <option key={m.id} value={m.id}>{m.fullName}</option>)}
+            </select>
+            <p className="text-[11px] text-slate-400 mt-1">Kalau dipilih, surat ini otomatis muncul di Dokumen Jemaat begitu diarsipkan.</p>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-600 block mb-1">Sektor (opsional)</label>
+            <select disabled={formLocked} value={current?.sectorId || ''}
+              onChange={e => setCurrent(prev => prev && ({ ...prev, sectorId: e.target.value || undefined }))}
+              className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
+              <option value="">— Tidak per sektor —</option>
+              {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {/* Audit gap fix: field replacesLetterId sudah lama ada di tipe
+            OutgoingLetter (untuk menandai surat ini revisi/pengganti surat
+            yang sudah ditandatangani) tapi belum pernah punya UI sama sekali.
+            Hanya bisa dipilih saat masih Draft, sama seperti field lain di
+            atas. Daftar pilihan dibatasi ke surat yang statusnya sudah lewat
+            tahap tandatangan (sudah punya letterNumber resmi) dan bukan
+            dirinya sendiri. */}
+        <div>
+          <label className="text-xs font-medium text-slate-600 block mb-1">Surat yang Digantikan/Direvisi (opsional)</label>
+          <select disabled={formLocked} value={current?.replacesLetterId || ''}
+            onChange={e => setCurrent(prev => prev && ({ ...prev, replacesLetterId: e.target.value || undefined }))}
+            className="w-full px-3 py-2 rounded-lg border text-sm bg-white disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }}>
+            <option value="">— Bukan revisi/pengganti surat lain —</option>
+            {letters
+              .filter(l => l.id !== current?.id && !!l.letterNumber)
+              .map(l => (
+                <option key={l.id} value={l.id}>{l.letterNumber} — {l.subject}</option>
+              ))}
+          </select>
+          <p className="text-[11px] text-slate-400 mt-1">Pilih kalau surat ini menggantikan/merevisi surat resmi yang sudah pernah ditandatangani sebelumnya.</p>
+        </div>
+
+        <div>
+          <label className="text-xs font-medium text-slate-600 block mb-1">Isi Surat</label>
+          <textarea disabled={formLocked} rows={10} value={current?.body || ''} onChange={e => setCurrent(prev => prev && ({ ...prev, body: e.target.value }))}
+            className="w-full px-3 py-2 rounded-lg border text-sm disabled:bg-slate-50" style={{ borderColor: '#e2e8f0' }} />
+        </div>
+
+        {!formLocked && (
           <div className="flex items-center gap-2 pt-2">
             <button onClick={handleSaveDraft} disabled={saving} className="px-3.5 py-2 rounded-lg text-sm text-white flex items-center gap-1.5 disabled:opacity-60" style={{ background: '#0369a1' }}>
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} <Save className="w-3.5 h-3.5" /> Simpan Draft
@@ -760,6 +920,9 @@ export function OutgoingLetters() {
         </div>
       )}
 
+          </div>
+        </SideSheet>
+      )}
       {reasonModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,0.45)' }} onClick={() => busyAction === null && setReasonModal(false)}>
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
@@ -834,6 +997,6 @@ export function OutgoingLetters() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

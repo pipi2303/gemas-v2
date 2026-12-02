@@ -22,6 +22,7 @@ import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
 import { liveAge } from '../../lib/age';
 import { pdfHBarChart, pdfGroupedVBarChart, pdfDonutChart } from '../utils/pdfCharts';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const COLORS = ['#1A77A3', '#caa04a', '#2f8f5b', '#d1553f', '#8b6bb1', '#9c9486'];
 
@@ -997,9 +998,9 @@ export function LaporanSensus() {
               </Button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm" style={{tableLayout:'fixed'}}>
+              <LVTable className="w-full text-sm" style={{tableLayout:'fixed'}}>
                 <thead>
-                  <tr className="bg-[#144f6b] text-white">
+                  <LVRow className="bg-[#144f6b] text-white">
                     {([
                       ['fullName', 'Sektor', 'text-left'],
                       ['total', 'Total Jemaat', 'text-center'],
@@ -1019,11 +1020,11 @@ export function LaporanSensus() {
                         <ColResizeHandle onMouseDown={sensusStartResize(col)} />
                       </th>
                     ))}
-                  </tr>
+                  </LVRow>
                 </thead>
-                <tbody>
+                <LVBody>
                   {sortedSensus.map((s, i) => (
-                    <tr key={s.fullName} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <LVRow key={s.fullName} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                       <td className="px-3 py-2 font-medium">{s.fullName}</td>
                       <td className="px-3 py-2 text-center">{s.total}</td>
                       <td className="px-3 py-2 text-center">{s.laki}</td>
@@ -1034,9 +1035,9 @@ export function LaporanSensus() {
                       <td className="px-3 py-2 text-center">{s.sidi}</td>
                       <td className="px-3 py-2 text-center">{s.tamu}</td>
                       <td className="px-3 py-2 text-center">{s.simpatisan}</td>
-                    </tr>
+                    </LVRow>
                   ))}
-                  <tr className="bg-[#f0f7fb] font-bold">
+                  <LVRow className="bg-[#f0f7fb] font-bold">
                     <td className="px-3 py-2">TOTAL</td>
                     <td className="px-3 py-2 text-center">{totalMembers}</td>
                     <td className="px-3 py-2 text-center">{maleCount}</td>
@@ -1047,9 +1048,9 @@ export function LaporanSensus() {
                     <td className="px-3 py-2 text-center">{sidiData[0].value}</td>
                     <td className="px-3 py-2 text-center">{membershipTypeData[1].value}</td>
                     <td className="px-3 py-2 text-center">{membershipTypeData[2].value}</td>
-                  </tr>
-                </tbody>
-              </table>
+                  </LVRow>
+                </LVBody>
+              </LVTable>
             </div>
           </Card>
         </TabsContent>
@@ -1144,16 +1145,16 @@ export function LaporanSensus() {
             <Card className="p-5">
               <h3 className="font-semibold text-gray-900 mb-4">Perbandingan vs Sensus {lastYearSnapshot.year}</h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <LVTable className="w-full text-sm">
                   <thead>
-                    <tr className="bg-[#144f6b] text-white">
+                    <LVRow className="bg-[#144f6b] text-white">
                       <th className="px-3 py-2 text-left" style={{ fontSize: '11.5px', fontWeight: 600 }}>Indikator</th>
                       <th className="px-3 py-2 text-center" style={{ fontSize: '11.5px', fontWeight: 600 }}>{lastYearSnapshot.year}</th>
                       <th className="px-3 py-2 text-center" style={{ fontSize: '11.5px', fontWeight: 600 }}>{currentYear} (hari ini)</th>
                       <th className="px-3 py-2 text-center" style={{ fontSize: '11.5px', fontWeight: 600 }}>Perubahan</th>
-                    </tr>
+                    </LVRow>
                   </thead>
-                  <tbody>
+                  <LVBody>
                     {[
                       { label: 'Total Jemaat', prev: lastYearSnapshot.totalMembers, cur: totalMembers },
                       { label: 'Total Kepala Keluarga', prev: lastYearSnapshot.totalFamilies, cur: totalFamilies },
@@ -1165,15 +1166,15 @@ export function LaporanSensus() {
                       { label: 'Sidi Baru (tahun berjalan)', prev: lastYearSnapshot.sidisThisYear, cur: sidisThisYear },
                       { label: 'Pernikahan (tahun berjalan)', prev: lastYearSnapshot.marriagesThisYear, cur: marriagesThisYear },
                     ].map((row, i) => (
-                      <tr key={row.label} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                      <LVRow key={row.label} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                         <td className="px-3 py-2 font-medium">{row.label}</td>
                         <td className="px-3 py-2 text-center text-gray-500">{formatNumber(row.prev)}</td>
                         <td className="px-3 py-2 text-center font-semibold">{formatNumber(row.cur)}</td>
                         <td className="px-3 py-2 text-center"><DeltaBadge current={row.cur} previous={row.prev} /></td>
-                      </tr>
+                      </LVRow>
                     ))}
-                  </tbody>
-                </table>
+                  </LVBody>
+                </LVTable>
               </div>
             </Card>
           )}

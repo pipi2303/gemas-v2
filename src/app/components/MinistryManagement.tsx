@@ -596,7 +596,7 @@ export function MinistryManagement() {
         const palette = PALETTES[ministryIdx % PALETTES.length];
         const ministryMembers = ministry.memberIds.map(id => members.find(m => m.id === id)).filter(Boolean) as any[];
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={()=>{setShowDetail(false);setSelectedMinistry(null);}}>
+          <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={()=>{setShowDetail(false);setSelectedMinistry(null);}}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden" onClick={e=>e.stopPropagation()} style={{ transform: `translate(${offsetDetail.x}px, ${offsetDetail.y}px)` }}>
               {/* Header */}
               <div className={`${palette} px-6 py-5 flex-shrink-0`} onMouseDown={onMouseDownDetail} style={{ cursor: 'move' }}>

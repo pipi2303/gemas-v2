@@ -1,0 +1,178 @@
+/* ================================================================
+   ListView — semua tabel aplikasi (lihat ui/list-view.tsx)
+   ================================================================ */
+table.lv {
+  border-collapse: separate !important;
+  border-spacing: 0 6px;
+}
+table.lv > thead > tr > th {
+  font-size: 11px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+/* Item list */
+table.lv > tbody > tr.lv-row { background-color: #fff; cursor: pointer; outline: none; }
+table.lv > tbody > tr.lv-row > td {
+  background-color: inherit;
+  border-top: 1px solid #e8ecf0;
+  border-bottom: 1px solid #e8ecf0;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+table.lv > tbody > tr.lv-row > td:first-child { border-left: 1px solid #e8ecf0; border-radius: 10px 0 0 10px; }
+table.lv > tbody > tr.lv-row > td:last-child  { border-right: 1px solid #e8ecf0; border-radius: 0 10px 10px 0; }
+table.lv > tbody > tr.lv-row:hover > td { border-color: #b8d5e8; }
+table.lv > tbody > tr.lv-row:hover:not([data-lv-active]) { background-color: #f8fafc; }
+table.lv > tbody > tr.lv-row:focus-visible > td { border-color: #1A77A3; }
+
+/* Baris aktif */
+table.lv > tbody > tr.lv-row[data-lv-active] { background-color: #eef6fa !important; }
+table.lv > tbody > tr.lv-row[data-lv-active] > td { border-color: #1A77A3; }
+table.lv > tbody > tr.lv-row[data-lv-active] > td:first-child { box-shadow: inset 3px 0 0 #1A77A3; }
+table.lv > tbody > tr.lv-row[data-lv-active]:has(+ tr.lv-detail) > td:first-child { border-bottom-left-radius: 0; }
+table.lv > tbody > tr.lv-row[data-lv-active]:has(+ tr.lv-detail) > td:last-child  { border-bottom-right-radius: 0; }
+
+/* Section aktif (panel detail) */
+table.lv > tbody > tr.lv-detail > td {
+  padding: 14px 16px !important;
+  background: #fff;
+  border: 1px solid #1A77A3;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 6px 18px -10px rgba(20, 79, 107, .35);
+  white-space: normal !important;
+  animation: lv-in .16s ease-out;
+}
+/* Tempelkan panel ke baris aktif (tutup celah border-spacing). */
+table.lv > tbody > tr.lv-detail { position: relative; top: -6px; }
+.lv-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px 20px;
+}
+.lv-field-label {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: #7290a0; margin-bottom: 2px;
+}
+.lv-field-value { font-size: 13px; color: #0f2d41; word-break: break-word; }
+.lv-detail-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e8ecf0;
+}
+@keyframes lv-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Section aktif untuk list berbasis <div> (AuditLog, ActivityLog, dst.) */
+[data-lv-section][data-lv-active] { box-shadow: inset 3px 0 0 #1A77A3; }
+
+/* ── Mobile: kartu bertumpuk ─────────────────────────────────── */
+@media (max-width: 640px) {
+  table.lv { min-width: 0 !important; width: 100% !important; border-spacing: 0; }
+  table.lv > thead { display: none; }
+  table.lv > tbody, table.lv > tbody > tr { display: block; width: 100%; }
+  table.lv > tbody > tr.lv-row {
+    border: 1px solid #e8ecf0; border-radius: 12px; margin-bottom: 8px; padding: 6px 0; overflow: hidden;
+  }
+  table.lv > tbody > tr.lv-row[data-lv-active] { border-color: #1A77A3; box-shadow: inset 3px 0 0 #1A77A3; }
+  table.lv > tbody > tr.lv-row > td {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    width: auto !important; max-width: none !important;
+    border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    padding: 5px 12px !important; white-space: normal !important; text-align: right;
+  }
+  table.lv > tbody > tr.lv-row > td::before {
+    content: attr(data-label);
+    flex: 0 0 40%; text-align: left;
+    font-size: 11px; font-weight: 600; color: #7290a0; text-transform: uppercase; letter-spacing: .03em;
+  }
+  table.lv > tbody > tr.lv-row > td[data-label=""]::before { content: none; }
+  table.lv > tbody > tr.lv-row > td[data-label=""] { justify-content: flex-end; }
+  table.lv > tbody > tr:not(.lv-row):not(.lv-detail) > td { display: block; }
+  /* Di mobile kartu sudah menampilkan semua kolom + aksi → panel detail tidak perlu. */
+  table.lv > tbody > tr.lv-detail { display: none; }
+  table.lv > tfoot, table.lv > tfoot > tr { display: block; }
+  table.lv > tfoot > tr > td { display: flex; justify-content: space-between; }
+}
+
+/* ================================================================
+   SideSheet — LIHAT detail muncul dari kiri area konten.
+   Posisi mengikuti sidebar: --gs-content-left / --gs-content-top
+   (di-set oleh DashboardLayout).
+   ================================================================ */
+.gs-sheet-root {
+  position: fixed;
+  top: var(--gs-content-top, 0px);
+  left: var(--gs-content-left, 0px);
+  right: 0; bottom: 0;
+  z-index: 49;               /* di bawah modal (z-50) → edit modal selalu di atas sheet */
+}
+.gs-sheet-backdrop { position: absolute; inset: 0; background: rgba(15, 45, 65, .28); animation: gs-fade .18s ease-out; }
+.gs-sheet {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: min(560px, 100%);
+  display: flex; flex-direction: column;
+  background: #fff; outline: none;
+  border-right: 1px solid #e8ecf0;
+  box-shadow: 12px 0 32px -12px rgba(15, 45, 65, .35);
+  animation: gs-sheet-in .22s cubic-bezier(.2, .8, .2, 1);
+}
+.gs-sheet--sm { width: min(420px, 100%); }
+.gs-sheet--lg { width: min(760px, 100%); }
+.gs-sheet--xl { width: min(960px, 100%); }
+.gs-sheet-header {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px 18px; border-bottom: 1px solid #e8ecf0;
+  background: linear-gradient(180deg, #f5f7f9, #fff);
+}
+.gs-sheet-header > div:not(.gs-sheet-icon) { flex: 1; min-width: 0; }
+.gs-sheet-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #e8f2f8; color: #144f6b; flex: none; }
+.gs-sheet-title { font-size: 15px; font-weight: 700; color: #0f2d41; line-height: 1.3; word-break: break-word; }
+.gs-sheet-subtitle { font-size: 12px; color: #7290a0; margin-top: 2px; }
+.gs-sheet-close { padding: 6px; border-radius: 8px; color: #64748b; }
+.gs-sheet-close:hover { background: #f1f5f9; color: #0f2d41; }
+.gs-sheet-body { flex: 1; overflow-y: auto; padding: 16px 18px; }
+.gs-sheet-footer {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  padding: 12px 18px; border-top: 1px solid #e8ecf0; background: #fafbfc;
+}
+@keyframes gs-sheet-in { from { transform: translateX(-100%); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes gs-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Mode sheet untuk overlay modal custom lama: tambahkan atribut data-sheet. */
+[data-sheet] {
+  top: var(--gs-content-top, 0px) !important;
+  left: var(--gs-content-left, 0px) !important;
+  justify-content: flex-start !important;
+  align-items: stretch !important;
+  padding: 0 !important;
+  background: rgba(15, 45, 65, .28) !important;
+}
+[data-sheet] > * {
+  width: min(var(--gs-sheet-w, 600px), 100%) !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  resize: none !important;
+  overflow-y: auto;
+  box-shadow: 12px 0 32px -12px rgba(15, 45, 65, .35) !important;
+  transform: none !important;          /* matikan drag modal lama */
+  animation: gs-sheet-slide .22s cubic-bezier(.2, .8, .2, 1);
+}
+[data-sheet] > * > [style*="cursor: move"] { cursor: default !important; }
+@keyframes gs-sheet-slide { from { translate: -100% 0; opacity: .6; } to { translate: 0 0; opacity: 1; } }
+[data-sheet="lg"] { --gs-sheet-w: 760px; }
+[data-sheet="xl"] { --gs-sheet-w: 960px; }
+
+/* Radix <DialogContent variant="sheet"> */
+.gs-dialog-sheet { animation: gs-sheet-in .22s cubic-bezier(.2, .8, .2, 1); }
+
+@media (max-width: 640px) {
+  .gs-sheet, [data-sheet] > * { width: 100% !important; }
+}
+
+/* Isi sheet generik dari ListView */
+.lv-sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.lv-sheet-fields .lv-field { padding-bottom: 10px; border-bottom: 1px dashed #eef1f4; }
+@media (max-width: 480px) { .lv-sheet-fields { grid-template-columns: 1fr; } }

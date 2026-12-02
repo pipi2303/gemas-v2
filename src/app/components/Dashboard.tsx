@@ -447,9 +447,9 @@ function KPIDetailDrawer({ activeKPI, onClose, members, attestations, sectors, c
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0" style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
-      <div className="relative flex flex-col bg-white shadow-2xl overflow-hidden" style={{ width: '420px', height: '100vh' }}>
+    <div className="gs-sheet-root">
+      <div className="gs-sheet-backdrop" onClick={onClose} />
+      <div role="dialog" aria-modal="true" className="gs-sheet gs-sheet--sm overflow-hidden">
         {isDetail ? renderHeader() : (
           <div className="flex-shrink-0 px-6 pt-6 pb-5" style={{ background: cfg.gradient }}>
             <div className="flex items-start justify-between mb-3">

@@ -28,6 +28,7 @@ import type {
   MaintenanceType, MaintenanceResult, AssetLoanStatus,
   MemberNumberingSettings,
 } from '../types';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const formatRp = (n: number) =>
@@ -930,17 +931,17 @@ export function AssetManagement() {
             <div className="rounded-2xl border bg-white p-5" style={{ borderColor:'#e2e8f0' }}>
               <h3 style={{ fontSize:14,fontWeight:600,color:'#0f172a',marginBottom:14 }}>Ringkasan Nilai per Kategori</h3>
               <div className="overflow-x-auto">
-                <table style={{ width:'100%', fontSize:12 }}>
+                <LVTable style={{ width:'100%', fontSize:12 }}>
                   <thead>
-                    <tr style={{ borderBottom:'2px solid #f1f5f9' }}>
+                    <LVRow style={{ borderBottom:'2px solid #f1f5f9' }}>
                       {['Kategori','Jml Aset','Nilai Perolehan','Total Penyusutan','Nilai Buku'].map(h => (
                         <th key={h} style={{ textAlign:'left',paddingBottom:8,paddingRight:12,fontSize:11,fontWeight:700,color:'#144f6b',whiteSpace:'nowrap' }}>{h}</th>
                       ))}
-                    </tr>
+                    </LVRow>
                   </thead>
-                  <tbody>
+                  <LVBody>
                     {catSummary.map(([cat,d]) => (
-                      <tr key={cat} style={{ borderBottom:'1px solid #f8fafc' }}>
+                      <LVRow key={cat} style={{ borderBottom:'1px solid #f8fafc' }}>
                         <td style={{ padding:'8px 12px 8px 0' }}>
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background:CAT_BG[cat as AssetCategory] }}>
@@ -953,17 +954,17 @@ export function AssetManagement() {
                         <td style={{ paddingRight:12,color:'#4b5563',fontWeight:600 }}>{compactRp(d.value)}</td>
                         <td style={{ paddingRight:12,color:'#dc2626' }}>{compactRp(d.value - d.bookValue)}</td>
                         <td style={{ fontWeight:700,color:'#144f6b' }}>{compactRp(d.bookValue)}</td>
-                      </tr>
+                      </LVRow>
                     ))}
-                    <tr style={{ borderTop:'2px solid #f1f5f9', background:'#f8fafc' }}>
+                    <LVRow style={{ borderTop:'2px solid #f1f5f9', background:'#f8fafc' }}>
                       <td style={{ padding:'8px 12px 8px 0',fontWeight:800,color:'#1e293b',fontSize:12.5 }}>TOTAL</td>
                       <td style={{ paddingRight:12,fontWeight:800,color:'#1e293b' }}>{assets.length}</td>
                       <td style={{ paddingRight:12,fontWeight:800,color:'#1e293b' }}>{compactRp(totalAcqValue)}</td>
                       <td style={{ paddingRight:12,fontWeight:800,color:'#dc2626' }}>{compactRp(totalAcqValue - totalBookValue)}</td>
                       <td style={{ fontWeight:800,color:'#144f6b' }}>{compactRp(totalBookValue)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                    </LVRow>
+                  </LVBody>
+                </LVTable>
               </div>
             </div>
           </div>
@@ -1036,9 +1037,9 @@ export function AssetManagement() {
             {/* Table */}
             <div className="rounded-2xl border bg-white overflow-hidden" style={{ borderColor:'#e2e8f0' }}>
               <div className="overflow-x-auto">
-                <table style={{ width:'100%', fontSize:12, borderCollapse:'collapse', tableLayout:'fixed' }}>
+                <LVTable style={{ width:'100%', fontSize:12, borderCollapse:'collapse', tableLayout:'fixed' }}>
                   <thead>
-                    <tr style={{ background:'#f8fafc', borderBottom:'2px solid #f1f5f9' }}>
+                    <LVRow style={{ background:'#f8fafc', borderBottom:'2px solid #f1f5f9' }}>
                       <th style={{ padding:'10px 12px',textAlign:'left',fontSize:11,fontWeight:700,color:'#144f6b',whiteSpace:'nowrap',width:daftarColW.photo,position:'relative' }}>
                         <ColResizeHandle onMouseDown={daftarStartResize('photo')} />
                       </th>
@@ -1122,11 +1123,11 @@ export function AssetManagement() {
                         Aksi
                         <ColResizeHandle onMouseDown={daftarStartResize('aksi')} />
                       </th>
-                    </tr>
+                    </LVRow>
                   </thead>
-                  <tbody>
+                  <LVBody>
                     {pagedAssets.length === 0 && (
-                      <tr><td colSpan={11} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Tidak ada aset yang sesuai filter</td></tr>
+                      <LVRow><td colSpan={11} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Tidak ada aset yang sesuai filter</td></LVRow>
                     )}
                     {pagedAssets.map((a) => {
                       const dep = calcDep(a);
@@ -1135,7 +1136,7 @@ export function AssetManagement() {
                       const loanSt = a.loanStatus || 'Tersedia';
                       const od = isOverdue(a);
                       return (
-                        <tr key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }}
+                        <LVRow key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }}
                           style={{ borderBottom:'1px solid #f1f5f9', background: od ? '#fff5f5' : undefined, borderLeft: od ? '3px solid #dc2626' : '3px solid transparent' }}
                           className="hover:bg-[#f2f0ea] transition-colors cursor-pointer group">
                           {/* Foto thumbnail */}
@@ -1219,11 +1220,11 @@ export function AssetManagement() {
                               )}
                             </div>
                           </td>
-                        </tr>
+                        </LVRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </LVBody>
+                </LVTable>
               </div>
               {/* Pagination */}
               <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor:'#f1f5f9' }}>
@@ -1286,9 +1287,9 @@ export function AssetManagement() {
 
             <div className="rounded-2xl border bg-white overflow-hidden" style={{ borderColor:'#e2e8f0' }}>
               <div className="overflow-x-auto">
-                <table style={{ width:'100%',fontSize:12,borderCollapse:'collapse',tableLayout:'fixed' }}>
+                <LVTable style={{ width:'100%',fontSize:12,borderCollapse:'collapse',tableLayout:'fixed' }}>
                   <thead>
-                    <tr style={{ background:'#f8fafc',borderBottom:'2px solid #f1f5f9' }}>
+                    <LVRow style={{ background:'#f8fafc',borderBottom:'2px solid #f1f5f9' }}>
                       {[
                         { label:'Tanggal', col:'tanggal' },
                         { label:'Aset', col:'aset' },
@@ -1304,14 +1305,14 @@ export function AssetManagement() {
                           <ColResizeHandle onMouseDown={pemeliharaanStartResize(h.col)} />
                         </th>
                       ))}
-                    </tr>
+                    </LVRow>
                   </thead>
-                  <tbody>
+                  <LVBody>
                     {pagedMaints.map(m => {
                       const asset = assets.find(a => a.id === m.assetId);
                       const rc = RESULT_CFG[m.result];
                       return (
-                        <tr key={m.id} style={{ borderBottom:'1px solid #f1f5f9' }} className="hover:bg-slate-50">
+                        <LVRow key={m.id} style={{ borderBottom:'1px solid #f1f5f9' }} className="hover:bg-slate-50">
                           <td style={{ padding:'10px 12px',whiteSpace:'nowrap',color:'#4b5563' }}>
                             {new Date(m.date).toLocaleDateString('id-ID',{ day:'numeric',month:'short',year:'numeric' })}
                           </td>
@@ -1354,14 +1355,14 @@ export function AssetManagement() {
                               )}
                             </div>
                           </td>
-                        </tr>
+                        </LVRow>
                       );
                     })}
                     {pagedMaints.length === 0 && (
-                      <tr><td colSpan={8} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Belum ada riwayat pemeliharaan</td></tr>
+                      <LVRow><td colSpan={8} style={{ textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:12 }}>Belum ada riwayat pemeliharaan</td></LVRow>
                     )}
-                  </tbody>
-                </table>
+                  </LVBody>
+                </LVTable>
               </div>
               {/* Pagination maintenance */}
               <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor:'#f1f5f9' }}>
@@ -1403,9 +1404,9 @@ export function AssetManagement() {
                 <p style={{ fontSize:11,color:'#94a3b8',marginTop:1 }}>Per tanggal {new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</p>
               </div>
               <div className="overflow-x-auto">
-                <table style={{ width:'100%',fontSize:11.5,borderCollapse:'collapse',tableLayout:'fixed' }}>
+                <LVTable style={{ width:'100%',fontSize:11.5,borderCollapse:'collapse',tableLayout:'fixed' }}>
                   <thead>
-                    <tr style={{ background:'#f8fafc',borderBottom:'2px solid #f1f5f9' }}>
+                    <LVRow style={{ background:'#f8fafc',borderBottom:'2px solid #f1f5f9' }}>
                       {[
                         { label:'Kode', col:'kode' },
                         { label:'Nama Aset', col:'nama' },
@@ -1424,14 +1425,14 @@ export function AssetManagement() {
                           <ColResizeHandle onMouseDown={penyusutanStartResize(h.col)} />
                         </th>
                       ))}
-                    </tr>
+                    </LVRow>
                   </thead>
-                  <tbody>
+                  <LVBody>
                     {assets.map(a => {
                       const dep = calcDep(a);
                       const fullyDep = dep.bookValue === 0 && a.usefulLifeYears > 0;
                       return (
-                        <tr key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f1f5f9', background: fullyDep ? '#f6f4f0' : 'white' }}
+                        <LVRow key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f1f5f9', background: fullyDep ? '#f6f4f0' : 'white' }}
                           className="hover:bg-slate-50">
                           <td style={{ padding:'9px 10px',fontFamily:'monospace',color:'#144f6b',fontWeight:700,fontSize:11 }}>{a.assetCode}</td>
                           <td style={{ padding:'9px 10px',maxWidth:160 }} className="truncate">
@@ -1453,12 +1454,12 @@ export function AssetManagement() {
                           <td style={{ padding:'9px 10px',color:'#64748b',whiteSpace:'nowrap' }}>
                             {a.usefulLifeYears > 0 ? (dep.remaining > 0 ? dep.remaining.toFixed(1)+' thn' : 'Habis') : '–'}
                           </td>
-                        </tr>
+                        </LVRow>
                       );
                     })}
-                  </tbody>
+                  </LVBody>
                   <tfoot>
-                    <tr style={{ background:'#f0fdf4',borderTop:'2px solid #b8d5e8' }}>
+                    <LVRow style={{ background:'#f0fdf4',borderTop:'2px solid #b8d5e8' }}>
                       <td colSpan={4} style={{ padding:'10px',fontWeight:800,color:'#1e293b',fontSize:12 }}>TOTAL</td>
                       <td style={{ padding:'10px',fontWeight:800,color:'#1e293b',whiteSpace:'nowrap' }}>{compactRp(totalAcqValue)}</td>
                       <td colSpan={2} />
@@ -1466,9 +1467,9 @@ export function AssetManagement() {
                       <td style={{ padding:'10px',fontWeight:800,color:'#ef4444',whiteSpace:'nowrap' }}>{compactRp(totalAcqValue-totalBookValue)}</td>
                       <td style={{ padding:'10px',fontWeight:800,color:'#144f6b',whiteSpace:'nowrap' }}>{compactRp(totalBookValue)}</td>
                       <td />
-                    </tr>
+                    </LVRow>
                   </tfoot>
-                </table>
+                </LVTable>
               </div>
             </div>
           </div>
@@ -1523,20 +1524,20 @@ export function AssetManagement() {
                     </span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full" style={{ fontSize:11.5 }}>
+                    <LVTable className="w-full" style={{ fontSize:11.5 }}>
                       <thead>
-                        <tr style={{ background:'#f8fafc', borderBottom:'1px solid #f1f5f9' }}>
+                        <LVRow style={{ background:'#f8fafc', borderBottom:'1px solid #f1f5f9' }}>
                           <th className="text-left px-4 py-2.5" style={{ color:'#144f6b',fontWeight:600,fontSize:11 }}>Kategori</th>
                           <th className="text-right px-3 py-2.5" style={{ color:'#144f6b',fontWeight:600,fontSize:11 }}>Unit</th>
                           <th className="text-right px-3 py-2.5" style={{ color:'#144f6b',fontWeight:600,fontSize:11 }}>Nilai Perolehan</th>
                           <th className="text-right px-4 py-2.5" style={{ color:'#144f6b',fontWeight:600,fontSize:11 }}>Nilai Buku ↗</th>
-                        </tr>
+                        </LVRow>
                       </thead>
-                      <tbody>
+                      <LVBody>
                         {catSummary.map(([cat,d]) => {
                           const barPct = Math.round(d.value / maxCatVal * 100);
                           return (
-                            <tr key={cat}
+                            <LVRow key={cat}
                               onClick={() => setLaporanModal({ type:'kategori', cat })}
                               style={{ borderBottom:'1px solid #f8fafc', cursor:'pointer', transition:'background 0.12s' }}
                               onMouseEnter={e => (e.currentTarget.style.background='#f0fdf4')}
@@ -1558,19 +1559,19 @@ export function AssetManagement() {
                                   <Eye style={{ width:12,height:12,color:'#94a3b8',flexShrink:0 }} />
                                 </div>
                               </td>
-                            </tr>
+                            </LVRow>
                           );
                         })}
-                      </tbody>
+                      </LVBody>
                       <tfoot>
-                        <tr style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
+                        <LVRow style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
                           <td className="px-4 py-2.5" style={{ fontSize:12,fontWeight:700,color:'#1e293b' }}>TOTAL</td>
                           <td className="px-3 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#1e293b' }}>{assets.length}</td>
                           <td className="px-3 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#1e293b' }}>{compactRp(totalAcqValue)}</td>
                           <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#144f6b' }}>{compactRp(totalBookValue)}</td>
-                        </tr>
+                        </LVRow>
                       </tfoot>
-                    </table>
+                    </LVTable>
                   </div>
                 </div>
 
@@ -1651,9 +1652,9 @@ export function AssetManagement() {
                     </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full" style={{ fontSize:11.5, tableLayout:'fixed' }}>
+                    <LVTable className="w-full" style={{ fontSize:11.5, tableLayout:'fixed' }}>
                       <thead>
-                        <tr style={{ background:'#fff7f7', borderBottom:'1px solid #fecaca' }}>
+                        <LVRow style={{ background:'#fff7f7', borderBottom:'1px solid #fecaca' }}>
                           {[
                             { label:'Kode', col:'kode' },
                             { label:'Nama Aset', col:'nama' },
@@ -1668,14 +1669,14 @@ export function AssetManagement() {
                               <ColResizeHandle onMouseDown={laporanPerhatianStartResize(h.col)} />
                             </th>
                           ))}
-                        </tr>
+                        </LVRow>
                       </thead>
-                      <tbody>
+                      <LVBody>
                         {assetsNeedingAttn.map((a,i) => {
                           const dep = calcDep(a);
                           const hasPendingMaint = maintenances.some(m => m.assetId === a.id && (m.result === 'Perlu Tindak Lanjut' || m.result === 'Dalam Proses'));
                           return (
-                            <tr key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); setLaporanModal({ type:'asset', assetId: a.id }); }}
+                            <LVRow key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); setLaporanModal({ type:'asset', assetId: a.id }); }}
                               style={{ borderBottom:'1px solid #fff1f2', background:i%2===0?'#fff':'#fffbfb', cursor:'pointer', transition:'background 0.12s' }}
                               onMouseEnter={e => (e.currentTarget.style.background='#fff7f7')}
                               onMouseLeave={e => (e.currentTarget.style.background=i%2===0?'#fff':'#fffbfb')}>
@@ -1703,11 +1704,11 @@ export function AssetManagement() {
                                   <Eye style={{ width:12,height:12,color:'#94a3b8',flexShrink:0 }} />
                                 </div>
                               </td>
-                            </tr>
+                            </LVRow>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </LVBody>
+                    </LVTable>
                   </div>
                 </div>
               )}
@@ -1740,9 +1741,9 @@ export function AssetManagement() {
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full" style={{ fontSize:11.5, tableLayout:'fixed' }}>
+                  <LVTable className="w-full" style={{ fontSize:11.5, tableLayout:'fixed' }}>
                     <thead>
-                      <tr style={{ background:'#f8fafc', borderBottom:'1px solid #f1f5f9' }}>
+                      <LVRow style={{ background:'#f8fafc', borderBottom:'1px solid #f1f5f9' }}>
                         {[
                           { label:'Tanggal', col:'tanggal' },
                           { label:'Aset', col:'aset' },
@@ -1757,14 +1758,14 @@ export function AssetManagement() {
                             <ColResizeHandle onMouseDown={laporanRiwayatStartResize(h.col)} />
                           </th>
                         ))}
-                      </tr>
+                      </LVRow>
                     </thead>
-                    <tbody>
+                    <LVBody>
                       {recentMaints.map((m,i) => {
                         const asset = assets.find(a => a.id === m.assetId);
                         const rc = RESULT_CFG[m.result];
                         return (
-                          <tr key={m.id}
+                          <LVRow key={m.id}
                             onClick={() => setLaporanModal({ type:'maintenance', maintId: m.id })}
                             style={{ borderBottom:'1px solid #f8fafc', background:i%2===0?'#fff':'#fafafa', cursor:'pointer', transition:'background 0.12s' }}
                             onMouseEnter={e => (e.currentTarget.style.background='#f6f4f0')}
@@ -1792,11 +1793,11 @@ export function AssetManagement() {
                                 <Eye style={{ width:12,height:12,color:'#94a3b8',flexShrink:0 }} />
                               </div>
                             </td>
-                          </tr>
+                          </LVRow>
                         );
                       })}
-                    </tbody>
-                  </table>
+                    </LVBody>
+                  </LVTable>
                 </div>
               </div>
 
@@ -1889,7 +1890,7 @@ export function AssetManagement() {
           const totalCatBook = catAssets.reduce((s,a) => s + calcDep(a).bookValue, 0);
           const totalCatDep = catAssets.reduce((s,a) => s + calcDep(a).annual, 0);
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
+            <div data-sheet="xl" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
               onClick={e => { if(e.target===e.currentTarget) closeLaporan(); }}>
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden" style={{ transform:`translate(${offsetLaporanKategori.x}px,${offsetLaporanKategori.y}px)` }}>
                 {/* Header */}
@@ -1922,9 +1923,9 @@ export function AssetManagement() {
                 </div>
                 {/* Table */}
                 <div className="overflow-y-auto flex-1">
-                  <table className="w-full" style={{ fontSize:12, tableLayout:'fixed' }}>
+                  <LVTable className="w-full" style={{ fontSize:12, tableLayout:'fixed' }}>
                     <thead className="sticky top-0" style={{ background:'#f8fafc' }}>
-                      <tr style={{ borderBottom:'1px solid #f1f5f9' }}>
+                      <LVRow style={{ borderBottom:'1px solid #f1f5f9' }}>
                         {[
                           { label:'Kode', col:'kode' },
                           { label:'Nama Aset', col:'nama' },
@@ -1940,13 +1941,13 @@ export function AssetManagement() {
                             <ColResizeHandle onMouseDown={modalKategoriStartResize(h.col)} />
                           </th>
                         ))}
-                      </tr>
+                      </LVRow>
                     </thead>
-                    <tbody>
+                    <LVBody>
                       {catAssets.map((a,i) => {
                         const dep = calcDep(a);
                         return (
-                          <tr key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f8fafc', background:i%2===0?'#fff':'#fafafa' }}>
+                          <LVRow key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f8fafc', background:i%2===0?'#fff':'#fafafa' }}>
                             <td className="px-4 py-2.5" style={{ color:catColor,fontWeight:700,fontFamily:'monospace',fontSize:11 }}>{a.assetCode}</td>
                             <td className="px-4 py-2.5" style={{ maxWidth:200 }}>
                               <p data-tooltip={a.name} data-tooltip-truncate style={{ color:'#1e293b',fontWeight:600 }} className="truncate">{a.name}</p>
@@ -1962,20 +1963,20 @@ export function AssetManagement() {
                             <td className="px-4 py-2.5" style={{ color:'#64748b',maxWidth:150 }}>
                               <span data-tooltip={a.location} data-tooltip-truncate className="truncate block">{a.location}</span>
                             </td>
-                          </tr>
+                          </LVRow>
                         );
                       })}
-                    </tbody>
+                    </LVBody>
                     <tfoot>
-                      <tr style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
+                      <LVRow style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
                         <td className="px-4 py-2.5" colSpan={4} style={{ fontSize:12,fontWeight:700,color:'#1e293b' }}>TOTAL ({catAssets.length} aset)</td>
                         <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#4b5563' }}>{compactRp(totalCatAcq)}</td>
                         <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#9c9486' }}>{compactRp(totalCatDep)}</td>
                         <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#144f6b' }}>{compactRp(totalCatBook)}</td>
                         <td />
-                      </tr>
+                      </LVRow>
                     </tfoot>
-                  </table>
+                  </LVTable>
                 </div>
               </div>
             </div>
@@ -1994,7 +1995,7 @@ export function AssetManagement() {
             'Baik':'✅','Cukup Baik':'🟡','Rusak Ringan':'🟠','Rusak Berat':'🔴','Tidak Layak':'⛔'
           };
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
+            <div data-sheet="xl" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
               onClick={e => { if(e.target===e.currentTarget) closeLaporan(); }}>
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden" style={{ transform:`translate(${offsetLaporanKondisi.x}px,${offsetLaporanKondisi.y}px)` }}>
                 {/* Header */}
@@ -2027,9 +2028,9 @@ export function AssetManagement() {
                 </div>
                 {/* Table */}
                 <div className="overflow-y-auto flex-1">
-                  <table className="w-full" style={{ fontSize:12, tableLayout:'fixed' }}>
+                  <LVTable className="w-full" style={{ fontSize:12, tableLayout:'fixed' }}>
                     <thead className="sticky top-0" style={{ background:'#f8fafc' }}>
-                      <tr style={{ borderBottom:'1px solid #f1f5f9' }}>
+                      <LVRow style={{ borderBottom:'1px solid #f1f5f9' }}>
                         {[
                           { label:'Kode', col:'kode' },
                           { label:'Nama Aset', col:'nama' },
@@ -2045,13 +2046,13 @@ export function AssetManagement() {
                             <ColResizeHandle onMouseDown={modalKondisiStartResize(h.col)} />
                           </th>
                         ))}
-                      </tr>
+                      </LVRow>
                     </thead>
-                    <tbody>
+                    <LVBody>
                       {condAssets.map((a,i) => {
                         const dep = calcDep(a);
                         return (
-                          <tr key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f8fafc', background:i%2===0?'#fff':'#fafafa' }}>
+                          <LVRow key={a.id} onClick={() => { setSelectedAsset(a); setShowDetailModal(true); }} style={{ borderBottom:'1px solid #f8fafc', background:i%2===0?'#fff':'#fafafa' }}>
                             <td className="px-4 py-2.5" style={{ color:cfg.text,fontWeight:700,fontFamily:'monospace',fontSize:11 }}>{a.assetCode}</td>
                             <td className="px-4 py-2.5" style={{ maxWidth:200 }}>
                               <p data-tooltip={a.name} data-tooltip-truncate style={{ color:'#1e293b',fontWeight:600 }} className="truncate">{a.name}</p>
@@ -2074,19 +2075,19 @@ export function AssetManagement() {
                             <td className="px-4 py-2.5" style={{ color:'#64748b',maxWidth:140 }}>
                               <span data-tooltip={a.location} data-tooltip-truncate className="truncate block">{a.location}</span>
                             </td>
-                          </tr>
+                          </LVRow>
                         );
                       })}
-                    </tbody>
+                    </LVBody>
                     <tfoot>
-                      <tr style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
+                      <LVRow style={{ background:'#f0fdf4', borderTop:'2px solid #b8d5e8' }}>
                         <td className="px-4 py-2.5" colSpan={4} style={{ fontSize:12,fontWeight:700,color:'#1e293b' }}>TOTAL ({condAssets.length} aset)</td>
                         <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#4b5563' }}>{compactRp(totalCondAcq)}</td>
                         <td className="px-4 py-2.5 text-right" style={{ fontSize:12,fontWeight:700,color:'#144f6b' }}>{compactRp(totalCondBook)}</td>
                         <td colSpan={2} />
-                      </tr>
+                      </LVRow>
                     </tfoot>
-                  </table>
+                  </LVTable>
                 </div>
               </div>
             </div>
@@ -2104,7 +2105,7 @@ export function AssetManagement() {
           const catBg = CAT_BG[asset.category] || '#f8fafc';
           const depPctAsset = asset.acquisitionValue > 0 ? (dep.accumulated / asset.acquisitionValue * 100).toFixed(1) : '0';
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
+            <div data-sheet="lg" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
               onClick={e => { if(e.target===e.currentTarget) closeLaporan(); }}>
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden" style={{ transform:`translate(${offsetLaporanAsset.x}px,${offsetLaporanAsset.y}px)` }}>
                 {/* Header */}
@@ -2259,7 +2260,7 @@ export function AssetManagement() {
           const allAssetMaints = asset ? getAssetMaints(asset.id) : [];
           const maintIndex = allAssetMaints.findIndex(m => m.id === maint.id);
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
+            <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.55)' }}
               onClick={e => { if(e.target===e.currentTarget) closeLaporan(); }}>
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden" style={{ transform:`translate(${offsetLaporanMaint.x}px,${offsetLaporanMaint.y}px)` }}>
                 {/* Header */}
@@ -2626,7 +2627,7 @@ export function AssetManagement() {
 
       {/* ── MODAL: DETAIL ASET ── */}
       {showDetailModal && selectedAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.5)' }}
+        <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background:'rgba(0,0,0,0.5)' }}
           onClick={e=>{ if(e.target===e.currentTarget) setShowDetailModal(false); }}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto" style={{ transform:`translate(${offsetDetailModal.x}px,${offsetDetailModal.y}px)` }}>
             <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor:'#f1f5f9', cursor:'move' }} onMouseDown={onMouseDownDetailModal}>
