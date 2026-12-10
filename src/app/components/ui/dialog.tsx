@@ -58,9 +58,33 @@ const DialogOverlayWithRef = React.forwardRef(DialogOverlay);
 function DialogContent({
   className,
   children,
+  variant = "modal",
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { variant?: "modal" | "sheet" }) {
   const { offset, onMouseDown } = useDraggable();
+  if (variant === "sheet") {
+    // LIHAT detail → sheet dari kiri area konten (lihat ui/side-sheet.tsx).
+    return (
+      <DialogPortal data-slot="dialog-portal">
+        <DialogOverlayWithRef className="bg-[rgba(15,45,65,0.28)]" />
+        <DialogPrimitive.Content
+          data-slot="dialog-content"
+          className={cn(
+            "gs-dialog-sheet bg-background absolute top-0 left-0 bottom-0 z-50 flex flex-col gap-4 border-r p-6 shadow-[12px_0_32px_-12px_rgba(15,45,65,0.35)] pointer-events-auto overflow-y-auto",
+            className,
+            "w-[min(600px,100%)] max-w-full sm:max-w-[min(600px,100%)] max-h-none h-full rounded-none",
+          )}
+          {...props}
+        >
+          {children}
+          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 [&_svg]:size-4">
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    );
+  }
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlayWithRef />

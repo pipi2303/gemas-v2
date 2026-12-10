@@ -17,6 +17,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const ATTESTATION_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   type: 130, memberName: 220, churchTransfer: 220, requestDate: 130, letterNumber: 140, status: 120, aksi: 100,
@@ -213,7 +214,7 @@ function AttestationDetail({ att, onClose, onEdit, onUpdateStatus, onBuatSurat, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
+    <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
       <div className="w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'90vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         <div className="px-6 py-5 flex-shrink-0" style={{background:isIn?'#144f6b':'#9c9486',cursor:'move'}} onMouseDown={onMouseDown}>
           <div className="flex items-start justify-between">
@@ -521,7 +522,7 @@ export function AttestationForm({ initial, members, families, onSave, onSaveBatc
 
   return (
     // z-[60] so this stacks above MemberDetail modal (z-50)
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={onClose}>
+    <div data-sheet="" className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={onClose}>
       <div className="w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'90vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         <div className="px-6 py-4 border-b" style={{background:isIn?'#144f6b':'#9c9486',cursor:'move'}} onMouseDown={onMouseDown}>
           <div className="flex items-center justify-between">
@@ -1063,9 +1064,9 @@ Tetap tandai Selesai?`);
       {/* Table */}
       <div className="rounded-2xl border bg-white overflow-hidden" style={{borderColor:'#e2e8f0'}}>
         <div className="overflow-x-auto">
-          <table className="w-full" style={{tableLayout:'fixed'}}>
+          <LVTable className="w-full" style={{tableLayout:'fixed'}}>
             <thead>
-              <tr style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
+              <LVRow style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
                 {[
                   {label:'Jenis',col:'type'},
                   {label:'Nama Jemaat',col:'memberName'},
@@ -1080,13 +1081,13 @@ Tetap tandai Selesai?`);
                     <ColResizeHandle onMouseDown={startResize(h.col)} />
                   </th>
                 ))}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {pageItems.length===0 ? (
-                <tr><td colSpan={7} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Belum ada data atestasi</td></tr>
+                <LVRow><td colSpan={7} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Belum ada data atestasi</td></LVRow>
               ) : pageItems.map(a=>(
-                <tr key={a.id} className="border-b hover:bg-[#f6f4f0]/20 transition-colors cursor-pointer" style={{borderColor:'#f2f0ea'}} onClick={()=>setShowDetail(a)}>
+                <LVRow key={a.id} className="border-b hover:bg-[#f6f4f0]/20 transition-colors cursor-pointer" style={{borderColor:'#f2f0ea'}} onClick={()=>setShowDetail(a)}>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold"
                       style={{background:a.type==='Pindah Masuk'?'#f0fdf4':'#f6f4f0',color:a.type==='Pindah Masuk'?'#144f6b':'#9c9486'}}>
@@ -1131,10 +1132,10 @@ Tetap tandai Selesai?`);
                       <button onClick={()=>setDeleteTarget(a)} data-tooltip="Hapus" className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"><Trash2 className="w-3.5 h-3.5 text-red-400"/></button>
                     </div>
                   </td>
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
         {totalPages>1 && (
           <div className="flex items-center justify-between px-4 py-3 border-t" style={{borderColor:'#f1f5f9'}}>

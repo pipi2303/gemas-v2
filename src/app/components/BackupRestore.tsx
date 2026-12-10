@@ -14,6 +14,7 @@ import {
 } from '../utils/exportUtils';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const COLLECTION_LABELS: Record<string, string> = {
   members:            'Data Jemaat',
@@ -415,9 +416,9 @@ export function BackupRestore() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full" style={{ tableLayout: 'fixed' }}>
+          <LVTable className="w-full" style={{ tableLayout: 'fixed' }}>
             <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide" style={{ width: colW.koleksi, position: 'relative' }}>
                   Koleksi
                   <ColResizeHandle onMouseDown={startResize('koleksi')} />
@@ -434,9 +435,9 @@ export function BackupRestore() {
                   Status
                   <ColResizeHandle onMouseDown={startResize('status')} />
                 </th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {ORDERED_COLLECTIONS.map((col, i) => {
                 // activityLogs tidak lagi dimuat otomatis saat boot (lihat AppContext) —
                 // selama ensureActivityLogsLoaded() belum selesai, tampilkan sebagai
@@ -447,7 +448,7 @@ export function BackupRestore() {
                 const server = serverCounts[col] ?? 0;
                 const synced = local === server;
                 return (
-                  <tr key={col}
+                  <LVRow key={col}
                     style={{ background: i % 2 === 0 ? '#fff' : '#fafbfc', borderBottom: '1px solid #f1f5f9' }}
                   >
                     <td className="px-5 py-2.5 text-sm text-gray-700">{COLLECTION_LABELS[col]}</td>
@@ -474,12 +475,12 @@ export function BackupRestore() {
                         <span className="text-xs text-gray-300">—</span>
                       )}
                     </td>
-                  </tr>
+                  </LVRow>
                 );
               })}
-            </tbody>
+            </LVBody>
             <tfoot>
-              <tr style={{ background: '#f0f7fb', borderTop: '2px solid #b8d5e8' }}>
+              <LVRow style={{ background: '#f0f7fb', borderTop: '2px solid #b8d5e8' }}>
                 <td className="px-5 py-3 text-sm font-bold text-[#144f6b]">TOTAL</td>
                 <td className="px-4 py-3 text-sm text-right font-bold font-mono text-[#144f6b]">{totalLocal.toLocaleString()}</td>
                 <td className="px-4 py-3 text-sm text-right font-bold font-mono text-[#144f6b]">{totalServer.toLocaleString()}</td>
@@ -490,9 +491,9 @@ export function BackupRestore() {
                       : <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: 'rgba(245,158,11,0.15)', color: '#144f6b' }}>⚠ Periksa</span>
                   )}
                 </td>
-              </tr>
+              </LVRow>
             </tfoot>
-          </table>
+          </LVTable>
         </div>
       </Card>
 

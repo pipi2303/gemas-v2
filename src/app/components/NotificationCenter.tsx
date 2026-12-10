@@ -7,7 +7,7 @@ import {
   Bell, Check, CheckCheck, X, Calendar, Gift,
   MessageSquare, AlertCircle, Info, AlertTriangle, Trash2, Heart, Send,
 } from 'lucide-react';
-import { format, isToday, isTomorrow, differenceInDays, isValid } from 'date-fns';
+import { format, isToday, isTomorrow, differenceInDays, isValid, addDays } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import { liveAge } from '../../lib/age';
 
@@ -61,7 +61,8 @@ export function NotificationCenter({ isOpen, onClose }: { isOpen: boolean; onClo
     // salah mengira belum ada notifikasi padahal sudah ada -- akar penyebab ratusan
     // duplikat "Ulang Tahun Hari Ini"/"Acara Besok" yang ditemukan saat QA produksi.
     if (!notificationsLoaded) return;
-    const today = format(new Date(), 'MM-dd');
+    const today    = format(new Date(), 'MM-dd');
+    const tomorrow = format(addDays(new Date(), 1), 'MM-dd');
     members.forEach(member => {
       if (!member.birthDate) return;
       const birthDateObj = new Date(member.birthDate);
@@ -74,17 +75,30 @@ export function NotificationCenter({ isOpen, onClose }: { isOpen: boolean; onClo
       // dgn birthDate tidak valid dilewati saja (tanpa notifikasi ulang tahun),
       // bukan meng-crash seluruh halaman.
       if (!isValid(birthDateObj)) return;
-      if (format(birthDateObj, 'MM-dd') !== today) return;
-      const exists = notifications.find(
-        n => (n.link === `bday-${member.id}-${today}`) || (n.type === 'birthday' && n.message.includes(member.fullName) && isToday(new Date(n.createdAt)))
-      );
-      if (!exists) {
-        addNotification({
-          type: 'birthday', title: 'Ulang Tahun Hari Ini',
-          message: `${member.fullName} berulang tahun hari ini (${liveAge(member)} tahun)`,
-          read: false, priority: 'medium',
-          link: `bday-${member.id}-${today}`,
-        });
+      const bdMD = format(birthDateObj, 'MM-dd');
+      if (bdMD === today) {
+        const exists = notifications.find(
+          n => (n.link === `bday-${member.id}-${today}`) || (n.type === 'birthday' && n.message.includes(member.fullName) && isToday(new Date(n.createdAt)))
+        );
+        if (!exists) {
+          addNotification({
+            type: 'birthday', title: 'Ulang Tahun Hari Ini',
+            message: `${member.fullName} berulang tahun hari ini (${liveAge(member)} tahun)`,
+            read: false, priority: 'medium',
+            link: `bday-${member.id}-${today}`,
+          });
+        }
+      }
+      if (bdMD === tomorrow) {
+        const existsH1 = notifications.find(n => n.link === `bday-h1-${member.id}-${tomorrow}`);
+        if (!existsH1) {
+          addNotification({
+            type: 'birthday', title: 'Ulang Tahun Besok',
+            message: `${member.fullName} akan berulang tahun besok (${liveAge(member) + 1} tahun)`,
+            read: false, priority: 'medium',
+            link: `bday-h1-${member.id}-${tomorrow}`,
+          });
+        }
       }
     });
     events.forEach(event => {

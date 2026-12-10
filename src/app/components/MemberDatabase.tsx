@@ -26,6 +26,7 @@ import {
   Upload, FolderOpen, Loader2, MessageCircle
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' }) : '—';
@@ -314,7 +315,7 @@ export function MemberDetail({ member, sectors, attestations, members, onClose, 
 
   return (
     <>
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
+    <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
       <div className="relative w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'92vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         {/* Header */}
         <div className="px-6 py-5 flex-shrink-0" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDown}>
@@ -1906,17 +1907,17 @@ function ImportMembersModal({ sectors, existingMembers, onImport, onClose }: {
                   {previewTab === 'new' && (
                     newRows.length === 0
                       ? <p className="text-center py-8 text-sm" style={{ color: '#94a3b8' }}>Tidak ada data baru</p>
-                      : <table className="w-full text-xs">
+                      : <LVTable className="w-full text-xs">
                           <thead>
-                            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                            <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                               {['Nama', 'No. Induk', 'Gender', 'Tgl Lahir', 'Sektor', 'Status'].map(h => (
                                 <th key={h} className="px-3 py-2 text-left font-semibold" style={{ color: '#64748b' }}>{h}</th>
                               ))}
-                            </tr>
+                            </LVRow>
                           </thead>
-                          <tbody>
+                          <LVBody>
                             {newRows.slice(0, 50).map((r, i) => (
-                              <tr key={i} className="border-b hover:bg-gray-50" style={{ borderColor: '#f1f5f9' }}>
+                              <LVRow key={i} className="border-b hover:bg-gray-50" style={{ borderColor: '#f1f5f9' }}>
                                 <td className="px-3 py-2 font-medium" style={{ color: '#334155', maxWidth: 140 }}>{r.mapped?.fullName}</td>
                                 <td className="px-3 py-2 font-mono" style={{ color: '#94a3b8' }}>{r.mapped?.memberNumber || '—'}</td>
                                 <td className="px-3 py-2" style={{ color: '#64748b' }}>{r.mapped?.gender === 'Laki-laki' ? 'L' : 'P'}</td>
@@ -1927,10 +1928,10 @@ function ImportMembersModal({ sectors, existingMembers, onImport, onClose }: {
                                 <td className="px-3 py-2">
                                   <span className="px-1.5 py-0.5 rounded-full text-xs font-semibold" style={{ background: '#f0fdf4', color: '#144f6b' }}>{r.mapped?.membershipStatus}</span>
                                 </td>
-                              </tr>
+                              </LVRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </LVBody>
+                        </LVTable>
                   )}
                   {previewTab === 'dupe' && (
                     dupeRows.length === 0
@@ -1942,46 +1943,46 @@ function ImportMembersModal({ sectors, existingMembers, onImport, onClose }: {
                               <strong>Mode Update:</strong> perbarui data anggota yang sudah ada di database dengan data dari file ini, alih-alih dilewati. Data lama akan ditimpa oleh data pada file impor untuk {dupeRows.length} anggota berikut.
                             </span>
                           </label>
-                          <table className="w-full text-xs">
+                          <LVTable className="w-full text-xs">
                             <thead>
-                              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                              <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                                 {['Nama', 'No. Induk', 'Keterangan'].map(h => (
                                   <th key={h} className="px-3 py-2 text-left font-semibold" style={{ color: '#64748b' }}>{h}</th>
                                 ))}
-                              </tr>
+                              </LVRow>
                             </thead>
-                            <tbody>
+                            <LVBody>
                               {dupeRows.slice(0, 50).map((r, i) => (
-                                <tr key={i} className="border-b" style={{ borderColor: '#f1f5f9' }}>
+                                <LVRow key={i} className="border-b" style={{ borderColor: '#f1f5f9' }}>
                                   <td className="px-3 py-2 font-medium" style={{ color: '#334155' }}>{r.mapped?.fullName}</td>
                                   <td className="px-3 py-2 font-mono" style={{ color: '#94a3b8' }}>{r.mapped?.memberNumber || '—'}</td>
                                   <td className="px-3 py-2" style={{ color: updateMode ? '#2f8f5b' : '#caa04a' }}>{updateMode ? 'Akan diperbarui' : 'Sudah ada, dilewati'}</td>
-                                </tr>
+                                </LVRow>
                               ))}
-                            </tbody>
-                          </table>
+                            </LVBody>
+                          </LVTable>
                         </div>
                   )}
                   {previewTab === 'error' && (
                     errorRows.length === 0
                       ? <p className="text-center py-8 text-sm" style={{ color: '#94a3b8' }}>Tidak ada error</p>
-                      : <table className="w-full text-xs">
+                      : <LVTable className="w-full text-xs">
                           <thead>
-                            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                            <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                               {['Baris', 'Keterangan'].map(h => (
                                 <th key={h} className="px-3 py-2 text-left font-semibold" style={{ color: '#64748b' }}>{h}</th>
                               ))}
-                            </tr>
+                            </LVRow>
                           </thead>
-                          <tbody>
+                          <LVBody>
                             {errorRows.slice(0, 20).map((r, i) => (
-                              <tr key={i} className="border-b" style={{ borderColor: '#f1f5f9' }}>
+                              <LVRow key={i} className="border-b" style={{ borderColor: '#f1f5f9' }}>
                                 <td className="px-3 py-2 font-mono" style={{ color: '#94a3b8' }}>{String(r.raw['Nama Pertama'] || r.raw['Nama Lengkap'] || `Baris ${i + 1}`).slice(0, 30)}</td>
                                 <td className="px-3 py-2" style={{ color: '#dc2626' }}>{r.error}</td>
-                              </tr>
+                              </LVRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </LVBody>
+                        </LVTable>
                   )}
                 </div>
               </div>
@@ -2612,9 +2613,9 @@ export function MemberDatabase() {
       {view==='table' && (
         <div className="rounded-2xl border bg-white overflow-hidden" style={{borderColor:'#e2e8f0'}}>
           <div className="overflow-x-auto">
-            <table className="w-full" style={{tableLayout:'fixed'}}>
+            <LVTable className="w-full" style={{tableLayout:'fixed'}}>
               <thead>
-                <tr style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
+                <LVRow style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
                   <th className="px-3 py-3 text-left sticky left-0 z-10" style={{fontSize:'11.5px',fontWeight:600,color:'#144f6b',background:'#f6f4f0',width:colW.no,position:'relative'}}>
                     No
                     <ColResizeHandle onMouseDown={startResize('no')} />
@@ -2638,17 +2639,17 @@ export function MemberDatabase() {
                     Aksi
                     <ColResizeHandle onMouseDown={startResize('aksi')} />
                   </th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {pageItems.length===0 ? (
-                  <tr><td colSpan={10} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Tidak ada anggota ditemukan</td></tr>
+                  <LVRow><td colSpan={10} className="py-16 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Tidak ada anggota ditemukan</td></LVRow>
                 ) : pageItems.map((m,i)=>{
                   const sec = sectors.find(s=>s.id===m.sectorId);
                   const bday = m.birthDate ? new Date(m.birthDate) : null;
                   const isBday = bday && bday.getMonth()===curMonth;
                   return (
-                    <tr key={`${page}-${m.id}`} className="border-b hover:bg-[#f6f4f0]/20 transition-colors cursor-pointer" style={{borderColor:'#f2f0ea'}} onClick={()=>{setSelected(m);setShowDetail(true);}}>
+                    <LVRow key={`${page}-${m.id}`} className="border-b hover:bg-[#f6f4f0]/20 transition-colors cursor-pointer" style={{borderColor:'#f2f0ea'}} onClick={()=>{setSelected(m);setShowDetail(true);}}>
                       <td className="px-3 py-3 text-xs sticky left-0 z-10" style={{color:'#94a3b8',fontWeight:600,background:'#fff',borderRight:'1px solid #f1f5f9'}}>{startIdx+i+1}</td>
                       <td className="px-4 py-3 text-xs font-mono" style={{color:'#64748b'}}>{m.memberNumber||'—'}</td>
                       <td className="px-4 py-3">
@@ -2676,11 +2677,11 @@ export function MemberDatabase() {
                           {canDelete && <button data-tooltip="Hapus" onClick={()=>setDeleteTarget(m)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"><Trash2 className="w-3.5 h-3.5 text-red-400"/></button>}
                         </div>
                       </td>
-                    </tr>
+                    </LVRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </LVBody>
+            </LVTable>
           </div>
           {/* Pagination */}
           <div className="flex items-center justify-between px-4 py-3 border-t" style={{borderColor:'#f1f5f9'}}>
@@ -2763,7 +2764,7 @@ export function MemberDatabase() {
 
       {/* KPI Detail Modal */}
       {kpiDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
+        <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
           <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'85vh', transform:`translate(${offset1.x}px,${offset1.y}px)`}} onClick={e=>e.stopPropagation()}>
             {/* Header */}
             <div className="px-6 py-5 flex-shrink-0 flex items-center justify-between" style={{background:'#144f6b',cursor:'move'}} onMouseDown={onMouseDown1}>
@@ -2797,19 +2798,19 @@ export function MemberDatabase() {
                 return rows.length === 0 ? (
                   <div className="py-20 text-center" style={{color:'#94a3b8',fontSize:'13px'}}>Anggota tidak ditemukan</div>
                 ) : (
-                  <table className="w-full">
+                  <LVTable className="w-full">
                     <thead className="sticky top-0" style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
-                      <tr>
+                      <LVRow>
                         {['#','Nama Lengkap','Gender','Sektor','Status','Pelkat'].map(h=>(
                           <th key={h} className="px-4 py-2.5 text-left" style={{fontSize:'11px',fontWeight:600,color:'#144f6b'}}>{h}</th>
                         ))}
-                      </tr>
+                      </LVRow>
                     </thead>
-                    <tbody>
+                    <LVBody>
                       {rows.map((m,i)=>{
                         const sec = sectors.find(s=>s.id===m.sectorId);
                         return (
-                          <tr key={m.id}
+                          <LVRow key={m.id}
                             className="border-b hover:bg-[#f0f7fb]/40 transition-colors cursor-pointer"
                             style={{borderColor:'#f8fafc'}}
                             onClick={()=>{setKpiDetail(null);setSelected(m);setShowDetail(true);}}>
@@ -2835,11 +2836,11 @@ export function MemberDatabase() {
                               </span>
                             </td>
                             <td className="px-4 py-2.5 text-xs" style={{color:'#64748b'}}>{m.pelkatStatus||'—'}</td>
-                          </tr>
+                          </LVRow>
                         );
                       })}
-                    </tbody>
-                  </table>
+                    </LVBody>
+                  </LVTable>
                 );
               })()}
             </div>

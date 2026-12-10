@@ -20,6 +20,8 @@ import { ArrowLeft, Inbox, Loader2, ShieldCheck, CheckCircle2, Landmark } from '
 import { TransactionDetail, Lookups } from './FinanceTransaction';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
+import { SideSheet } from '../ui/side-sheet';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
@@ -133,17 +135,18 @@ export function FinanceApproval({ onNavigate }: { onNavigate?: (page: string) =>
 
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
-  if (selectedTx) {
-    return (
-      <div className="max-w-6xl mx-auto p-4 md:p-6">
+  // LIHAT detail → SideSheet dari kiri (daftar tetap di belakang).
+  const detailSheet = selectedTx ? (
+    <SideSheet bare width="xl" onClose={() => { setSelectedTx(null); loadQueue(); }}>
+      <div className="p-4 md:p-6">
         <TransactionDetail
           tx={selectedTx} canEdit={canEdit} canApprove={canApprove} currentUserId={currentUser?.id} lookups={lookups}
           onBack={() => { setSelectedTx(null); loadQueue(); }}
           onChanged={updated => updated && setSelectedTx(updated)}
         />
       </div>
-    );
-  }
+    </SideSheet>
+  ) : null;
 
   const submittedCount = queue.filter(q => q.status === 'SUBMITTED').length;
   const verifiedCount = queue.filter(q => q.status === 'VERIFIED').length;
@@ -191,36 +194,36 @@ export function FinanceApproval({ onNavigate }: { onNavigate?: (page: string) =>
 
       {!queueError && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-4 py-2.5 font-medium">No. Voucher</th>
                 <th className="px-4 py-2.5 font-medium">Tanggal</th>
                 <th className="px-4 py-2.5 font-medium">Jenis</th>
                 <th className="px-4 py-2.5 font-medium">Keterangan</th>
                 <th className="px-4 py-2.5 font-medium text-right">Jumlah</th>
                 <th className="px-4 py-2.5 font-medium">Perlu Aksi</th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {(loadingQueue || lookupsLoading) && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
               )}
               {!loadingQueue && !lookupsLoading && queue.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Tidak ada transaksi yang menunggu Anda proses saat ini.</td></tr>
+                <LVRow><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Tidak ada transaksi yang menunggu Anda proses saat ini.</td></LVRow>
               )}
               {!loadingQueue && !lookupsLoading && queue.map(t => (
-                <tr key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedTx(t)}>
+                <LVRow key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedTx(t)}>
                   <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{t.voucher_number}</td>
                   <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{t.transaction_date}</td>
                   <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{t.voucher_type_code}</td>
                   <td className="px-4 py-2.5 text-slate-700">{t.description}</td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatRp(t.total_debit)}</td>
                   <td className="px-4 py-2.5"><NeededActionBadge status={t.status} /></td>
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
           {queueMeta && queueMeta.page < queueMeta.totalPages && (
             <div className="flex items-center justify-center py-3 border-t border-slate-100">
               <button onClick={loadMoreQueue} disabled={loadingMoreQueue}
@@ -232,6 +235,7 @@ export function FinanceApproval({ onNavigate }: { onNavigate?: (page: string) =>
           )}
         </div>
       )}
+      {detailSheet}
     </div>
   );
 }

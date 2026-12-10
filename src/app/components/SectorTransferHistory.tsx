@@ -507,7 +507,7 @@ export function SectorTransferHistory() {
 
       {/* Detail Dialog */}
       <Dialog open={!!selectedTransfer} onOpenChange={() => setSelectedTransfer(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent variant="sheet" className="max-w-md">
           <DialogHeader>
             <DialogTitle>Detail Perpindahan Sektor</DialogTitle>
           </DialogHeader>

@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
+import { SideSheet } from '../ui/side-sheet';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
@@ -360,26 +362,26 @@ export function TransactionDetail({ tx, canEdit, canApprove, currentUserId, look
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-3 py-2 font-medium">Akun</th>
                 <th className="px-3 py-2 font-medium">Kas/Bank</th>
                 <th className="px-3 py-2 font-medium">Deskripsi</th>
                 <th className="px-3 py-2 font-medium text-right">Debit</th>
                 <th className="px-3 py-2 font-medium text-right">Kredit</th>
                 {isDraft && canEdit && <th className="px-3 py-2 font-medium text-right">Aksi</th>}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {loadingLines && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                <LVRow><td colSpan={6} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
               )}
               {!loadingLines && lines.length === 0 && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">Belum ada baris jurnal.</td></tr>
+                <LVRow><td colSpan={6} className="px-3 py-6 text-center text-slate-400">Belum ada baris jurnal.</td></LVRow>
               )}
               {!loadingLines && lines.map(line => (
-                <tr key={line.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <LVRow key={line.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{nameOf(lookups.accounts, line.account_id)}</td>
                   <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{cashBankLabel(line)}</td>
                   <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{line.description || '—'}</td>
@@ -390,20 +392,20 @@ export function TransactionDetail({ tx, canEdit, canApprove, currentUserId, look
                       <button onClick={() => handleDeleteLine(line.id)} className="text-slate-400 hover:text-red-500 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
                     </td>
                   )}
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
+            </LVBody>
             {!loadingLines && lines.length > 0 && (
               <tfoot>
-                <tr className="border-t border-slate-200 font-medium text-slate-800">
+                <LVRow className="border-t border-slate-200 font-medium text-slate-800">
                   <td className="px-3 py-2" colSpan={3}>Total</td>
                   <td className="px-3 py-2 text-right">{formatRp(current.total_debit)}</td>
                   <td className="px-3 py-2 text-right">{formatRp(current.total_credit)}</td>
                   {isDraft && canEdit && <td />}
-                </tr>
+                </LVRow>
               </tfoot>
             )}
-          </table>
+          </LVTable>
         </div>
 
         {!loadingLines && lines.length > 0 && isDraft && (
@@ -673,17 +675,18 @@ export function FinanceTransaction({ onNavigate }: { onNavigate?: (page: string)
     }
   };
 
-  if (selectedTx) {
-    return (
-      <div className="max-w-6xl mx-auto p-4 md:p-6">
+  // LIHAT detail → SideSheet dari kiri (daftar tetap di belakang).
+  const detailSheet = selectedTx ? (
+    <SideSheet bare width="xl" onClose={() => { setSelectedTx(null); loadTransactions(); }}>
+      <div className="p-4 md:p-6">
         <TransactionDetail
           tx={selectedTx} canEdit={canEdit} canApprove={canApprove} currentUserId={currentUser?.id} lookups={lookups}
           onBack={() => { setSelectedTx(null); loadTransactions(); }}
           onChanged={updated => updated && setSelectedTx(updated)}
         />
       </div>
-    );
-  }
+    </SideSheet>
+  ) : null;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -740,36 +743,36 @@ export function FinanceTransaction({ onNavigate }: { onNavigate?: (page: string)
       {!lookupsError && lookups.fiscalYears.length > 0 && (
         <>
           <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <table className="w-full text-sm">
+            <LVTable className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+                <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                   <th className="px-4 py-2.5 font-medium">No. Voucher</th>
                   <th className="px-4 py-2.5 font-medium">Tanggal</th>
                   <th className="px-4 py-2.5 font-medium">Jenis</th>
                   <th className="px-4 py-2.5 font-medium">Keterangan</th>
                   <th className="px-4 py-2.5 font-medium text-right">Jumlah</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {loadingTx && (
-                  <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                  <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
                 )}
                 {!loadingTx && transactions.length === 0 && (
-                  <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Belum ada transaksi untuk Tahun Fiskal ini.</td></tr>
+                  <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Belum ada transaksi untuk Tahun Fiskal ini.</td></LVRow>
                 )}
                 {!loadingTx && transactions.map(t => (
-                  <tr key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedTx(t)}>
+                  <LVRow key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedTx(t)}>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{t.voucher_number}</td>
                     <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{t.transaction_date}</td>
                     <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{t.voucher_type_code}</td>
                     <td className="px-4 py-2.5 text-slate-700">{t.description}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatRp(t.total_debit)}</td>
                     <td className="px-4 py-2.5"><StatusBadge status={t.status} /></td>
-                  </tr>
+                  </LVRow>
                 ))}
-              </tbody>
-            </table>
+              </LVBody>
+            </LVTable>
             {txMeta && txMeta.page < txMeta.totalPages && (
               <div className="flex items-center justify-center py-3 border-t border-slate-100">
                 <button onClick={loadMoreTransactions} disabled={loadingMoreTx}
@@ -866,6 +869,7 @@ export function FinanceTransaction({ onNavigate }: { onNavigate?: (page: string)
           </div>
         </div>
       )}
+      {detailSheet}
     </div>
   );
 }

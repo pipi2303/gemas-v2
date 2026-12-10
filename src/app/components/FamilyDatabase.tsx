@@ -18,6 +18,7 @@ import { MemberDetail } from './MemberDatabase';
 import { roleStyle, sortByRole, isKK } from '../../lib/familyRole';
 import { liveAge, calcAge } from '../../lib/age';
 import { suggestNextFamilyNumber, suggestNextMemberNumberForRole } from '../lib/attestationNumbering';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // Hubungan Keluarga utk anggota tambahan (di luar Kepala Keluarga) -- disamakan
 // dengan opsi non-KK pada form Data Jemaat (MemberDatabase.tsx: MemberField
@@ -121,9 +122,9 @@ function FamilyCardPreview({ family, members, sectors, churchName }: { family: a
         </div>
       </div>
 
-      <table className="w-full border-collapse rounded-lg overflow-hidden mb-6" style={{border:`1px solid ${KK_NAVY}`}}>
+      <LVTable className="w-full border-collapse rounded-lg overflow-hidden mb-6" style={{border:`1px solid ${KK_NAVY}`}}>
         <thead>
-          <tr style={{background:KK_NAVY}}>
+          <LVRow style={{background:KK_NAVY}}>
             <th className="p-2 text-center w-8 text-white font-semibold">No</th>
             <th className="p-2 text-center w-28 text-white font-semibold">No. Induk</th>
             <th className="p-2 text-left text-white font-semibold">Nama Lengkap</th>
@@ -131,11 +132,11 @@ function FamilyCardPreview({ family, members, sectors, churchName }: { family: a
             <th className="p-2 text-center w-10 text-white font-semibold">L/P</th>
             <th className="p-2 text-left w-32 text-white font-semibold">Tempat, Tgl Lahir</th>
             <th className="p-2 text-center w-16 text-white font-semibold">Status</th>
-          </tr>
+          </LVRow>
         </thead>
-        <tbody>
+        <LVBody>
           {familyMembers.map((m, i) => (
-            <tr key={m.id} style={{background: i % 2 === 1 ? KK_TINT : '#fff'}}>
+            <LVRow key={m.id} style={{background: i % 2 === 1 ? KK_TINT : '#fff'}}>
               <td className="p-2 text-center border-t" style={{borderColor:'#e2e8f0'}}>{i + 1}</td>
               <td className="p-2 font-mono text-[10px] text-center border-t" style={{borderColor:'#e2e8f0'}}>{m.memberNumber || m.id.slice(0, 8).toUpperCase()}</td>
               <td className="p-2 font-bold border-t" style={{borderColor:'#e2e8f0'}}>{m.fullName.toUpperCase()}</td>
@@ -143,10 +144,10 @@ function FamilyCardPreview({ family, members, sectors, churchName }: { family: a
               <td className="p-2 text-center border-t" style={{borderColor:'#e2e8f0'}}>{m.gender === 'Laki-laki' ? 'L' : 'P'}</td>
               <td className="p-2 border-t" style={{borderColor:'#e2e8f0'}}>{birthPlaceDate(m)}</td>
               <td className="p-2 text-center border-t" style={{borderColor:'#e2e8f0'}}>{m.membershipStatus || 'Aktif'}</td>
-            </tr>
+            </LVRow>
           ))}
           {Array.from({ length: Math.max(0, 5 - familyMembers.length) }).map((_, i) => (
-            <tr key={`empty-${i}`} className="h-7" style={{background: (familyMembers.length + i) % 2 === 1 ? KK_TINT : '#fff'}}>
+            <LVRow key={`empty-${i}`} className="h-7" style={{background: (familyMembers.length + i) % 2 === 1 ? KK_TINT : '#fff'}}>
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
@@ -154,10 +155,10 @@ function FamilyCardPreview({ family, members, sectors, churchName }: { family: a
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
               <td className="border-t" style={{borderColor:'#e2e8f0'}}></td>
-            </tr>
+            </LVRow>
           ))}
-        </tbody>
-      </table>
+        </LVBody>
+      </LVTable>
 
       <div className="flex justify-between items-start mt-8 px-4">
         <div className="text-center">
@@ -547,7 +548,7 @@ export function FamilyCardModal({ family, members, sectors, onClose }: {
   }, [liveFamily.id, liveFamily.createdAt]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
+    <div data-sheet="lg" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
       <div className="w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'90vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         <div className="px-6 py-5 flex-shrink-0 flex items-center justify-between" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDown}>
           <div className="flex items-center gap-3">
@@ -608,7 +609,7 @@ function FamilyDetail({ family, members, sectors, onClose, onEdit, onDelete, onV
   const anak = fam.filter(m=>['AN','Anak'].includes(m.familyRole||'')).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
+    <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.5)'}} onClick={onClose}>
       <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'90vh', transform:`translate(${offset.x}px,${offset.y}px)`}} onClick={e=>e.stopPropagation()}>
         {/* Header */}
         <div className="px-6 py-5 flex-shrink-0" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDown}>
@@ -1532,7 +1533,7 @@ export function FamilyDatabase() {
       {kpiDetail && (()=>{
         const filtered = kpiSearch ? kpiDetail.items.filter(f=>f.headOfFamily.toLowerCase().includes(kpiSearch.toLowerCase())||f.address?.toLowerCase().includes(kpiSearch.toLowerCase())) : kpiDetail.items;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
+          <div data-sheet="" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.55)'}} onClick={()=>setKpiDetail(null)}>
             <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden bg-white flex flex-col" style={{maxHeight:'85vh', transform:`translate(${offset2.x}px,${offset2.y}px)`}} onClick={e=>e.stopPropagation()}>
               {/* Header */}
               <div className="px-6 py-5 flex-shrink-0 flex items-center justify-between" style={{background:'linear-gradient(135deg,#0a1e2c,#0f2d41)',cursor:'move'}} onMouseDown={onMouseDown2}>

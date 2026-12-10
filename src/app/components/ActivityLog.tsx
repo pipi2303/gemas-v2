@@ -50,6 +50,7 @@ import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
+import { LVBody, LVRow, LVTable, useDismissOnOutside } from './ui/list-view';
 
 export function ActivityLog() {
   const { currentUser, invalidateActivityLogsCache } = useApp();
@@ -60,6 +61,7 @@ export function ActivityLog() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedUser, setSelectedUser] = useState<string>('all');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  useDismissOnOutside(!!expandedLogId, `[data-lv-section="activity-${expandedLogId}"]`, () => setExpandedLogId(null));
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
   const [statsData, setStatsData] = useState<ActivityLogStats | null>(null);
@@ -665,6 +667,8 @@ export function ActivityLog() {
 
               return (
                 <div
+                  data-lv-section={`activity-${log.id}`}
+                  data-lv-active={isExpanded ? '' : undefined}
                   key={log.id}
                   className={`transition-colors ${isExpanded ? 'bg-slate-50/80' : 'hover:bg-slate-50/40'}`}
                 >
@@ -748,17 +752,17 @@ export function ActivityLog() {
                         <div className="space-y-2 mb-4">
                           <p className="text-[11px] font-semibold text-slate-600">Atribut yang Diubah:</p>
                           <div className="rounded-lg border border-slate-200 overflow-hidden text-xs">
-                            <table className="w-full text-left">
+                            <LVTable className="w-full text-left">
                               <thead className="bg-slate-50 border-b border-slate-200 text-[10.5px] font-semibold text-slate-600">
-                                <tr>
+                                <LVRow>
                                   <th className="p-2.5">Nama Atribut</th>
                                   <th className="p-2.5 bg-rose-50/50 text-rose-800">Nilai Sebelum (Lama)</th>
                                   <th className="p-2.5 bg-emerald-50/50 text-emerald-800">Nilai Sesudah (Baru)</th>
-                                </tr>
+                                </LVRow>
                               </thead>
-                              <tbody className="divide-y divide-slate-100">
+                              <LVBody className="divide-y divide-slate-100">
                                 {log.diff!.map((d, i) => (
-                                  <tr key={i} className="hover:bg-slate-50/50">
+                                  <LVRow key={i} className="hover:bg-slate-50/50">
                                     <td className="p-2.5 font-medium text-slate-800">{d.label || AUDIT_FIELD_LABELS[d.field] || d.field}</td>
                                     <td className="p-2.5 font-mono text-[11px] text-rose-700 bg-rose-50/30">
                                       {d.oldValue !== undefined && d.oldValue !== null && d.oldValue !== '' ? String(d.oldValue) : '— (Kosong)'}
@@ -766,10 +770,10 @@ export function ActivityLog() {
                                     <td className="p-2.5 font-mono text-[11px] text-emerald-700 bg-emerald-50/30">
                                       {d.newValue !== undefined && d.newValue !== null && d.newValue !== '' ? String(d.newValue) : '— (Dikosongkan)'}
                                     </td>
-                                  </tr>
+                                  </LVRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </LVBody>
+                            </LVTable>
                           </div>
                         </div>
                       ) : (

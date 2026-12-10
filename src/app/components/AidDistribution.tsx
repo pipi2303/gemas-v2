@@ -18,6 +18,7 @@ import { Textarea } from './ui/textarea';
 import { SearchDropdown } from './ui/SearchDropdown';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const AID_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   recipientName: 200, type: 120, amount: 140, reason: 220, requestedDate: 130, status: 130, aksi: 90,
@@ -438,9 +439,9 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
           </p>
         </div>
         <div className="overflow-x-auto rounded-2xl border border-[#e2e8f0]">
-          <table className="w-full" style={{tableLayout:'fixed'}}>
+          <LVTable className="w-full" style={{tableLayout:'fixed'}}>
             <thead style={{background:'#f6f4f0',borderBottom:'1px solid #e8e4d8'}}>
-              <tr>
+              <LVRow>
                 <th className="px-6 py-3 text-left" style={{fontSize:'11.5px',fontWeight:600,color:'#144f6b',textTransform:'uppercase',whiteSpace:'nowrap',cursor:'pointer',userSelect:'none',width:colW.recipientName,position:'relative'}} onClick={() => requestSort('recipientName')}>
                   <div className="flex items-center gap-1">
                     Penerima
@@ -484,11 +485,11 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
                   Aksi
                   <ColResizeHandle onMouseDown={startResize('aksi')} />
                 </th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody className="divide-y divide-[#f2f0ea]">
+            <LVBody className="divide-y divide-[#f2f0ea]">
               {sortedAids.map((aid) => (
-                <tr 
+                <LVRow 
                   key={aid.id} 
                   onClick={() => handleViewDetail(aid)}
                   className="hover:bg-[#f6f4f0]/20 cursor-pointer transition-colors"
@@ -550,10 +551,10 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
                       )}
                     </div>
                   </td>
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         </div>
       </div>
 
@@ -797,7 +798,7 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
 
       {/* Detail Dialog */}
       <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
-        <DialogContent className="sm:max-w-2xl p-0 gap-0 max-h-[90vh] flex flex-col">
+        <DialogContent variant="sheet" className="sm:max-w-2xl p-0 gap-0 max-h-[90vh] flex flex-col">
           {/* Header */}
           <div className="bg-white border-b border-gray-200 px-6 pt-6 pb-4 flex-shrink-0">
             <DialogHeader>

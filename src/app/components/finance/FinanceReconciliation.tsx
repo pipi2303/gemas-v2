@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
+import { SideSheet } from '../ui/side-sheet';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
@@ -133,20 +135,20 @@ function NewStatementModal({ bankAccountId, onClose, onCreated }: { bankAccountI
             </button>
           </div>
           <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-xs">
+            <LVTable className="w-full text-xs">
               <thead className="bg-slate-50">
-                <tr className="text-left text-slate-500">
+                <LVRow className="text-left text-slate-500">
                   <th className="px-2 py-1.5 font-medium">Tanggal</th>
                   <th className="px-2 py-1.5 font-medium">No. Referensi</th>
                   <th className="px-2 py-1.5 font-medium">Keterangan</th>
                   <th className="px-2 py-1.5 font-medium text-right">Debit</th>
                   <th className="px-2 py-1.5 font-medium text-right">Kredit</th>
                   <th></th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {lines.map((l, i) => (
-                  <tr key={i} className="border-t border-slate-100">
+                  <LVRow key={i} className="border-t border-slate-100">
                     <td className="px-1 py-1"><input type="date" value={l.transaction_date} onChange={e => updateLine(i, { transaction_date: e.target.value })} className="w-full px-1.5 py-1 rounded border border-slate-200 text-xs" /></td>
                     <td className="px-1 py-1"><input type="text" value={l.reference_number} onChange={e => updateLine(i, { reference_number: e.target.value })} className="w-full px-1.5 py-1 rounded border border-slate-200 text-xs" /></td>
                     <td className="px-1 py-1"><input type="text" value={l.description} onChange={e => updateLine(i, { description: e.target.value })} className="w-full px-1.5 py-1 rounded border border-slate-200 text-xs" /></td>
@@ -157,18 +159,18 @@ function NewStatementModal({ bankAccountId, onClose, onCreated }: { bankAccountI
                         <button onClick={() => setLines(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
                       )}
                     </td>
-                  </tr>
+                  </LVRow>
                 ))}
-              </tbody>
+              </LVBody>
               <tfoot>
-                <tr className="border-t border-slate-200 bg-slate-50 font-medium">
+                <LVRow className="border-t border-slate-200 bg-slate-50 font-medium">
                   <td colSpan={3} className="px-2 py-1.5 text-right text-slate-500">Total</td>
                   <td className="px-2 py-1.5 text-right">{formatRp(totalDebit)}</td>
                   <td className="px-2 py-1.5 text-right">{formatRp(totalCredit)}</td>
                   <td></td>
-                </tr>
+                </LVRow>
               </tfoot>
-            </table>
+            </LVTable>
           </div>
         </div>
 
@@ -765,17 +767,18 @@ export function FinanceReconciliation({ onNavigate }: { onNavigate?: (page: stri
     );
   }
 
-  if (selectedSessionId) {
-    return (
-      <div className="max-w-6xl mx-auto p-4 md:p-6">
+  // LIHAT detail → SideSheet dari kiri (daftar tetap di belakang).
+  const detailSheet = selectedSessionId ? (
+    <SideSheet bare width="xl" onClose={() => setSelectedSessionId(null)}>
+      <div className="p-4 md:p-6">
         <SessionDetail
           sessionId={selectedSessionId} canApprove={canApprove} currentUserId={currentUser?.id}
           onBack={() => setSelectedSessionId(null)}
           onChanged={loadLists}
         />
       </div>
-    );
-  }
+    </SideSheet>
+  ) : null;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -851,36 +854,36 @@ export function FinanceReconciliation({ onNavigate }: { onNavigate?: (page: stri
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm">
+        <LVTable className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+            <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
               <th className="px-4 py-2.5 font-medium">Periode</th>
               <th className="px-4 py-2.5 font-medium">Rekening Koran</th>
               <th className="px-4 py-2.5 font-medium text-right">Saldo Buku</th>
               <th className="px-4 py-2.5 font-medium text-right">Saldo Bank</th>
               <th className="px-4 py-2.5 font-medium text-right">Selisih Awal</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
+          <LVBody>
             {loadingList && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+              <LVRow><td colSpan={6} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
             )}
             {!loadingList && sessions.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Belum ada sesi rekonsiliasi untuk rekening ini.</td></tr>
+              <LVRow><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Belum ada sesi rekonsiliasi untuk rekening ini.</td></LVRow>
             )}
             {!loadingList && sessions.map(s => (
-              <tr key={s.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedSessionId(s.id)}>
+              <LVRow key={s.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedSessionId(s.id)}>
                 <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{s.period_name}</td>
                 <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{s.statement_number || '—'} ({s.statement_date})</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatRp(s.system_balance)}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatRp(s.bank_balance)}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatRp(s.difference)}</td>
                 <td className="px-4 py-2.5"><StatusBadge status={s.status} /></td>
-              </tr>
+              </LVRow>
             ))}
-          </tbody>
-        </table>
+          </LVBody>
+        </LVTable>
         {sessionsMeta && sessionsMeta.page < sessionsMeta.totalPages && (
           <div className="flex items-center justify-center py-3 border-t border-slate-100">
             <button onClick={loadMoreSessions} disabled={loadingMoreSessions}
@@ -894,31 +897,31 @@ export function FinanceReconciliation({ onNavigate }: { onNavigate?: (page: stri
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
         <div className="px-4 py-2.5 border-b border-slate-100 text-xs font-medium text-slate-500">Rekening Koran Tersimpan ({statementsMeta?.total ?? statements.length})</div>
-        <table className="w-full text-sm">
+        <LVTable className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+            <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
               <th className="px-4 py-2 font-medium">No.</th>
               <th className="px-4 py-2 font-medium">Tanggal</th>
               <th className="px-4 py-2 font-medium text-right">Saldo Akhir</th>
               <th className="px-4 py-2 font-medium">Baris Cocok</th>
               <th className="px-4 py-2 font-medium">Dipakai di Sesi</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
+          <LVBody>
             {!loadingList && statements.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada rekening koran untuk rekening ini.</td></tr>
+              <LVRow><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada rekening koran untuk rekening ini.</td></LVRow>
             )}
             {statements.map(s => (
-              <tr key={s.id} className="border-b border-slate-50 last:border-0">
+              <LVRow key={s.id} className="border-b border-slate-50 last:border-0">
                 <td className="px-4 py-2 text-slate-700 whitespace-nowrap">{s.statement_number || '—'}</td>
                 <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{s.statement_date}</td>
                 <td className="px-4 py-2 text-right whitespace-nowrap">{formatRp(s.closing_balance)}</td>
                 <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{s.matched_count} / {s.line_count}</td>
                 <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{s.reconciliation_id ? <StatusBadge status={s.reconciliation_status} /> : '—'}</td>
-              </tr>
+              </LVRow>
             ))}
-          </tbody>
-        </table>
+          </LVBody>
+        </LVTable>
         {statementsMeta && statementsMeta.page < statementsMeta.totalPages && (
           <div className="flex items-center justify-center py-3 border-t border-slate-100">
             <button onClick={loadMoreStatements} disabled={loadingMoreStatements}
@@ -944,6 +947,7 @@ export function FinanceReconciliation({ onNavigate }: { onNavigate?: (page: stri
           onCreated={(id) => { setShowNewSession(false); loadLists(); setSelectedSessionId(id); }}
         />
       )}
+      {detailSheet}
     </div>
   );
 }

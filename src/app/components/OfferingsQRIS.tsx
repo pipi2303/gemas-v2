@@ -14,6 +14,7 @@ import { useSortable } from '../../hooks/useSortable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
 import { api } from '../../lib/apiClient';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // -- Setor ke Buku Besar (jembatan ke Finance Add-on) -------------------------
 // Bukan bagian dari alur CRUD offerings biasa (yang lewat AppContext/collection
@@ -601,9 +602,9 @@ export function OfferingsQRIS() {
 
           {/* Table */}
           <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #f1f5f9', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <table className="w-full" style={{ tableLayout: 'fixed' }}>
+            <LVTable className="w-full" style={{ tableLayout: 'fixed' }}>
               <thead>
-                <tr style={{ background: '#f6f4f0', borderBottom: '1px solid #e8e4d8' }}>
+                <LVRow style={{ background: '#f6f4f0', borderBottom: '1px solid #e8e4d8' }}>
                   {[
                     {l:'Tanggal',k:'date'},
                     {l:'Jenis',k:'type'},
@@ -620,17 +621,17 @@ export function OfferingsQRIS() {
                     Aksi
                     <ColResizeHandle onMouseDown={startResize('aksi')} />
                   </th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {pagedSorted.length === 0 ? (
-                  <tr><td colSpan={6} className="px-4 py-12 text-center" style={{ fontSize: '13px', color: '#94a3b8' }}>Tidak ada data</td></tr>
+                  <LVRow><td colSpan={6} className="px-4 py-12 text-center" style={{ fontSize: '13px', color: '#94a3b8' }}>Tidak ada data</td></LVRow>
                 ) : pagedSorted.map((o) => {
                   const tc = TYPE_COLORS[o.type] || TYPE_COLORS['Lainnya'];
                   const mc = METHOD_COLORS[o.paymentMethod] || METHOD_COLORS['Tunai'];
                   const donor = o.donorName || members.find(m => m.id === o.memberId)?.fullName || '–';
                   return (
-                    <tr key={o.id} style={{ borderBottom: '1px solid #f8fafc' }} className="hover:bg-gray-50 transition-colors">
+                    <LVRow key={o.id} style={{ borderBottom: '1px solid #f8fafc' }} className="hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3" style={{ fontSize: '13px', color: '#374151' }}>
                         {new Date(o.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
@@ -672,11 +673,11 @@ export function OfferingsQRIS() {
                           </button>
                         </div>
                       </td>
-                    </tr>
+                    </LVRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </LVBody>
+            </LVTable>
           </div>
 
           {/* Pagination */}
@@ -839,9 +840,9 @@ export function OfferingsQRIS() {
           </div>
           <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #f1f5f9', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px]" style={{ tableLayout: 'fixed' }}>
+              <LVTable className="w-full min-w-[700px]" style={{ tableLayout: 'fixed' }}>
                 <thead>
-                  <tr style={{ background: '#f6f4f0', borderBottom: '1px solid #e8e4d8' }}>
+                  <LVRow style={{ background: '#f6f4f0', borderBottom: '1px solid #e8e4d8' }}>
                     {[
                       {l:'Bulan',k:'bulan'},
                       ...OFFERING_TYPE_LIST.map(t => ({l:t,k:t})),
@@ -853,11 +854,11 @@ export function OfferingsQRIS() {
                         <ColResizeHandle onMouseDown={monthlyStartResize(h.k)} />
                       </th>
                     ))}
-                  </tr>
+                  </LVRow>
                 </thead>
-                <tbody>
+                <LVBody>
                   {stats.monthlyTable.map((row, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid #f8fafc' }} className="hover:bg-gray-50 transition-colors">
+                    <LVRow key={i} style={{ borderBottom: '1px solid #f8fafc' }} className="hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3" style={{ fontSize: '13px', fontWeight: 600, color: '#374151' }}>{row.name}</td>
                       {OFFERING_TYPE_LIST.map(t => (
                         <td key={t} className="px-4 py-3 text-right" style={{ fontSize: '12.5px', color: row[t] > 0 ? '#374151' : '#cbd5e1' }}>
@@ -868,9 +869,9 @@ export function OfferingsQRIS() {
                       <td className="px-4 py-3 text-right" style={{ fontSize: '13px', fontWeight: 700, color: row.total > 0 ? '#144f6b' : '#94a3b8', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                         {row.total > 0 ? compactRp(row.total) : '–'}
                       </td>
-                    </tr>
+                    </LVRow>
                   ))}
-                  <tr style={{ background: 'linear-gradient(135deg,#f0f7fb,#f0fdf4)', borderTop: '2px solid #a7f3d0' }}>
+                  <LVRow style={{ background: 'linear-gradient(135deg,#f0f7fb,#f0fdf4)', borderTop: '2px solid #a7f3d0' }}>
                     <td className="px-4 py-3" style={{ fontSize: '13px', fontWeight: 700, color: '#144f6b' }}>TOTAL</td>
                     {OFFERING_TYPE_LIST.map(t => (
                       <td key={t} className="px-4 py-3 text-right" style={{ fontSize: '12.5px', fontWeight: 700, color: '#144f6b' }}>
@@ -883,9 +884,9 @@ export function OfferingsQRIS() {
                     <td className="px-4 py-3 text-right" style={{ fontSize: '14px', fontWeight: 800, color: '#144f6b', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                       {compactRp(stats.totalYear)}
                     </td>
-                  </tr>
-                </tbody>
-              </table>
+                  </LVRow>
+                </LVBody>
+              </LVTable>
             </div>
           </div>
         </div>

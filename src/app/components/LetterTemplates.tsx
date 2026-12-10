@@ -6,6 +6,7 @@ import { Card } from './ui/card';
 import { FileText, Plus, Pencil, Trash2, Loader2, X, Save } from 'lucide-react';
 import type { LetterTemplate } from '../types';
 import { JenisSuratManager } from './JenisSuratManager';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ============================================================
 // Template Surat — Fase 2
@@ -134,18 +135,18 @@ export function LetterTemplates() {
         ) : templates.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">Belum ada template surat.</div>
         ) : (
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr style={{ background: '#f8fafc' }}>
+              <LVRow style={{ background: '#f8fafc' }}>
                 <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Nama Template</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Jenis Surat</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Status</th>
                 {canEdit && <th className="text-right px-4 py-2.5 font-semibold text-slate-600">Aksi</th>}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {templates.map(tpl => (
-                <tr key={tpl.id} className="border-t" style={{ borderColor: '#e2e8f0' }}>
+                <LVRow key={tpl.id} className="border-t" style={{ borderColor: '#e2e8f0' }}>
                   <td className="px-4 py-2.5 font-medium text-slate-800">{tpl.name}</td>
                   <td className="px-4 py-2.5 text-slate-600">{jenisLabel(tpl.jenisSuratId)}</td>
                   <td className="px-4 py-2.5">
@@ -162,10 +163,10 @@ export function LetterTemplates() {
                       <button onClick={() => handleDelete(tpl)} className="p-1.5 rounded hover:bg-red-50"><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                     </td>
                   )}
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
-          </table>
+            </LVBody>
+          </LVTable>
         )}
       </Card>
 

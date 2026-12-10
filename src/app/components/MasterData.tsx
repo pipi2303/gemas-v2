@@ -11,6 +11,7 @@ import {
   Users, Church, Package, Calendar, BookOpen, Search, AlertTriangle,
   Hash, Loader2,
 } from 'lucide-react';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 // ── Grup kategori per modul ───────────────────────────────────────────────────
 const GROUPS = [
@@ -164,18 +165,18 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
   return (
     <div>
       <div className="overflow-x-auto rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
-        <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+        <LVTable className="w-full" style={{ borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Kode Organisasi</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 140 }}>Jumlah Anggota</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
-            <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+          <LVBody>
+            <LVRow style={{ borderBottom: '1px solid #f1f5f9' }}>
               <td className="py-2.5 px-3" style={{ fontSize: '12.5px', color: '#94a3b8' }}>1</td>
               <td className="py-2.5 px-3">
                 {loading ? (
@@ -226,9 +227,9 @@ function MemberNumberingSettingsCard({ canEdit, members, color }: { canEdit: boo
                   )}
                 </div>
               </td>
-            </tr>
-          </tbody>
-        </table>
+            </LVRow>
+          </LVBody>
+        </LVTable>
       </div>
 
       <p className="mt-3" style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: 640 }}>
@@ -317,18 +318,18 @@ function AssetNumberingSettingsCard({ canEdit, assets, color }: { canEdit: boole
   return (
     <div>
       <div className="overflow-x-auto rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
-        <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+        <LVTable className="w-full" style={{ borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Kode Organisasi</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 150 }}>Jumlah Aset</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
-            <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+          <LVBody>
+            <LVRow style={{ borderBottom: '1px solid #f1f5f9' }}>
               <td className="py-2.5 px-3" style={{ fontSize: '12.5px', color: '#94a3b8' }}>1</td>
               <td className="py-2.5 px-3">
                 {loading ? (
@@ -379,9 +380,9 @@ function AssetNumberingSettingsCard({ canEdit, assets, color }: { canEdit: boole
                   )}
                 </div>
               </td>
-            </tr>
-          </tbody>
-        </table>
+            </LVRow>
+          </LVBody>
+        </LVTable>
       </div>
 
       <p className="mt-3" style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: 640 }}>
@@ -469,7 +470,7 @@ function MasterDataRow({
   };
 
   return (
-    <tr style={{ borderBottom: '1px solid #f1f5f9', opacity: item.isActive ? 1 : 0.55 }}>
+    <LVRow style={{ borderBottom: '1px solid #f1f5f9', opacity: item.isActive ? 1 : 0.55 }}>
       <td className="py-2.5 px-3" style={{ fontSize: '12.5px', color: '#94a3b8' }}>{index}</td>
       <td className="py-2.5 px-3">
         {editing ? (
@@ -511,7 +512,7 @@ function MasterDataRow({
           )}
         </div>
       </td>
-    </tr>
+    </LVRow>
   );
 }
 
@@ -519,7 +520,7 @@ function MasterDataAddRow({ color, value, onChange, onSave, onCancel }: {
   color: string; value: string; onChange: (v: string) => void; onSave: () => void; onCancel: () => void;
 }) {
   return (
-    <tr style={{ borderBottom: '1px solid #f1f5f9', background: `${color}08` }}>
+    <LVRow style={{ borderBottom: '1px solid #f1f5f9', background: `${color}08` }}>
       <td className="py-2.5 px-3"></td>
       <td className="py-2.5 px-3" colSpan={2}>
         <input
@@ -538,7 +539,7 @@ function MasterDataAddRow({ color, value, onChange, onSave, onCancel }: {
           <button onClick={onCancel} className="p-1 rounded hover:bg-gray-100" title="Batal"><X className="w-3.5 h-3.5 text-gray-400" /></button>
         </div>
       </td>
-    </tr>
+    </LVRow>
   );
 }
 
@@ -555,17 +556,17 @@ function MasterDataTable({
   return (
     <div>
       <div className="overflow-x-auto rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
-        <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+        <LVTable className="w-full" style={{ borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <LVRow style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 44 }}>No</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Nama</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 140 }}>{countLabel}</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 100 }}>Status</th>
               <th className="text-left py-2.5 px-3" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, width: 110 }}>Aksi</th>
-            </tr>
+            </LVRow>
           </thead>
-          <tbody>
+          <LVBody>
             {items.map((item, idx) => (
               <MasterDataRow
                 key={item.id}
@@ -581,8 +582,8 @@ function MasterDataTable({
             {adding && (
               <MasterDataAddRow color={color} value={newLabel} onChange={setNewLabel} onSave={onAdd} onCancel={onCancelAdd} />
             )}
-          </tbody>
-        </table>
+          </LVBody>
+        </LVTable>
       </div>
       {items.length === 0 && !adding && (
         <div className="w-full py-12 text-center" style={{ color: '#94a3b8', fontSize: '13px' }}>

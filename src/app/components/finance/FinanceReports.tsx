@@ -14,6 +14,7 @@ import { FinancePageHeader } from './FinancePageHeader';
 import { exportFinanceReportPdf, exportFinanceReportExcel, type FinanceReportSection } from '../../utils/financeReportExport';
 import { useApp } from '../../context/AppContext';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -280,27 +281,27 @@ function ActivityStatementTab({ funds }: { funds: any[] }) {
           {!fundId && data.isak35Rollup && (data.isak35Rollup.unrestricted.revenue !== 0 || data.isak35Rollup.unrestricted.expense !== 0 || data.isak35Rollup.restricted.revenue !== 0 || data.isak35Rollup.restricted.expense !== 0) && (
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
               <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-600">Perubahan Aset Neto — Klasifikasi ISAK 35</div>
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-100"><th className="px-3 py-1.5">Kategori</th><th className="px-3 py-1.5 text-right">Pendapatan</th><th className="px-3 py-1.5 text-right">Beban</th><th className="px-3 py-1.5 text-right">Perubahan Bersih</th></tr></thead>
-                <tbody>
-                  <tr className="border-b border-slate-50"><td className="px-3 py-1.5">Tanpa Pembatasan dari Penyumbang</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.unrestricted.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.unrestricted.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(data.isak35Rollup.unrestricted.net)}</td></tr>
-                  <tr className="border-b border-slate-50 last:border-0"><td className="px-3 py-1.5">Dengan Pembatasan dari Penyumbang</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.restricted.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.restricted.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(data.isak35Rollup.restricted.net)}</td></tr>
-                </tbody>
-              </table>
+              <LVTable className="w-full text-sm">
+                <thead><LVRow className="text-left text-xs text-slate-500 border-b border-slate-100"><th className="px-3 py-1.5">Kategori</th><th className="px-3 py-1.5 text-right">Pendapatan</th><th className="px-3 py-1.5 text-right">Beban</th><th className="px-3 py-1.5 text-right">Perubahan Bersih</th></LVRow></thead>
+                <LVBody>
+                  <LVRow className="border-b border-slate-50"><td className="px-3 py-1.5">Tanpa Pembatasan dari Penyumbang</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.unrestricted.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.unrestricted.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(data.isak35Rollup.unrestricted.net)}</td></LVRow>
+                  <LVRow className="border-b border-slate-50 last:border-0"><td className="px-3 py-1.5">Dengan Pembatasan dari Penyumbang</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.restricted.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(data.isak35Rollup.restricted.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(data.isak35Rollup.restricted.net)}</td></LVRow>
+                </LVBody>
+              </LVTable>
               <p className="px-3 py-2 text-xs text-slate-400 border-t border-slate-100">Roll-up dari 4 tingkat Restriksi Dana (lihat rincian di "Ringkasan per Dana" di bawah) ke 2 kategori sesuai ISAK 35 — untuk tampilan resmi ke Sinode/auditor. Rincian 4 tingkat tetap tersedia untuk pencatatan internal.</p>
             </div>
           )}
           {!fundId && data.byFund.length > 0 && (
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
               <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-600">Ringkasan per Dana</div>
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-100"><th className="px-3 py-1.5">Dana</th><th className="px-3 py-1.5 text-right">Pendapatan</th><th className="px-3 py-1.5 text-right">Beban</th><th className="px-3 py-1.5 text-right">Net</th></tr></thead>
-                <tbody>
+              <LVTable className="w-full text-sm">
+                <thead><LVRow className="text-left text-xs text-slate-500 border-b border-slate-100"><th className="px-3 py-1.5">Dana</th><th className="px-3 py-1.5 text-right">Pendapatan</th><th className="px-3 py-1.5 text-right">Beban</th><th className="px-3 py-1.5 text-right">Net</th></LVRow></thead>
+                <LVBody>
                   {data.byFund.map((f: any) => (
-                    <tr key={f.fund_id} className="border-b border-slate-50 last:border-0"><td className="px-3 py-1.5">{f.name}</td><td className="px-3 py-1.5 text-right">{formatRp(f.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(f.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(f.net)}</td></tr>
+                    <LVRow key={f.fund_id} className="border-b border-slate-50 last:border-0"><td className="px-3 py-1.5">{f.name}</td><td className="px-3 py-1.5 text-right">{formatRp(f.revenue)}</td><td className="px-3 py-1.5 text-right">{formatRp(f.expense)}</td><td className="px-3 py-1.5 text-right font-medium">{formatRp(f.net)}</td></LVRow>
                   ))}
-                </tbody>
-              </table>
+                </LVBody>
+              </LVTable>
             </div>
           )}
         </>
@@ -528,9 +529,9 @@ function BudgetRealizationTab({ fiscalYears, periodsByFy }: { fiscalYears: any[]
       {loading && <div className="flex items-center justify-center py-10 text-slate-400"><Loader2 className="w-5 h-5 animate-spin mr-2" /> Memuat…</div>}
       {!loading && data && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-3 py-2 font-medium">Akun</th>
                 <th className="px-3 py-2 font-medium">Bidang/Program/Kegiatan</th>
                 <th className="px-3 py-2 font-medium">Periode</th>
@@ -538,12 +539,12 @@ function BudgetRealizationTab({ fiscalYears, periodsByFy }: { fiscalYears: any[]
                 <th className="px-3 py-2 font-medium text-right">Realisasi</th>
                 <th className="px-3 py-2 font-medium text-right">Selisih</th>
                 <th className="px-3 py-2 font-medium text-right">%</th>
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
-              {data.lines.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">Belum ada Anggaran (RKA) untuk Tahun Fiskal ini.</td></tr>}
+            <LVBody>
+              {data.lines.length === 0 && <LVRow><td colSpan={7} className="px-3 py-6 text-center text-slate-400">Belum ada Anggaran (RKA) untuk Tahun Fiskal ini.</td></LVRow>}
               {data.lines.map((l: any) => (
-                <tr key={l.budget_line_id} className="border-b border-slate-50 last:border-0">
+                <LVRow key={l.budget_line_id} className="border-b border-slate-50 last:border-0">
                   <td className="px-3 py-1.5 whitespace-nowrap">{l.account_code} — {l.account_name}</td>
                   <td className="px-3 py-1.5 text-slate-500">{[l.field_name, l.program_name, l.activity_name].filter(Boolean).join(' / ') || '—'}</td>
                   <td className="px-3 py-1.5 text-slate-500 whitespace-nowrap">{l.period_name}</td>
@@ -551,21 +552,21 @@ function BudgetRealizationTab({ fiscalYears, periodsByFy }: { fiscalYears: any[]
                   <td className="px-3 py-1.5 text-right whitespace-nowrap">{formatRp(l.actual)}</td>
                   <td className={`px-3 py-1.5 text-right whitespace-nowrap ${l.variance < 0 ? 'text-red-600' : 'text-slate-700'}`}>{formatRp(l.variance)}</td>
                   <td className="px-3 py-1.5 text-right whitespace-nowrap">{l.variancePct.toFixed(1)}%</td>
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
+            </LVBody>
             {data.lines.length > 0 && (
               <tfoot>
-                <tr className="bg-slate-50 font-semibold">
+                <LVRow className="bg-slate-50 font-semibold">
                   <td colSpan={3} className="px-3 py-2 text-right">Total</td>
                   <td className="px-3 py-2 text-right">{formatRp(data.totalBudget)}</td>
                   <td className="px-3 py-2 text-right">{formatRp(data.totalActual)}</td>
                   <td className={`px-3 py-2 text-right ${data.totalVariance < 0 ? 'text-red-600' : ''}`}>{formatRp(data.totalVariance)}</td>
                   <td></td>
-                </tr>
+                </LVRow>
               </tfoot>
             )}
-          </table>
+          </LVTable>
         </div>
       )}
     </div>

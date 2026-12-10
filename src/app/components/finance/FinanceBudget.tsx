@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
+import { LVBody, LVRow, LVTable } from '../ui/list-view';
+import { SideSheet } from '../ui/side-sheet';
 
 const FINANCE_MODULE = 'Finance Add-on (Standar Akuntansi)';
 
@@ -297,26 +299,26 @@ function BudgetDetail({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <LVTable className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+              <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                 <th className="px-3 py-2 font-medium">Akun</th>
                 <th className="px-3 py-2 font-medium">Bidang/Program/Kegiatan</th>
                 <th className="px-3 py-2 font-medium">Dana</th>
                 <th className="px-3 py-2 font-medium">Periode</th>
                 <th className="px-3 py-2 font-medium text-right">Jumlah</th>
                 {isDraft && canEdit && <th className="px-3 py-2 font-medium text-right">Aksi</th>}
-              </tr>
+              </LVRow>
             </thead>
-            <tbody>
+            <LVBody>
               {loadingLines && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                <LVRow><td colSpan={6} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
               )}
               {!loadingLines && lines.length === 0 && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">Belum ada baris anggaran.</td></tr>
+                <LVRow><td colSpan={6} className="px-3 py-6 text-center text-slate-400">Belum ada baris anggaran.</td></LVRow>
               )}
               {!loadingLines && lines.map(line => (
-                <tr key={line.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <LVRow key={line.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{accountName(line.account_id)}</td>
                   <td className="px-3 py-2 text-slate-500 whitespace-nowrap">
                     {[line.field_id && fieldName(line.field_id), line.program_id && programName(line.program_id), line.activity_id && activityName(line.activity_id)]
@@ -330,19 +332,19 @@ function BudgetDetail({
                       <button onClick={() => handleDeleteLine(line.id)} className="text-slate-400 hover:text-red-500 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
                     </td>
                   )}
-                </tr>
+                </LVRow>
               ))}
-            </tbody>
+            </LVBody>
             {!loadingLines && lines.length > 0 && (
               <tfoot>
-                <tr className="border-t border-slate-200 font-medium text-slate-800">
+                <LVRow className="border-t border-slate-200 font-medium text-slate-800">
                   <td className="px-3 py-2" colSpan={4}>Total</td>
                   <td className="px-3 py-2 text-right">{formatRp(totalBudget)}</td>
                   {isDraft && canEdit && <td />}
-                </tr>
+                </LVRow>
               </tfoot>
             )}
-          </table>
+          </LVTable>
         </div>
       </div>
 
@@ -553,9 +555,10 @@ export function FinanceBudget({ onNavigate }: { onNavigate?: (page: string) => v
     }
   };
 
-  if (selectedBudget) {
-    return (
-      <div className="max-w-6xl mx-auto p-4 md:p-6">
+  // LIHAT detail → SideSheet dari kiri (daftar tetap di belakang).
+  const detailSheet = selectedBudget ? (
+    <SideSheet bare width="xl" onClose={() => { setSelectedBudget(null); loadBudgets(); }}>
+      <div className="p-4 md:p-6">
         <BudgetDetail
           budget={selectedBudget}
           canEdit={canEdit}
@@ -566,8 +569,8 @@ export function FinanceBudget({ onNavigate }: { onNavigate?: (page: string) => v
           onChanged={updated => setSelectedBudget(updated)}
         />
       </div>
-    );
-  }
+    </SideSheet>
+  ) : null;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -628,25 +631,25 @@ export function FinanceBudget({ onNavigate }: { onNavigate?: (page: string) => v
       {!lookupsError && lookups.fiscalYears.length > 0 && (
         <>
           <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <table className="w-full text-sm">
+            <LVTable className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
+                <LVRow className="border-b border-slate-100 text-left text-xs text-slate-500 uppercase tracking-wide">
                   <th className="px-4 py-2.5 font-medium">Kode</th>
                   <th className="px-4 py-2.5 font-medium">Nama</th>
                   <th className="px-4 py-2.5 font-medium">Versi</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
                   <th className="px-4 py-2.5 font-medium text-right">Aksi</th>
-                </tr>
+                </LVRow>
               </thead>
-              <tbody>
+              <LVBody>
                 {loadingBudgets && (
-                  <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></tr>
+                  <LVRow><td colSpan={5} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Memuat…</td></LVRow>
                 )}
                 {!loadingBudgets && budgets.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada RKA untuk Tahun Fiskal ini.</td></tr>
+                  <LVRow><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Belum ada RKA untuk Tahun Fiskal ini.</td></LVRow>
                 )}
                 {!loadingBudgets && budgets.map(b => (
-                  <tr key={b.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedBudget(b)}>
+                  <LVRow key={b.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => setSelectedBudget(b)}>
                     <td className="px-4 py-2.5 text-slate-700">{b.code}</td>
                     <td className="px-4 py-2.5 text-slate-700">{b.name}</td>
                     <td className="px-4 py-2.5 text-slate-500">v{b.version}</td>
@@ -658,10 +661,10 @@ export function FinanceBudget({ onNavigate }: { onNavigate?: (page: string) => v
                         </button>
                       )}
                     </td>
-                  </tr>
+                  </LVRow>
                 ))}
-              </tbody>
-            </table>
+              </LVBody>
+            </LVTable>
             {budgetsMeta && budgetsMeta.page < budgetsMeta.totalPages && (
               <div className="flex items-center justify-center py-3 border-t border-slate-100">
                 <button onClick={loadMoreBudgets} disabled={loadingMoreBudgets}
@@ -711,6 +714,7 @@ export function FinanceBudget({ onNavigate }: { onNavigate?: (page: string) => v
           </div>
         </div>
       )}
+      {detailSheet}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { Card } from './ui/card';
 import { toast } from 'sonner';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
+import { LVBody, LVRow, LVTable } from './ui/list-view';
 
 const ROLES_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   name: 220, username: 160, role: 160, isActive: 120, aksi: 130,
@@ -387,9 +388,9 @@ export function RolesManagement() {
 
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full" style={{tableLayout:'fixed'}}>
+              <LVTable className="w-full" style={{tableLayout:'fixed'}}>
                 <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                  <LVRow style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                     <SortTh label="Nama"     sortK="name"     active={uSortKey==='name'}     dir={uSortDir} onSort={uReqSort} className="px-5" style={{width:colW.name,position:'relative'}} resizeHandle={<ColResizeHandle onMouseDown={startResize('name')} />} />
                     <SortTh label="Username" sortK="username" active={uSortKey==='username'} dir={uSortDir} onSort={uReqSort} style={{width:colW.username,position:'relative'}} resizeHandle={<ColResizeHandle onMouseDown={startResize('username')} />} />
                     <SortTh label="Role"     sortK="role"     active={uSortKey==='role'}     dir={uSortDir} onSort={uReqSort} style={{width:colW.role,position:'relative'}} resizeHandle={<ColResizeHandle onMouseDown={startResize('role')} />} />
@@ -406,16 +407,16 @@ export function RolesManagement() {
                       Aksi
                       <ColResizeHandle onMouseDown={startResize('aksi')} />
                     </th>
-                  </tr>
+                  </LVRow>
                 </thead>
-                <tbody>
+                <LVBody>
                   {sortedUsers.length === 0 ? (
-                    <tr><td colSpan={5} className="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada pengguna</td></tr>
+                    <LVRow><td colSpan={5} className="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada pengguna</td></LVRow>
                   ) : sortedUsers.map((u, i) => {
                     const cfg = ROLE_CONFIG[u.role as UserRole] ?? { warna: '#64748b', bg: 'rgba(100,116,139,0.08)' };
                     const isSelf = currentUser?.id === u.id;
                     return (
-                      <tr key={u.id}
+                      <LVRow key={u.id}
                         style={{ background: i % 2 === 0 ? '#fff' : '#fafbfc', borderBottom: '1px solid #f1f5f9' }}
                         className="hover:bg-[#f0f7fb] transition-colors">
                         <td className="px-5 py-3">
@@ -479,11 +480,11 @@ export function RolesManagement() {
                             )}
                           </div>
                         </td>
-                      </tr>
+                      </LVRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </LVBody>
+              </LVTable>
             </div>
           </Card>
         </div>
