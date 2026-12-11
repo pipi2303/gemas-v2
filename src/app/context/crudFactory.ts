@@ -3,6 +3,7 @@
 // ke /api/data/<koleksi> + catatan audit). Perbedaan antar entitas dinyatakan lewat
 // opsi, bukan salinan kode.
 import type { Dispatch, SetStateAction } from 'react';
+import { toast } from 'sonner';
 import { api, apiSave, apiRemove } from '../../lib/apiClient';
 import type { ActivityLog } from '../types';
 
@@ -25,7 +26,13 @@ export interface CrudOptions<T extends { id: string }> {
     remove: (x: T) => string;
   };
   afterAdd?: (x: T) => void;
+  /** Tunggu jawaban server lalu pakai data yang dikembalikannya (field yang diisi server,
+   *  mis. tautan Buku Besar). Kalau server menolak, perubahan di layar dikembalikan dan
+   *  pesan error ditampilkan. Dipakai koleksi yang disinkronkan ke Finance Add-on. */
+  serverSync?: boolean;
 }
+
+type SyncResponse<T> = { ok?: boolean; data?: T; ledgerError?: string };
 
 export function createCrud<T extends { id: string }>(
   items: T[],
@@ -44,12 +51,27 @@ export function createCrud<T extends { id: string }>(
     });
   };
 
+  const syncToServer = (id: string, payload: T, before: T | null) => {
+    api.put<SyncResponse<T>>(`/api/data/${o.collection}/${id}`, payload)
+      .then(res => {
+        if (res?.data) setItems(prev => prev.map(x => (x.id === id ? (res.data as T) : x)));
+        if (res?.ledgerError) toast.warning(`Tersimpan, tetapi belum masuk Buku Besar: ${res.ledgerError}`);
+      })
+      .catch(err => {
+        setItems(prev => (before
+          ? prev.map(x => (x.id === id ? before : x))
+          : prev.filter(x => x.id !== id)));
+        toast.error(err?.message || 'Gagal menyimpan data');
+      });
+  };
+
   const add = (data: Omit<T, 'id' | 'createdAt' | 'updatedAt'>): T => {
     const now = new Date().toISOString();
     const stamp = o.stamps === 'both' ? { createdAt: now, updatedAt: now } : o.stamps === 'created' ? { createdAt: now } : {};
     const item = { ...data, id: `${o.idPrefix}${Date.now()}`, ...stamp } as unknown as T;
     setItems(prev => (o.prepend ? [item, ...prev] : [...prev, item]));
-    apiSave(o.collection, item.id, item);
+    if (o.serverSync) syncToServer(item.id, item, null);
+    else apiSave(o.collection, item.id, item);
     if (o.audit) record('Menambahkan', item, item.id, o.audit.add(item));
     o.afterAdd?.(item);
     return item;
@@ -61,7 +83,8 @@ export function createCrud<T extends { id: string }>(
     setItems(prev => prev.map(x => (x.id === id ? { ...x, ...patch, ...extra } : x)));
     if (!before) return;
     const merged = { ...before, ...patch, ...extra } as T;
-    apiSave(o.collection, id, merged);
+    if (o.serverSync) syncToServer(id, merged, before);
+    else apiSave(o.collection, id, merged);
     if (o.audit) record('Mengubah', before, id, o.audit.update(before, patch), merged);
   };
 

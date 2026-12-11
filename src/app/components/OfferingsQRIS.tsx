@@ -335,10 +335,8 @@ export function OfferingsQRIS() {
   // ── CRUD handlers ────────────────────────────────────────────────────────────
   const openCreate = () => { resetForm(); setEditId(null); setShowForm(true); };
   const openEdit = (o: Offering) => {
-    if (o.depositedTransactionId) {
-      toast.error('Persembahan ini sudah disetor ke Finance Add-on dan tidak bisa diedit dari sini');
-      return;
-    }
+    // Persembahan yang tertaut ke draft Buku Besar tetap boleh diubah selama draft-nya
+    // belum diajukan bendahara; server yang memutuskan (403 kalau sudah diajukan).
     setEditId(o.id);
     setForm({ date: o.date, type: o.type, amount: o.amount.toString(), paymentMethod: o.paymentMethod, memberId: o.memberId||'', donorName: o.donorName||'', donorPhone: o.donorPhone||'', donorEmail: o.donorEmail||'', description: o.description||'', qrisReference: o.qrisReference||'', qrisCodeId: o.qrisCodeId||'', qrisCodeLabel: o.qrisCodeLabel||'' });
     setMemberSearch(o.memberId ? members.find(m => m.id === o.memberId)?.fullName || '' : '');
@@ -361,10 +359,6 @@ export function OfferingsQRIS() {
     }
   };
   const handleDelete = async (o: Offering) => {
-    if (o.depositedTransactionId) {
-      toast.error('Persembahan ini sudah disetor ke Finance Add-on dan tidak bisa dihapus dari sini');
-      return;
-    }
     if (!window.confirm(`Hapus persembahan ${o.type} – ${formatRp(o.amount)}?`)) return;
     try {
       await deleteOffering(o.id);
@@ -523,8 +517,8 @@ export function OfferingsQRIS() {
           <button onClick={openKiosk} data-tooltip="Tampilkan Kode QRIS layar penuh untuk ditunjukkan ke jemaat saat ibadah" className="flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors hover:bg-gray-50" style={{ fontSize: '13px', borderColor: '#e2e8f0' }}>
             <Maximize2 className="w-4 h-4 text-gray-500" />Tampilan Kios
           </button>
-          <button onMouseDown={e=>e.preventDefault()} onClick={openDepositModal} data-tooltip="Agregasi persembahan yang belum disetor menjadi transaksi Finance Add-on" className="flex items-center gap-2 px-3 py-2 rounded-xl border font-semibold transition-colors hover:bg-[#f0f7fb]" style={{ fontSize: '13px', borderColor: '#144f6b', color: '#144f6b' }}>
-            <Landmark className="w-4 h-4" />Setor ke Buku Besar
+          <button onMouseDown={e=>e.preventDefault()} onClick={openDepositModal} data-tooltip="Persembahan baru otomatis masuk Buku Besar. Tombol ini menyetor persembahan yang tertunda (gagal tersinkron atau data lama)" className="flex items-center gap-2 px-3 py-2 rounded-xl border font-semibold transition-colors hover:bg-[#f0f7fb]" style={{ fontSize: '13px', borderColor: '#144f6b', color: '#144f6b' }}>
+            <Landmark className="w-4 h-4" />Setor yang Tertunda
           </button>
           <button onMouseDown={e=>e.preventDefault()} onClick={openCreate} className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-semibold transition-colors" style={{ background: '#144f6b', fontSize: '13px', boxShadow: '0 2px 8px rgba(20,79,107,0.3)' }}>
             <Plus className="w-4 h-4" />Catat Persembahan
@@ -645,11 +639,15 @@ export function OfferingsQRIS() {
                       <td className="px-4 py-3 text-right">
                         <div className="flex flex-col items-end gap-0.5">
                           <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#144f6b', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatRp(o.amount)}</span>
-                          {o.depositedTransactionId && (
-                            <span data-tooltip="Sudah disetor ke Finance Add-on" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: '#f0fdf4', color: '#15803d' }}>
-                              <BadgeCheck className="w-2.5 h-2.5" />Disetor
+                          {o.depositedTransactionId ? (
+                            <span data-tooltip="Sudah tercatat di Buku Besar (Finance Add-on). Bisa diubah selama transaksinya belum diajukan bendahara" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: '#f0fdf4', color: '#15803d' }}>
+                              <BadgeCheck className="w-2.5 h-2.5" />Di Buku Besar
                             </span>
-                          )}
+                          ) : o.ledgerSyncError ? (
+                            <span data-tooltip={`Belum masuk Buku Besar: ${o.ledgerSyncError}`} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: '#fef3c7', color: '#b45309' }}>
+                              Tertunda
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -657,17 +655,15 @@ export function OfferingsQRIS() {
                           <button
                             onMouseDown={e=>e.preventDefault()}
                             onClick={() => openEdit(o)}
-                            disabled={!!o.depositedTransactionId}
-                            data-tooltip={o.depositedTransactionId ? 'Sudah disetor, tidak bisa diedit' : 'Edit'}
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${o.depositedTransactionId ? 'opacity-30 cursor-not-allowed' : 'hover:bg-[#f0f7fb]'}`}
+                            data-tooltip="Edit"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-[#f0f7fb]"
                           >
                             <Pencil className="w-3.5 h-3.5 text-blue-500" />
                           </button>
                           <button
                             onClick={() => handleDelete(o)}
-                            disabled={!!o.depositedTransactionId}
-                            data-tooltip={o.depositedTransactionId ? 'Sudah disetor, tidak bisa dihapus' : 'Hapus'}
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${o.depositedTransactionId ? 'opacity-30 cursor-not-allowed' : 'hover:bg-red-50'}`}
+                            data-tooltip="Hapus"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-red-50"
                           >
                             <Trash2 className="w-3.5 h-3.5 text-red-500" />
                           </button>

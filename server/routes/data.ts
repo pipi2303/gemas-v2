@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
 import { getAll, getAllPaged, getOne, upsert, remove, getPool } from '../lib/db.js';
 import { findCapitalizedFieldChange, disposeAssetOnDelete } from '../lib/financeAssetIntegration.js';
+import { isLegacyFinanceCollection } from '../lib/legacyFinance.js';
+import { saveOfferingWithLedger, deleteOfferingWithLedger, saveAidWithLedger, deleteAidWithLedger, autoLedgerAvailable, LedgerLockedError } from '../lib/financeAutoLedger.js';
 import { parsePagination, paginationMeta } from '../lib/pagination.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/checkPermission.js';
@@ -46,13 +48,12 @@ const ADMIN_WRITE = new Set(['users', 'letterNumberCounters', 'customRoles', 'rb
 // dummy, jadi arsip dilengkapi: 4 koleksi sisa modul klasik (financialCategories,
 // pettyCashTopUps, buildingProjects, financeDocuments) ikut dikunci tulis. Semuanya
 // tetap bisa dibaca (GET) dan ikut backup/restore (server/routes/backup.ts).
-const DORMANT_FINANCE_COLLECTIONS = new Set([
-  'financialRecords', 'bankAccounts', 'budgets', 'pettyCash', 'liabilities',
-  'financialCategories', 'pettyCashTopUps', 'buildingProjects', 'financeDocuments',
-]);
-
+// Des 2026: modul klasik resmi dipensiunkan -- daftar koleksinya dipindah ke
+// server/lib/legacyFinance.ts (dipakai juga restore backup) dan datanya diarsipkan
+// + dihapus lewat scripts/archive-legacy-finance.mjs. Penolakan tulis tetap ada
+// sebagai pengaman supaya klien lama tidak menghidupkan koleksi ini lagi.
 function blockDormantFinanceWrite(collection: string): string | null {
-  if (!DORMANT_FINANCE_COLLECTIONS.has(collection)) return null;
+  if (!isLegacyFinanceCollection(collection)) return null;
   return 'Modul Keuangan & Persembahan klasik sudah tidak aktif -- gunakan Finance Add-on (menu Finance) untuk transaksi keuangan.';
 }
 
@@ -203,20 +204,12 @@ const AUDITED_COLLECTIONS: Record<string, { domain: 'Member' | 'Financial' | 'As
   serviceRequests:  { domain: 'Member',    entityType: 'ServiceRequest',  nameField: 'requestedBy' },
   aidDistributions: { domain: 'Member',    entityType: 'AidDistribution', nameField: 'recipientName' },
   aidDistributionDocuments: { domain: 'Member', entityType: 'AidDistributionDocument', nameField: 'fileName' },
-  financialRecords: { domain: 'Financial', entityType: 'FinancialRecord', nameField: 'description' },
-  financialCategories: { domain: 'Financial', entityType: 'FinancialCategory', nameField: 'name' },
   offerings:        { domain: 'Financial', entityType: 'Offering',        nameField: 'donorName' },
-  pettyCash:        { domain: 'Financial', entityType: 'PettyCash',       nameField: 'description' },
-  pettyCashTopUps:  { domain: 'Financial', entityType: 'PcTopUp',          nameField: 'description' },
-  bankAccounts:     { domain: 'Financial', entityType: 'BankAccount',     nameField: 'bankName' },
-  budgets:          { domain: 'Financial', entityType: 'Budget',          nameField: 'category' },
-  liabilities:      { domain: 'Financial', entityType: 'Liability',       nameField: 'description' },
   churchAssets:     { domain: 'Asset',     entityType: 'ChurchAsset',     nameField: 'name' },
   assetMaintenances:{ domain: 'Asset',     entityType: 'AssetMaintenance',nameField: 'description' },
   assetLoanHistories:{ domain: 'Asset',    entityType: 'AssetLoan',       nameField: 'borrowedByName' },
   roomBookings:     { domain: 'Asset',     entityType: 'RoomBooking',     nameField: 'roomName' },
   rooms:            { domain: 'Asset',     entityType: 'Room',            nameField: 'name' },
-  buildingProjects: { domain: 'Asset',     entityType: 'BuildingProject', nameField: 'name' },
   users:            { domain: 'System',    entityType: 'User',            nameField: 'name' },
   resources:        { domain: 'System',    entityType: 'Resource',        nameField: 'title' },
   resourceFiles:    { domain: 'System',    entityType: 'ResourceFile',    nameField: 'fileName' },
@@ -355,7 +348,6 @@ const DOCUMENT_COLLECTIONS: Record<string, string> = {
   attestationDocuments:    'attestationId',
   sacramentDocuments:      'sacramentId',
   assetDocuments:          'assetId',
-  financeDocuments:        'recordId',
   aidDistributionDocuments:'aidId',
   outgoingLetterAttachments:'letterId',
   incomingLetterAttachments:'letterId',
@@ -466,6 +458,7 @@ function validateAidDistributionData(data: Record<string, any>): string | null {
   if (!data.description || typeof data.description !== 'string') return 'Deskripsi bantuan wajib diisi';
   if (!data.reason || typeof data.reason !== 'string') return 'Alasan pengajuan wajib diisi';
   if (data.amount !== undefined && data.amount !== null && (typeof data.amount !== 'number' || data.amount < 0)) return 'Nominal bantuan tidak valid';
+  if (data.paymentMethod !== undefined && data.paymentMethod !== null && data.paymentMethod !== '' && data.paymentMethod !== 'Tunai' && data.paymentMethod !== 'Transfer') return 'Cara penyaluran bantuan harus Tunai atau Transfer';
   return null;
 }
 
@@ -1110,8 +1103,25 @@ async function blockNonEditableLetterAttachmentWrite(collection: string, letterI
 // transaksi di Finance Add-on), bukan lewat PUT/DELETE biasa.
 async function blockNonEditableOfferingWrite(collection: string, id: string): Promise<boolean> {
   if (collection !== 'offerings') return false;
+  // Dengan database Postgres, penguncian ditangani financeAutoLedger.ts: persembahan
+  // yang draft Buku Besar-nya masih DRAFT tetap boleh diubah/dihapus (draft ikut
+  // diperbarui); yang sudah diajukan ditolak di sana (LedgerLockedError).
+  if (autoLedgerAvailable()) return false;
   const existing = await getOne<any>(collection, id).catch(() => null);
   return !!existing && !!existing.depositedTransactionId;
+}
+
+// Persembahan & Distribusi Bantuan disimpan bersama draft transaksi Finance Add-on
+// dalam satu transaksi Postgres (server/lib/financeAutoLedger.ts).
+const AUTO_LEDGER_COLLECTIONS = new Set(['offerings', 'aidDistributions']);
+function usesAutoLedger(collection: string): boolean {
+  return AUTO_LEDGER_COLLECTIONS.has(collection) && autoLedgerAvailable();
+}
+async function saveWithAutoLedger(req: AuthRequest, collection: string, id: string, data: any) {
+  const userId = String(req.user?.userId ?? 'system');
+  return collection === 'offerings'
+    ? saveOfferingWithLedger(userId, id, data)
+    : saveAidWithLedger(userId, id, data);
 }
 
 function stripPassword(items: any[]): any[] {
@@ -1724,11 +1734,19 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
   }
 
   try {
+    if (usesAutoLedger(collection)) {
+      const saved = await saveWithAutoLedger(req, collection, id, data);
+      const action = beforeData ? 'Mengubah' : 'Menambahkan';
+      await recordAuditLog(req, action, collection, id, beforeData, saved.data);
+      res.json({ ok: true, data: saved.data, ledgerError: saved.ledgerError });
+      return;
+    }
     await upsert(collection, id, data);
     const action = beforeData ? 'Mengubah' : 'Menambahkan';
     await recordAuditLog(req, action, collection, id, beforeData, data);
     res.json({ ok: true });
   } catch (err) {
+    if (err instanceof LedgerLockedError) { res.status(403).json({ error: err.message }); return; }
     logger.error(`PUT ${collection}/${id}`, { message: String(err) });
     res.status(500).json({ error: 'Gagal menyimpan data' });
   }
@@ -1835,10 +1853,17 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
   }
 
   try {
+    if (usesAutoLedger(collection)) {
+      const saved = await saveWithAutoLedger(req, collection, data.id, data);
+      await recordAuditLog(req, 'Menambahkan', collection, data.id, null, saved.data);
+      res.json({ ok: true, id: data.id, data: saved.data, ledgerError: saved.ledgerError });
+      return;
+    }
     await upsert(collection, data.id, data);
     await recordAuditLog(req, 'Menambahkan', collection, data.id, null, data);
     res.json({ ok: true, id: data.id });
   } catch (err) {
+    if (err instanceof LedgerLockedError) { res.status(403).json({ error: err.message }); return; }
     logger.error(`POST ${collection}`, { message: String(err) });
     res.status(500).json({ error: 'Gagal membuat data' });
   }
@@ -1946,10 +1971,17 @@ router.delete('/:collection/:id', requireAuth, requirePermission(), async (req: 
   }
 
   try {
-    await remove(collection, id);
+    if (usesAutoLedger(collection)) {
+      const userId = String(req.user?.userId ?? 'system');
+      if (collection === 'offerings') await deleteOfferingWithLedger(userId, id);
+      else await deleteAidWithLedger(userId, id);
+    } else {
+      await remove(collection, id);
+    }
     await recordAuditLog(req, 'Menghapus', collection, id, beforeData, null);
     res.json({ ok: true });
   } catch (err) {
+    if (err instanceof LedgerLockedError) { res.status(403).json({ error: err.message }); return; }
     logger.error(`DELETE ${collection}/${id}`, { message: String(err) });
     res.status(500).json({ error: 'Gagal menghapus data' });
   }

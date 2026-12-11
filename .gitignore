@@ -10,3 +10,6 @@ laporan_update_v2_*/
 *.xlsx
 !public/**/*.xlsx
 backup_production_*.json
+
+# Arsip data keuangan klasik (scripts/archive-legacy-finance.mjs) — simpan di luar repo
+archive/

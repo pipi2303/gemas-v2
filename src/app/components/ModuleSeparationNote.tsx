@@ -31,9 +31,9 @@ interface ModuleSeparationNoteProps {
 export function ModuleSeparationNote({ variant, className = '' }: ModuleSeparationNoteProps) {
   const TEXT: Record<ModuleSeparationNoteProps['variant'], string> = {
     'legacy-offerings':
-      'Modul ini menyimpan datanya sendiri dan berjalan independen dari Finance Add-on. Ada satu jembatan opsional — tombol "Setor ke Buku Besar" — yang bisa mengirim salinan persembahan ke Finance Add-on sebagai transaksi draft (masih perlu diverifikasi terpisah di sana). Ini manual, bukan sinkronisasi otomatis: modul ini tetap berfungsi penuh walau tombol itu tidak pernah dipakai atau Finance Add-on sedang bermasalah.',
+      'Setiap persembahan yang dicatat di sini otomatis masuk Buku Besar (Finance Add-on) sebagai transaksi draft — satu draft per tanggal per kas/rekening — yang kemudian diverifikasi bendahara. Selama draft belum diajukan, persembahan masih bisa diubah atau dihapus dan draft ikut diperbarui. Kalau Finance belum siap (mis. Tahun Fiskal belum ada atau periode ditutup), persembahan tetap tersimpan dengan tanda "Tertunda" dan bisa disetor lewat tombol "Setor yang Tertunda".',
     addon:
-      'Finance Add-on menyimpan datanya sendiri (skema akuntansi terpisah) dan berjalan independen dari Persembahan Digital. Persembahan/QRIS bisa dikirim ke sini lewat tombol "Setor ke Buku Besar" di modul Persembahan, tapi itu satu-satunya jalur, sifatnya manual, dan Finance Add-on tetap berjalan normal tanpa jalur itu.',
+      'Persembahan Digital dan Distribusi Bantuan diakonia otomatis membuat transaksi draft di sini (ditandai sebagai transaksi otomatis; barisnya diperbarui dari data sumber). Bendahara tetap memverifikasi, menyetujui, dan memposting seperti transaksi biasa.',
   };
 
   return (

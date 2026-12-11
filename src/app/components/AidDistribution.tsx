@@ -109,7 +109,8 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
     reason: '',
     status: 'Pengajuan' as AidStatus,
     requestedDate: new Date().toISOString().split('T')[0],
-    notes: ''
+    notes: '',
+    paymentMethod: 'Tunai' as 'Tunai' | 'Transfer'
   });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -156,7 +157,8 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
       reason: '',
       status: 'Pengajuan',
       requestedDate: new Date().toISOString().split('T')[0],
-      notes: ''
+      notes: '',
+      paymentMethod: 'Tunai'
     });
     setMemberSearch('');
   };
@@ -193,7 +195,8 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
       reason: aid.reason,
       status: aid.status,
       requestedDate: aid.requestedDate,
-      notes: aid.notes || ''
+      notes: aid.notes || '',
+      paymentMethod: aid.paymentMethod || 'Tunai'
     });
     setMemberSearch(aid.memberId ? members.find(m => m.id === aid.memberId)?.fullName || '' : '');
     setIsCreateDialogOpen(true);
@@ -513,6 +516,11 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
                   </td>
                   <td className="px-6 py-4 text-sm font-medium text-gray-500">
                     {aid.amount ? `Rp ${aid.amount.toLocaleString('id-ID')}` : '-'}
+                    {aid.ledgerTransactionId ? (
+                      <span data-tooltip="Sudah tercatat sebagai pengeluaran di Buku Besar (Finance Add-on)" className="block mt-1 w-fit px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: '#f0fdf4', color: '#15803d' }}>Di Buku Besar</span>
+                    ) : aid.ledgerSyncError ? (
+                      <span data-tooltip={`Belum masuk Buku Besar: ${aid.ledgerSyncError}`} className="block mt-1 w-fit px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: '#fef3c7', color: '#b45309' }}>Tertunda</span>
+                    ) : null}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">
                     {aid.reason}
@@ -634,6 +642,20 @@ export function AidDistributionComponent({ onNavigate }: { onNavigate?: (page: s
                         onChange={handleInputChange}
                         placeholder="0"
                       />
+                      <p className="text-xs text-gray-500 mt-1">Saat status Disalurkan, nominal ini otomatis dicatat sebagai draft pengeluaran Dana Diakonia di Buku Besar.</p>
+                    </div>
+                    <div>
+                      <Label htmlFor="paymentMethod">Cara Penyaluran</Label>
+                      <select
+                        id="paymentMethod"
+                        name="paymentMethod"
+                        value={formData.paymentMethod}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                      >
+                        <option value="Tunai">Tunai (Kas)</option>
+                        <option value="Transfer">Transfer (Bank)</option>
+                      </select>
                     </div>
                     <div>
                       <Label htmlFor="requestedDate">Tanggal Pengajuan *</Label>

@@ -84,10 +84,7 @@ export const PAGE_MODULE: Record<string, string> = {
 
 // Collection → submenu (page). Kebanyakan collection punya SATU submenu pemilik
 // yang jelas (array 1 elemen). Modul klasik "Keuangan & Persembahan" (church-finance
-// / financial) sudah dihapus — collection kas/keuangan lama di bawah ini kini
-// hanya dipetakan ke 'offerings' (satu-satunya submenu yang masih hidup dari
-// cluster ini). Data lama tetap dapat dibaca lewat DataManager/BackupRestore,
-// namun tidak ada lagi UI untuk menulis ke financialTransactions/pettyCash/dll.
+// / financial) sudah dipensiunkan beserta koleksinya (lihat server/lib/legacyFinance.ts).
 export const COLLECTION_PAGE: Record<string, string[]> = {
   members:               ['members'],
   memberDocuments:       ['members'],
@@ -138,13 +135,10 @@ export const COLLECTION_PAGE: Record<string, string[]> = {
   attendanceCheckins:    ['attendance'],
   attendanceKegiatan:    ['attendance'],
   announcements:         ['announcements'],
-  financialTransactions: ['offerings'],
-  financialCategories:   ['offerings'],
+  // Koleksi keuangan klasik (financialTransactions, pettyCash, dst.) sengaja TIDAK
+  // dipetakan lagi: sudah dipensiunkan (server/lib/legacyFinance.ts), jadi jatuh ke
+  // aturan "koleksi tak dikenal = Admin saja".
   offerings:             ['offerings'],
-  pettyCash:             ['offerings'],
-  pettyAccounts:         ['offerings'],
-  pettyCashTopUps:       ['offerings'],
-  financeDocuments:      ['offerings'],
   // Audit gap fix (Finance/User-Mgmt/MasterData/Announcement audit round):
   // key 'assets' di sini TIDAK PERNAH cocok dengan collection sungguhan --
   // AppContext.tsx (addChurchAsset/updateChurchAsset/deleteChurchAsset) selalu

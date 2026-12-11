@@ -441,6 +441,9 @@ export interface Offering {
    *  mencegah persembahan yang sama disetor dua kali. */
   depositedTransactionId?: string;
   depositedAt?: string;
+  /** Diisi server kalau persembahan tersimpan tetapi gagal ditautkan ke Buku Besar
+   *  (mis. Tahun Fiskal belum ada / periode ditutup). Lihat financeAutoLedger.ts. */
+  ledgerSyncError?: string;
 }
 
 export interface BuildingProject {
@@ -510,6 +513,12 @@ export interface AidDistribution {
   approvedDate?: string;
   distributedDate?: string;
   notes?: string;
+  /** Cara penyaluran bantuan uang -- menentukan voucher BKK (Tunai) atau BBK (Transfer). */
+  paymentMethod?: 'Tunai' | 'Transfer';
+  /** Diisi server: draft pengeluaran Finance Add-on untuk bantuan yang sudah Disalurkan. */
+  ledgerTransactionId?: string;
+  ledgerSyncedAt?: string;
+  ledgerSyncError?: string;
   createdAt: string;
   updatedAt: string;
 }

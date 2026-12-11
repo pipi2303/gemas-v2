@@ -1903,7 +1903,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ── AidDistribution CRUD ─────────────────────────────────────────────────────
   const { add: addAidDistribution, update: updateAidDistribution, remove: deleteAidDistribution } = crud<AidDistribution>(aidDistributions, setAidDistributions, {
-    collection: 'aidDistributions', idPrefix: 'aid', stamps: 'both',
+    collection: 'aidDistributions', idPrefix: 'aid', stamps: 'both', serverSync: true,
     audit: { entityType: 'AidDistribution', nameOf: x => x.recipientName, amountOf: x => x.amount,
       add: x => `Pengajuan bantuan baru — ${x.type}`,
       update: (b, p) => `Bantuan diperbarui — status: ${p.status ?? b.status}`,
@@ -2165,10 +2165,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Server menyimpan persembahan sekaligus menautkannya ke draft Buku Besar (Finance
+  // Add-on) -- lihat server/lib/financeAutoLedger.ts. Data balikan server (berisi
+  // depositedTransactionId atau ledgerSyncError) dipakai untuk memperbarui tampilan.
+  const applyOfferingFromServer = (id: string, res: { data?: Offering; ledgerError?: string } | undefined) => {
+    if (res?.data) setOfferings(prev => prev.map(o => (o.id === id ? res.data as Offering : o)));
+    if (res?.ledgerError) toast.warning(`Persembahan tersimpan, tetapi belum masuk Buku Besar: ${res.ledgerError}`);
+  };
+
   const addOffering = (offeringData: Omit<Offering, 'id' | 'createdAt'>) => {
     const newOffering: Offering = { ...offeringData, id: `off${Date.now()}`, createdAt: new Date().toISOString() };
-    setOfferings([...offerings, newOffering]);
-    apiSave('offerings', newOffering.id, newOffering);
+    setOfferings(prev => [...prev, newOffering]);
+    api.put<{ data?: Offering; ledgerError?: string }>(`/api/data/offerings/${newOffering.id}`, newOffering)
+      .then(res => applyOfferingFromServer(newOffering.id, res))
+      .catch(err => {
+        setOfferings(prev => prev.filter(o => o.id !== newOffering.id));
+        toast.error(err?.message || 'Gagal menyimpan persembahan');
+      });
     if (currentUser) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Menambahkan', entityType: 'Offering', entityId: newOffering.id, amount: newOffering.amount, entityName: newOffering.donorName || 'Anonim', details: `Persembahan ${newOffering.type} Rp${newOffering.amount.toLocaleString('id-ID')} via ${newOffering.paymentMethod}` });
     }
@@ -2182,8 +2195,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // pemanggil (OfferingsQRIS.tsx) supaya bisa ditampilkan ke pengguna.
   const updateOffering = async (id: string, offeringData: Partial<Offering>) => {
     const off = offerings.find(o => o.id === id);
-    if (off) await api.put(`/api/data/offerings/${id}`, { ...off, ...offeringData });
-    setOfferings(offerings.map(o => o.id === id ? { ...o, ...offeringData } : o));
+    if (!off) return;
+    const res = await api.put<{ data?: Offering; ledgerError?: string }>(`/api/data/offerings/${id}`, { ...off, ...offeringData });
+    setOfferings(prev => prev.map(o => o.id === id ? { ...o, ...offeringData } : o));
+    applyOfferingFromServer(id, res);
     if (currentUser && off) {
       logActivity({ userId: currentUser.id, userName: currentUser.name, action: 'Mengubah', entityType: 'Offering', entityId: id, amount: offeringData.amount ?? off.amount, entityName: off.donorName || 'Anonim', details: `Data persembahan diperbarui — ${off.type}` });
     }

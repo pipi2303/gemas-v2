@@ -45,6 +45,7 @@ import { requireRealDb, FINANCE_ORG, parsePagination, paginationMeta, assertMast
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
 import { requireFinancePermission as requireFinancePermissionBase } from '../middleware/checkFinancePermission.js';
 import { recordFinanceAudit } from '../lib/financeAudit.js';
+import { isAutoLedgerTransaction, unlinkSourcesOfCancelledTx, resyncAutoLedger } from '../lib/financeAutoLedger.js';
 import { logger } from '../lib/logger.js';
 
 // Submenu Finance Add-on untuk file ini: endpoint CRUD draft transaksi sendiri
@@ -438,6 +439,23 @@ router.get('/queue', requireApprovalPermission('approve'), async (req: AuthReque
 });
 
 // ── Pratinjau agregasi persembahan yang belum disetor ──────────────────────────
+// Sinkron ulang Persembahan & Distribusi Bantuan yang belum punya transaksi Buku Besar
+// (gagal saat disimpan, data lama sebelum fitur otomatis, atau draft-nya dibatalkan).
+router.post('/auto-ledger/resync', requireFinancePermission('create'), async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await resyncAutoLedger(String(req.user!.userId));
+    await recordFinanceAudit(
+      req, 'Sinkron Ulang Buku Besar', 'FinanceTransaction', 'auto-ledger', 'Sinkron otomatis',
+      `Persembahan: ${result.offerings.synced} tersinkron, ${result.offerings.failed} gagal; Bantuan: ${result.aid.synced} tersinkron, ${result.aid.failed} gagal`,
+      'normal'
+    );
+    res.json({ success: true, data: result });
+  } catch (err: any) {
+    logger.error('POST transactions/auto-ledger/resync', { message: String(err) });
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal menyinkronkan ulang Buku Besar' } });
+  }
+});
+
 router.get('/deposit-preview', requireFinancePermission('view'), async (req: AuthRequest, res: Response) => {
   try {
     const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
@@ -767,6 +785,9 @@ router.delete('/:id', requireFinancePermission('delete'), async (req: AuthReques
       `UPDATE finance.vouchers SET status = 'CANCELLED', updated_at = NOW(), updated_by = $2 WHERE id = $1`,
       [tx.voucher_id, req.user!.userId]
     );
+    // Draft otomatis dibatalkan bendahara: lepaskan tautan persembahan/bantuan sumbernya
+    // supaya tidak terkunci ke transaksi batal dan bisa disinkronkan ulang.
+    if (isAutoLedgerTransaction(tx)) await unlinkSourcesOfCancelledTx(client, tx.id);
     await client.query('COMMIT');
     res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
@@ -1344,6 +1365,11 @@ router.post('/:id/lines', requireFinancePermission('edit'), async (req: AuthRequ
       res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Baris hanya bisa ditambah saat transaksi berstatus Draft' } });
       return;
     }
+    if (isAutoLedgerTransaction(tx)) {
+      await client.query('ROLLBACK');
+      res.status(400).json({ success: false, error: { code: 'AUTO_LEDGER', message: 'Transaksi ini dibuat otomatis dari Persembahan Digital/Distribusi Bantuan — barisnya diperbarui dari data sumber. Ubah data di modul sumbernya, atau batalkan transaksi ini.' } });
+      return;
+    }
     const body = req.body ?? {};
     const { account_id, side } = body;
     const amount = Number(body.amount);
@@ -1458,6 +1484,11 @@ router.delete('/:id/lines/:lineId', requireFinancePermission('edit'), async (req
     if (tx.status !== 'DRAFT') {
       await client.query('ROLLBACK');
       res.status(400).json({ success: false, error: { code: 'INVALID_STATE', message: 'Baris hanya bisa dihapus saat transaksi berstatus Draft' } });
+      return;
+    }
+    if (isAutoLedgerTransaction(tx)) {
+      await client.query('ROLLBACK');
+      res.status(400).json({ success: false, error: { code: 'AUTO_LEDGER', message: 'Transaksi ini dibuat otomatis dari Persembahan Digital/Distribusi Bantuan — barisnya diperbarui dari data sumber. Ubah data di modul sumbernya, atau batalkan transaksi ini.' } });
       return;
     }
     const del = await client.query('DELETE FROM finance.transaction_lines WHERE id = $1 AND transaction_id = $2 RETURNING id', [req.params.lineId, req.params.id]);

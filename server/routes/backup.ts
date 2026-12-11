@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import crypto from 'crypto';
 import { getAllCollectionCounts, truncateAll, getPool } from '../lib/db.js';
+import { isLegacyFinanceCollection } from '../lib/legacyFinance.js';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { logger } from '../lib/logger.js';
 import { recordAuditEntry } from '../lib/auditLog.js';
@@ -178,7 +179,10 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
   // memberi siapa pun akses Admin, tanpa preview/diff apa pun ke Admin yang
   // me-restore.
   const PROTECTED = ['users', 'customRoles', 'rbac_permissions'];
-  const collections = Object.keys(data).filter(c => !PROTECTED.includes(c));
+  // Koleksi keuangan klasik yang sudah dipensiunkan (server/lib/legacyFinance.ts)
+  // dilewati: backup lama boleh di-restore tanpa menghidupkan lagi data itu.
+  const skippedLegacy = Object.keys(data).filter(c => isLegacyFinanceCollection(c));
+  const collections = Object.keys(data).filter(c => !PROTECTED.includes(c) && !isLegacyFinanceCollection(c));
 
   // ATOMICITY FIX -- sebelumnya tiap query pakai getPool().query() langsung
   // (pool, bukan satu koneksi tetap), jadi BEGIN/DELETE/INSERT.../COMMIT bisa
@@ -250,6 +254,7 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
     res.json({
       ok: true, restored, collections: collections.length,
       financeRestored, financeTables: financeTableCount,
+      skippedLegacyCollections: skippedLegacy,
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

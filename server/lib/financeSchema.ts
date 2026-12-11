@@ -1063,6 +1063,16 @@ CREATE TABLE IF NOT EXISTS finance.qris_code_categories (
   CONSTRAINT uq_qris_code_category UNIQUE (qris_code_id, category)
 );
 
+-- ── TRANSAKSI OTOMATIS DARI MODUL LAIN (server/lib/financeAutoLedger.ts) ─────
+-- source_key menandai transaksi DRAFT yang dibuat & dikelola sistem dari modul
+-- sumber: 'offering:<tanggal>:<CASH|BANK:...>' (Persembahan Digital, satu draft
+-- per tanggal per kas/rekening) dan 'aid:<id>' (Distribusi Bantuan diakonia).
+-- Baris transaksi berlabel source_key dibangun ulang otomatis dari data sumbernya,
+-- jadi tidak boleh diedit manual lewat endpoint baris transaksi selama masih Draft.
+ALTER TABLE finance.transactions ADD COLUMN IF NOT EXISTS source_key VARCHAR(160);
+CREATE INDEX IF NOT EXISTS idx_transactions_source_key_draft
+  ON finance.transactions (organization_id, source_key) WHERE status = 'DRAFT';
+
 COMMIT;
 `;
 
@@ -1293,6 +1303,21 @@ INSERT INTO finance.asset_accounting_map (organization_id, map_key, fund_id, cre
 SELECT 'gpib-bahtera-kasih', 'DEFAULT_FUND', f.id, 'system'
 FROM finance.funds f
 WHERE f.organization_id = 'gpib-bahtera-kasih' AND f.code = 'DU'
+ON CONFLICT (organization_id, map_key) DO NOTHING;
+
+-- Distribusi Bantuan diakonia -> Finance Add-on (lihat financeAutoLedger.ts):
+-- akun beban bantuan + map_key AID_EXPENSE (akun + Dana Diakonia). Sisi kredit
+-- memakai map_key CASH_DEBIT/BANK_DEBIT yang sudah ada (akun Kas/Bank).
+INSERT INTO finance.accounts (organization_id, group_id, code, name, account_type, normal_balance, level, is_postable, created_by)
+SELECT 'gpib-bahtera-kasih', (SELECT id FROM finance.account_groups WHERE organization_id = 'gpib-bahtera-kasih' AND code = 'EXP'),
+       '5301', 'Beban Bantuan Diakonia', 'EXPENSE', 'DEBIT', 1, TRUE, 'system'
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+INSERT INTO finance.offering_deposit_map (organization_id, map_key, account_id, fund_id, created_by)
+SELECT 'gpib-bahtera-kasih', 'AID_EXPENSE', a.id, f.id, 'system'
+FROM finance.accounts a
+JOIN finance.funds f ON f.organization_id = 'gpib-bahtera-kasih' AND f.code = 'DD'
+WHERE a.organization_id = 'gpib-bahtera-kasih' AND a.code = '5301'
 ON CONFLICT (organization_id, map_key) DO NOTHING;
 `;
 

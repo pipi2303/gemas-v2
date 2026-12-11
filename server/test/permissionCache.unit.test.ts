@@ -100,14 +100,14 @@ describe('checkPermission (berbasis collection) — server-side untuk /api/data/
     expect(await checkPermission('Operator Sakramen', 'sacramentDocuments', 'POST', customRoles)).toBe(true);
   });
 
-  it('collection kas/keuangan lama (peninggalan modul klasik yang sudah dihapus) mengikuti izin submenu offerings', async () => {
-    // Modul klasik "Keuangan & Persembahan" (church-finance/financial) sudah dihapus —
-    // collection financialTransactions/pettyCash/dll kini hanya dipetakan ke submenu
-    // 'offerings' yang masih hidup (lihat COLLECTION_PAGE, permissionCache.ts).
+  it('collection kas/keuangan klasik yang sudah dipensiunkan hanya terbuka untuk Admin', async () => {
+    // Des 2026: modul klasik dipensiunkan (server/lib/legacyFinance.ts) dan koleksinya
+    // dikeluarkan dari COLLECTION_PAGE -> jatuh ke aturan "tidak dikenal = Admin saja".
     const customRoles = [{ name: 'Bendahara Persembahan', modulePermissions: { offerings: ['view', 'create', 'edit'] } }];
     expect(await checkPermission('Bendahara Persembahan', 'offerings', 'POST', customRoles)).toBe(true);
-    expect(await checkPermission('Bendahara Persembahan', 'pettyCash', 'PUT', customRoles)).toBe(true);
-    expect(await checkPermission('Bendahara Persembahan', 'financialTransactions', 'GET', customRoles)).toBe(true);
+    expect(await checkPermission('Bendahara Persembahan', 'pettyCash', 'PUT', customRoles)).toBe(false);
+    expect(await checkPermission('Bendahara Persembahan', 'financialTransactions', 'GET', customRoles)).toBe(false);
+    expect(await checkPermission('Admin', 'pettyCash', 'GET', customRoles)).toBe(true);
   });
 
   it('role custom tanpa akses ke submenu offerings ditolak di semua collection kas/keuangan lama', async () => {

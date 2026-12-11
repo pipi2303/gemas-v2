@@ -27,8 +27,6 @@ const COLLECTION_LABELS: Record<string, string> = {
   attendance:         'Kehadiran',
   activityLogs:       'Log Aktivitas',
   announcements:      'Pengumuman',
-  financialRecords:   'Transaksi Keuangan',
-  financialCategories:'Kategori Keuangan',
   worshipSchedules:   'Jadwal Ibadah',
   wartas:             'E-Warta',
   liturgies:          'Tata Ibadah',
@@ -38,40 +36,28 @@ const COLLECTION_LABELS: Record<string, string> = {
   sidis:              'Sidi',
   marriages:          'Perkawinan',
   ministrySchedules:  'Jadwal Pelayan Ibadah',
-  buildingProjects:   'Proyek Pembangunan',
   serviceRequests:    'Permohonan Diakonia',
   aidDistributions:   'Distribusi Bantuan Sosial',
   resources:          'Perpustakaan Digital',
   roomBookings:       'Manajemen Ruangan',
   notifications:      'Notifikasi',
-  pettyCash:          'Kas Kecil',
-  pettyCashTopUps:    'Top-Up Kas Kecil',
   churchAssets:       'Aset Gereja',
   assetMaintenances:  'Pemeliharaan Aset',
   assetLoanHistories: 'Riwayat Peminjaman Aset',
-  bankAccounts:       'Rekening Bank',
-  budgets:            'Anggaran (Modul Klasik)',
   livestreamLinks:    'Tautan Livestream',
   reminderSettings:   'Pengaturan Pengingat',
-  liabilities:        'Liabilitas / Utang',
   fiscalYearSettings: 'Pengaturan Tahun Fiskal',
   rooms:              'Master Data Ruangan',
   customRoles:        'Peran Kustom (RBAC)',
   builtinRoleOverrides:'Override Hak Akses Bawaan',
   masterData:         'Master Data Sistem',
   sectorTransfers:    'Riwayat Mutasi Sektor',
-  financeDocuments:   'Dokumen Kas Gereja',
   attendanceCheckins: 'Check-in Presensi QR',
 };
 
 const ORDERED_COLLECTIONS = Object.keys(COLLECTION_LABELS);
 
 type SyncStatus = 'idle' | 'loading' | 'ok' | 'error';
-
-const LEGACY_FINANCE_COLLECTIONS = [
-  'financialRecords', 'financialCategories', 'buildingProjects', 'pettyCash',
-  'pettyCashTopUps', 'bankAccounts', 'budgets', 'liabilities',
-];
 
 const BACKUP_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   koleksi: 220, browser: 110, server: 110, status: 120,
@@ -101,22 +87,13 @@ export function BackupRestore() {
   const [restoring, setRestoring] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // financeDocuments & attendanceCheckins bukan bagian dari state AppContext,
-  // jadi diambil terpisah di sini hanya untuk ditampilkan di tabel status ini.
-  // Catatan: financeDocuments sudah tidak punya UI penulis sejak modul klasik
-  // "Keuangan & Persembahan" (ChurchFinanceHub.tsx) dihapus — datanya (jika ada)
-  // tetap dihitung & bisa di-backup/restore di sini untuk keperluan arsip.
-  // attendanceCheckins masih dimuat langsung di AttendanceStatsQR.tsx.
+  // attendanceCheckins bukan bagian dari state AppContext (dimuat langsung di
+  // AttendanceStatsQR.tsx), jadi dihitung terpisah untuk tabel status ini.
+  // Koleksi keuangan klasik sudah dipensiunkan (server/lib/legacyFinance.ts).
   const [otherCounts, setOtherCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     let cancelled = false;
-    // Koleksi keuangan klasik (modul sudah nonaktif, server menolak tulis -- lihat
-    // DORMANT_FINANCE_COLLECTIONS di server/routes/data.ts) tidak lagi dimuat
-    // AppContext saat login; dihitung di sini saja supaya tabel status tetap
-    // jujur dan backup JSON server (semua koleksi) tetap bisa diaudit.
-    const names = [
-      ...LEGACY_FINANCE_COLLECTIONS, 'financeDocuments', 'attendanceCheckins',
-    ];
+    const names = ['attendanceCheckins'];
     Promise.all(
       names.map(n => api.get<any[]>(`/api/data/${n}`).catch(() => [] as any[]))
     ).then(results => {
@@ -213,10 +190,9 @@ export function BackupRestore() {
   };
 
   const handleBackupExcel = () => {
-    // Koleksi keuangan klasik tidak ikut di Excel (sudah nonaktif); tetap ada di JSON Backup.
     // Sheet per koleksi, label memakai COLLECTION_LABELS supaya konsisten
-    // dengan nama yang tampil di tabel status di atas. financeDocuments &
-    // attendanceCheckins (otherCounts) sengaja tidak diikutkan di sini --
+    // dengan nama yang tampil di tabel status di atas. attendanceCheckins
+    // (otherCounts) sengaja tidak diikutkan di sini --
     // isinya dokumen/metadata teknis, bukan data tabular yang enak dibaca
     // di Excel; keduanya tetap lengkap di JSON Backup di atas.
     backupAllData({
