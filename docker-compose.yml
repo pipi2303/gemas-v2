@@ -1,17 +1,17 @@
 services:
 
-  gemas_bk_db:
+  gemas_v2_db:
     image: postgres:16-alpine
-    container_name: gemas_bk_db
+    container_name: gemas_v2_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
-      - gemas_bk_postgres_data:/var/lib/postgresql/data
+      - gemas_v2_postgres_data:/var/lib/postgresql/data
     networks:
-      - gemas_bk_net
+      - gemas_v2_net
     deploy:
       resources:
         limits:
@@ -23,23 +23,23 @@ services:
       timeout: 5s
       retries: 5
 
-  gemas_bk:
-    image: ghcr.io/pipi2303/gemas-bk:${IMAGE_TAG:-latest}
-    container_name: gemas_bk
+  gemas_v2:
+    image: ghcr.io/pipi2303/gemas-v2:${IMAGE_TAG:-latest}
+    container_name: gemas_v2
     ports:
-      - "8093:3000"
+      - "8094:3000"
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@gemas_bk_db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@gemas_v2_db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (min 32 chars)}
-      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?CLIENT_ORIGIN is required, e.g. http://<ip-vps-baru>:8093 (belum ada domain)}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?CLIENT_ORIGIN is required, e.g. https://v2-staging.example.com}
       NODE_ENV: production
     volumes:
-      - gemas_bk_backups:/app/backups
+      - gemas_v2_backups:/app/backups
     networks:
-      - gemas_bk_net
+      - gemas_v2_net
     depends_on:
-      gemas_bk_db:
+      gemas_v2_db:
         condition: service_healthy
     deploy:
       resources:
@@ -48,9 +48,9 @@ services:
           memory: 512M
 
 networks:
-  gemas_bk_net:
+  gemas_v2_net:
     driver: bridge
 
 volumes:
-  gemas_bk_postgres_data:
-  gemas_bk_backups:
+  gemas_v2_postgres_data:
+  gemas_v2_backups:

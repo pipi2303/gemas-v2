@@ -1,7 +1,7 @@
 {
-  "name": "@figma/my-make-file",
+  "name": "gemas-v2",
   "private": true,
-  "version": "0.0.1",
+  "version": "2.0.0-alpha.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
