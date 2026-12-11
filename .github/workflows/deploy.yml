@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  # Tes juga dijalankan di setiap Pull Request ke main supaya hasilnya terlihat
+  # SEBELUM merge. Build image & deploy tetap hanya untuk push ke main (lihat `if`).
+  pull_request:
+    branches:
+      - main
 
 env:
   REGISTRY: ghcr.io
@@ -58,6 +63,7 @@ jobs:
 
   build-and-push:
     needs: test
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     permissions:
@@ -86,6 +92,7 @@ jobs:
 
   deploy:
     needs: build-and-push
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
