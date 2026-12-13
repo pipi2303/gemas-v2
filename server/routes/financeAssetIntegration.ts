@@ -24,6 +24,7 @@ import { Router, Response } from 'express';
 import { getPool } from '../lib/db.js';
 import { requireRealDb } from '../lib/financeCrud.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/checkPermission.js';
 import { requireFinancePermission as requireFinancePermissionBase } from '../middleware/checkFinancePermission.js';
 import { recordFinanceAudit } from '../lib/financeAudit.js';
 import {
@@ -123,7 +124,12 @@ router.post('/backfill-capitalization', requireAuth, requireRealDb, requireSetti
   }
 });
 
-router.post('/capitalize', requireAuth, requireRealDb, async (req: AuthRequest, res: Response) => {
+// Security fix (Des 2026): sebelumnya cukup requireAuth -- role apa pun (mis.
+// Operator, yang tidak punya akses Manajemen Aset sama sekali) bisa memicu jurnal
+// kapitalisasi aset ke Buku Besar. Satu-satunya pemanggil sah adalah
+// addChurchAsset() di AppContext.tsx, sesaat setelah menambah aset, jadi syaratnya
+// sama: izin `create` pada churchAssets (halaman Manajemen Aset).
+router.post('/capitalize', requireAuth, requireRealDb, requirePermission('churchAssets'), async (req: AuthRequest, res: Response) => {
   const { assetId } = req.body || {};
   if (!assetId) {
     res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'assetId wajib diisi' } });
