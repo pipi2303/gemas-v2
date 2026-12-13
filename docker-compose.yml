@@ -27,7 +27,7 @@ services:
     image: ghcr.io/pipi2303/gemas-v2:${IMAGE_TAG:-latest}
     container_name: gemas_v2
     ports:
-      - "8094:3000"
+      - "8095:3000"
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@gemas_v2_db:5432/${POSTGRES_DB}

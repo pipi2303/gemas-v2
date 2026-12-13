@@ -9,7 +9,7 @@ Repo ini adalah jalur pengembangan **GEMAS v2.0**, terpisah dari production
 | Komponen | Nilai |
 | --- | --- |
 | Stack Portainer | `gemas-v2` (Git: repo ini, branch `main`, file `docker-compose.yml`) |
-| Container aplikasi | `gemas_v2` — image `ghcr.io/pipi2303/gemas-v2:<sha>`, port host **8094** |
+| Container aplikasi | `gemas_v2` — image `ghcr.io/pipi2303/gemas-v2:<sha>`, port host **8095** (8093 = BK, 8094 = Trinitas — jangan dipakai) |
 | Container database | `gemas_v2_db` — volume `gemas_v2_postgres_data` |
 | Backup | volume `gemas_v2_backups` |
 
@@ -21,7 +21,7 @@ supaya staging tidak pernah menyentuh data production.
 1. Buat stack baru di Portainer dari repo ini (Git), nama `gemas-v2`, isi env:
    `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `JWT_SECRET` (baru, min 32
    karakter — **jangan** pakai milik production), `CLIENT_ORIGIN` (URL staging).
-2. Di nginx-proxy-manager buat subdomain staging yang diarahkan ke port 8094.
+2. Di nginx-proxy-manager buat subdomain staging yang diarahkan ke port 8095.
 3. Isi GitHub Secrets repo ini (sama seperti gemas-bk, tetapi `PORTAINER_STACK_ID`,
    `STACK_*`, dan `STACK_CLIENT_ORIGIN` milik stack `gemas-v2`).
 4. Isi data staging dari backup production BK (menu Backup & Restore → export di
@@ -121,6 +121,30 @@ mengembalikan image ke v1, data harus dikembalikan ke format v1:
 
 Data yang diinput selama memakai v2 ikut kembali; yang dihapus di v2 tidak hidup
 lagi. Sudah diuji bolak-balik v1 → v2 → v1 → v2 (`server/test/jemaatRollback.test.ts`).
+
+## Audit Trinitas vs BK (Des 2026)
+
+Kode **server identik**. Dari 105 file yang berbeda:
+
+| Kelompok | Jumlah | Penanganan di v2 |
+|---|---|---|
+| Nama/logo gereja saja | 11 file | Selesai lewat identitas deployment (Fase 0) |
+| Fitur BK yang belum ada di Trinitas: list view + Lihat=SideSheet/Edit=Modal (termasuk surat masuk/keluar) | 41 file | Sudah ada di v2 — Trinitas otomatis mendapatkannya |
+| Notifikasi ulang tahun H-1 (BK) | 1 file | Sudah ada di v2 |
+| `.gitignore` data pribadi (BK) | 1 file | Sudah ada di v2 |
+| Label menu "Sakramen" (khusus Trinitas) | 1 file | Perlu keputusan: satu label untuk semua gereja |
+| Infrastruktur (compose, DEPLOY.md) | 2 file | Lihat catatan cutover di bawah |
+| File kerja lokal (skrip migrasi, backup, laporan) | 48 file | Bukan kode aplikasi |
+
+Satu-satunya fitur Trinitas yang terlihat berbeda (grafik Perbandingan Sektor &
+Sensus Tahunan di PDF) ternyata isinya sama dengan BK; yang beda hanya tabelnya.
+
+**Catatan cutover (BK & Trinitas ke image v2):** jangan memakai `docker-compose.yml`
+v2 apa adanya untuk stack production — nama volume di sana milik staging
+(`gemas_v2_*`), sehingga stack akan menyala dengan **database kosong**. Stack BK dan
+Trinitas tetap memakai compose dan nama volume masing-masing (`gemas_bk_*` di port
+8093, `gemas_trinitas_*` di port 8094); yang diganti hanya `image:` ke
+`ghcr.io/pipi2303/gemas-v2`, ditambah env identitas gereja. Dilatih di Fase 2.
 
 ## Rencana v2
 
