@@ -5,7 +5,8 @@ import fs from 'fs';
 import { hashPassword, isHashed } from './lib/passwordUtils.js';
 import { getJwtSecret } from './lib/jwt.js';
 import cron from 'node-cron';
-import { initSchema, getPool, getAll, upsert } from './lib/db.js';
+import { initSchema, getPool, getAll, upsert, isUsingInMemoryStore } from './lib/db.js';
+import { relExportRows } from './lib/jemaatStore.js';
 import { logger } from './lib/logger.js';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './app.js';
@@ -73,6 +74,9 @@ async function runBackup() {
     const result = await pool.query<{ collection: string; id: string; data: string }>(
       'SELECT collection, id, data FROM gemas_store ORDER BY collection, updated_at ASC'
     );
+    // GEMAS v2: anggota/keluarga/sektor ada di tabel relasional (jemaat.*) --
+    // ikut dimasukkan supaya isi file backup tetap sama seperti di v1.
+    if (!isUsingInMemoryStore()) result.rows.push(...await relExportRows(pool));
 
     const grouped: Record<string, unknown[]> = {};
     for (const row of result.rows) {

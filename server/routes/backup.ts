@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import crypto from 'crypto';
-import { getAllCollectionCounts, truncateAll, getPool } from '../lib/db.js';
+import { getAllCollectionCounts, truncateAll, getPool, isUsingInMemoryStore } from '../lib/db.js';
+import { isRelationalCollection, relExportRows, relUpsert, relDeleteAll } from '../lib/jemaatStore.js';
 import { isLegacyFinanceCollection } from '../lib/legacyFinance.js';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { logger } from '../lib/logger.js';
@@ -63,6 +64,8 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
     const result = await getPool().query<{ collection: string; id: string; data: string }>(
       'SELECT collection, id, data FROM gemas_store ORDER BY collection, updated_at ASC'
     );
+    // GEMAS v2: anggota/keluarga/sektor dari tabel relasional jemaat.*.
+    if (!isUsingInMemoryStore()) result.rows.push(...await relExportRows(getPool()));
 
     const grouped: Record<string, unknown[]> = {};
     for (const row of result.rows) {
@@ -195,11 +198,15 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
   // transaksi, baru dilepas di akhir.
   const client = await getPool().connect();
   let restored = 0;
+  // GEMAS v2: members/families/sectors dipulihkan ke tabel relasional jemaat.*.
+  const relational = (col: string): col is 'members' | 'families' | 'sectors' =>
+    !isUsingInMemoryStore() && isRelationalCollection(col);
   try {
     await client.query('BEGIN');
 
     if (clearFirst) {
       for (const col of collections) {
+        if (relational(col)) { await relDeleteAll(client, col); continue; }
         await client.query('DELETE FROM gemas_store WHERE collection = $1', [col]);
       }
     }
@@ -208,6 +215,7 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       const items = data[col] as any[];
       for (const item of items) {
         if (!item.id) continue;
+        if (relational(col)) { await relUpsert(client, col, item.id, item); restored++; continue; }
         await client.query(
           `INSERT INTO gemas_store (collection, id, data, updated_at)
            VALUES ($1, $2, $3, NOW())

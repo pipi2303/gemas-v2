@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
-import { getAll, batchUpsert, upsert, getPool } from '../lib/db.js';
+import { getAll, batchUpsert, upsert, getPool, isUsingInMemoryStore } from '../lib/db.js';
+import { relRemove } from '../lib/jemaatStore.js';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/checkPermission.js';
 import { logger } from '../lib/logger.js';
 
 const router = Router();
@@ -205,25 +207,36 @@ router.post('/members/import', requireAuth, requireRole('Admin'), async (req: Au
 });
 
 // DELETE /api/admin/members/:id — hapus member beserta data sakramen terkait (atomic)
-router.delete('/members/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+// Security fix (v2): sebelumnya cuma requireAuth -- role apa pun yang login (termasuk
+// Operator yang hanya boleh melihat Database Warga) bisa menghapus anggota lewat API.
+// Sekarang wajib punya izin hapus di halaman Database Warga, sama seperti DELETE
+// /api/data/members/:id.
+router.delete('/members/:id', requireAuth, requirePermission('members'), async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const pool = getPool();
+  // v2: satu client untuk seluruh transaksi (sebelumnya BEGIN/COMMIT lewat pool
+  // bisa jatuh ke koneksi berbeda sehingga tidak benar-benar atomik).
+  const client = await pool.connect();
   try {
-    await pool.query('BEGIN');
+    await client.query('BEGIN');
 
-    // Hapus member
-    await pool.query('DELETE FROM gemas_store WHERE collection = $1 AND id = $2', ['members', id]);
+    // Hapus member (tabel relasional jemaat.members di v2; gemas_store di mode in-memory)
+    if (isUsingInMemoryStore()) {
+      await client.query('DELETE FROM gemas_store WHERE collection = $1 AND id = $2', ['members', id]);
+    } else {
+      await relRemove(client, 'members', String(id));
+    }
 
     // Hapus sakramen terkait (berdasarkan memberId dalam data JSON)
     const sacramentCollections = ['baptisms', 'sidis', 'attestations'];
     for (const col of sacramentCollections) {
-      await pool.query(
+      await client.query(
         `DELETE FROM gemas_store WHERE collection = $1 AND data::jsonb->>'memberId' = $2`,
         [col, id]
       );
     }
 
-    await pool.query('COMMIT');
+    await client.query('COMMIT');
     logger.info('Member deleted atomically', { memberId: id, user: req.user?.username });
     // Reconcile sector/family member counts now that a member is gone — this route
     // bypasses the client-side addMember/updateMember/deleteMember sync in AppContext,
@@ -234,9 +247,11 @@ router.delete('/members/:id', requireAuth, async (req: AuthRequest, res: Respons
     });
     res.json({ ok: true, ...(syncResult ?? {}) });
   } catch (err) {
-    await pool.query('ROLLBACK').catch(() => {});
+    await client.query('ROLLBACK').catch(() => {});
     logger.error('Atomic member delete error', { message: String(err) });
     res.status(500).json({ error: 'Gagal menghapus member' });
+  } finally {
+    client.release();
   }
 });
 

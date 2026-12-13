@@ -2,6 +2,7 @@ import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import { initFinanceSchema } from './financeSchema.js';
 import { handleFinanceInMemoryQuery, initFinanceInMemorySeed } from './financeInMemory.js';
+import { isRelationalCollection, relGetAll, relGetOne, relUpsert, relRemove, relCounts, relDeleteAll, JEMAAT_SCHEMA_SQL, migrateJemaatFromStore, RELATIONAL_COLLECTIONS } from './jemaatStore.js';
 
 const { Pool } = pg;
 
@@ -357,10 +358,29 @@ export async function initSchema() {
     console.warn('[DB] Could not connect to PostgreSQL database (' + err.message + ') — falling back to in-memory store');
     isUsingInMemory = true;
     seedDefaultUsersInMemoryIfAllowed();
+    return;
+  }
+
+  // GEMAS v2: data jemaat relasional (lihat server/lib/jemaatStore.ts). Sengaja DI
+  // LUAR try/catch di atas: kalau skema/migrasi jemaat gagal, server harus gagal
+  // start (terlihat di health check) -- BUKAN diam-diam jatuh ke mode in-memory
+  // dan berjalan tanpa data jemaat.
+  const p = getPool();
+  await p.query(JEMAAT_SCHEMA_SQL);
+  const moved = await migrateJemaatFromStore(p);
+  if (Object.keys(moved).length > 0) {
+    console.log('[DB] Migrasi data jemaat ke tabel relasional: ' + JSON.stringify(moved));
   }
 }
 
+// Koleksi jemaat (members/families/sectors) disimpan di tabel relasional saat
+// memakai PostgreSQL; mode in-memory tetap memakai gemas_store tiruan.
+function useRelational(collection: string): boolean {
+  return !isUsingInMemory && isRelationalCollection(collection);
+}
+
 export async function getAll<T = unknown>(collection: string): Promise<T[]> {
+  if (useRelational(collection)) return relGetAll(getPool(), collection as any) as Promise<T[]>;
   const result = await getPool().query<{ data: string }>(
     'SELECT data FROM gemas_store WHERE collection = $1 ORDER BY updated_at ASC',
     [collection]
@@ -391,6 +411,7 @@ export async function getAllPaged<T = unknown>(
 }
 
 export async function getOne<T = unknown>(collection: string, id: string): Promise<T | null> {
+  if (useRelational(collection)) return relGetOne(getPool(), collection as any, id) as Promise<T | null>;
   const result = await getPool().query<{ data: string }>(
     'SELECT data FROM gemas_store WHERE collection = $1 AND id = $2 LIMIT 1',
     [collection, id]
@@ -400,6 +421,7 @@ export async function getOne<T = unknown>(collection: string, id: string): Promi
 }
 
 export async function upsert(collection: string, id: string, data: unknown) {
+  if (useRelational(collection)) { await relUpsert(getPool(), collection as any, id, data); return; }
   await getPool().query(
     `INSERT INTO gemas_store (collection, id, data, updated_at)
      VALUES ($1, $2, $3, NOW())
@@ -410,6 +432,7 @@ export async function upsert(collection: string, id: string, data: unknown) {
 }
 
 export async function remove(collection: string, id: string) {
+  if (useRelational(collection)) { await relRemove(getPool(), collection as any, id); return; }
   await getPool().query(
     'DELETE FROM gemas_store WHERE collection = $1 AND id = $2',
     [collection, id]
@@ -422,11 +445,15 @@ export async function getAllCollectionCounts(): Promise<Record<string, number>> 
   );
   const counts: Record<string, number> = {};
   result.rows.forEach(r => { counts[r.collection] = Number(r.cnt); });
+  if (!isUsingInMemory) Object.assign(counts, await relCounts(getPool()));
   return counts;
 }
 
 export async function truncateAll(): Promise<void> {
   await getPool().query('DELETE FROM gemas_store');
+  if (!isUsingInMemory) {
+    for (const c of RELATIONAL_COLLECTIONS) await relDeleteAll(getPool(), c);
+  }
 }
 
 /** Batch upsert dalam satu transaksi */
@@ -438,6 +465,10 @@ export async function batchUpsert(
   try {
     await client.query('BEGIN');
     for (const item of items) {
+      if (useRelational(item.collection)) {
+        await relUpsert(client, item.collection as any, item.id, item.data);
+        continue;
+      }
       await client.query(
         `INSERT INTO gemas_store (collection, id, data, updated_at)
          VALUES ($1, $2, $3, NOW())
