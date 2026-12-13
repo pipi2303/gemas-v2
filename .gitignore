@@ -13,3 +13,9 @@ backup_production_*.json
 
 # Arsip data keuangan klasik (scripts/archive-legacy-finance.mjs) — simpan di luar repo
 archive/
+
+# Data pribadi jemaat (hasil ekspor Excel untuk migrasi). JANGAN di-commit:
+# disimpan lokal saja, dibaca oleh migrate_members.mjs / migrate_assets.mjs /
+# fix_*.mjs. Lihat UU No. 27/2022 tentang Pelindungan Data Pribadi.
+master_members.json
+aset_migration_data.json
