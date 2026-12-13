@@ -4,8 +4,14 @@
   import "./styles/index.css";
   import { registerSW } from "virtual:pwa-register";
   import { toast } from "sonner";
+  import { loadAppConfig } from "./lib/appConfig";
 
-  createRoot(document.getElementById("root")!).render(<App />);
+  // Identitas gereja & modul yang menyala dimuat sebelum render (cadangan dari
+  // cache/offline kalau server tidak terjangkau) -- lihat src/lib/appConfig.ts.
+  loadAppConfig().then(cfg => {
+    document.title = `GEMAS - ${cfg.church.name}`;
+    createRoot(document.getElementById("root")!).render(<App />);
+  });
 
   // Update PWA -- vite-plugin-pwa (registerType: 'autoUpdate') sudah membuat
   // service worker baru langsung skipWaiting()+clientsClaim() begitu terdeteksi

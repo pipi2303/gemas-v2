@@ -178,7 +178,7 @@ function KopSuratTab({ canEdit, currentUser }: { canEdit: boolean; currentUser: 
           )}
         </div>
         <div className="flex-1 grid grid-cols-2 gap-3">
-          <Field label="Nama Gereja" value={form.churchName} onChange={v => setForm(p => ({ ...p, churchName: v }))} disabled={!canEdit} placeholder="mis. GPIB Bahtera Kasih" span2 />
+          <Field label="Nama Gereja" value={form.churchName} onChange={v => setForm(p => ({ ...p, churchName: v }))} disabled={!canEdit} placeholder="mis. GPIB Jemaat Kasih Karunia" span2 />
           <Field label="Kode Gereja" value={form.churchCode} onChange={v => setForm(p => ({ ...p, churchCode: v }))} disabled={!canEdit} placeholder="mis. GPIB-BK" hint="Dipakai sebagai token {kodeGereja} di format nomor surat" />
           <Field label="Telepon" value={form.phone} onChange={v => setForm(p => ({ ...p, phone: v }))} disabled={!canEdit} placeholder="mis. (021) 123-4567" />
           <Field label="Alamat" value={form.address} onChange={v => setForm(p => ({ ...p, address: v }))} disabled={!canEdit} placeholder="Alamat lengkap gereja" span2 textarea />

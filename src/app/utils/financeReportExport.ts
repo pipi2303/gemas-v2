@@ -20,6 +20,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { defaultChurchName } from '../../lib/appConfig';
 
 declare module 'jspdf' {
   interface jsPDF {
@@ -47,7 +48,6 @@ export interface FinanceReportPdfOptions {
   churchName?: string;
 }
 
-const FALLBACK = 'GPIB Bahtera Kasih';
 
 export function exportFinanceReportPdf(opts: FinanceReportPdfOptions) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -66,7 +66,7 @@ export function exportFinanceReportPdf(opts: FinanceReportPdfOptions) {
   doc.text('LAPORAN KEUANGAN SINODAL', pageWidth / 2, 11, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(opts.churchName || FALLBACK, pageWidth / 2, 17, { align: 'center' });
+  doc.text(opts.churchName || defaultChurchName(), pageWidth / 2, 17, { align: 'center' });
   doc.setFontSize(8);
   doc.text(opts.periodLabel, pageWidth / 2, 22.5, { align: 'center' });
 
@@ -141,7 +141,7 @@ export function exportFinanceReportPdf(opts: FinanceReportPdfOptions) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Dokumen Laporan Keuangan ${opts.churchName || FALLBACK} — dibuat otomatis dari sistem GEMAS`, 14, pageHeight - 7.5);
+    doc.text(`Dokumen Laporan Keuangan ${opts.churchName || defaultChurchName()} — dibuat otomatis dari sistem GEMAS`, 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 

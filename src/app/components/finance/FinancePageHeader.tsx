@@ -7,6 +7,7 @@ import {
   Printer,
   ShieldCheck,
 } from 'lucide-react';
+import { defaultChurchName } from '../../../lib/appConfig';
 
 export interface FinanceMetricItem {
   label: string;
@@ -168,7 +169,7 @@ export function FinancePageHeader({
           </div>
 
           <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-slate-700">{churchName || 'GPIB Bahtera Kasih'}</span>
+            <span className="font-medium text-slate-700">{churchName || defaultChurchName()}</span>
             {subtitle ? (
               <>
                 <span className="text-slate-300">&bull;</span>

@@ -18,6 +18,7 @@ import autoTable from 'jspdf-autotable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 const SACRAMENT_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
   memberName: 200, type: 100, baptismDate: 140, baptismPlace: 160, minister: 150, certificateNumber: 140, status: 120,
@@ -139,7 +140,7 @@ function BaptismForm({ initial, onSave, onClose }: { initial?: Partial<Baptism>;
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', type:initial?.type||'Anak',
-    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||(churchName || 'GPIB Bahtera Kasih'),
+    baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||(churchName || defaultChurchName()),
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     fatherName:initial?.parents?.fatherName||'', motherName:initial?.parents?.motherName||'',
@@ -305,7 +306,7 @@ function SidiForm({ initial, onSave, onClose }: { initial?: Partial<Sidi>; onSav
   const STATUS_OPTS = statusSakramenOpts.length ? statusSakramenOpts : ['Terjadwal','Selesai','Ditunda','Dibatalkan'];
   const [f, setF] = useState({
     memberName:initial?.memberName||'', memberId:(initial as any)?.memberId||'', sidiDate:initial?.sidiDate||'',
-    sidiPlace:initial?.sidiPlace||(churchName || 'GPIB Bahtera Kasih'),
+    sidiPlace:initial?.sidiPlace||(churchName || defaultChurchName()),
     minister:initial?.minister||'',
     baptismDate:initial?.baptismDate||'', baptismPlace:initial?.baptismPlace||'',
     certificateNumber:initial?.certificateNumber||'', status:initial?.status||'Terjadwal', notes:initial?.notes||''
@@ -413,7 +414,7 @@ function MarriageForm({ initial, onSave, onClose }: { initial?: Partial<Marriage
   const [f, setF] = useState({
     groomName:initial?.groomName||'', groomMemberId:initial?.groomMemberId||'', groomBirthDate:initial?.groomBirthDate||'', groomBaptismDate:initial?.groomBaptismDate||'',
     brideName:initial?.brideName||'', brideMemberId:initial?.brideMemberId||'', brideBirthDate:initial?.brideBirthDate||'', brideBaptismDate:initial?.brideBaptismDate||'',
-    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||(churchName || 'GPIB Bahtera Kasih'),
+    marriageDate:initial?.marriageDate||'', marriagePlace:initial?.marriagePlace||(churchName || defaultChurchName()),
     minister:initial?.minister||'',
     witness1:initial?.witness1||'', witness2:initial?.witness2||'',
     civilRegistrationNumber:initial?.civilRegistrationNumber||'', civilRegistrationDate:initial?.civilRegistrationDate||'',
@@ -825,7 +826,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
     const TITLE = tab==='baptism'?'CATATAN BAPTISAN':tab==='sidi'?'CATATAN SIDI':'CATATAN PERNIKAHAN';
     doc.setFillColor(13,40,24);doc.rect(0,0,W,20,'F');
     doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');
-    doc.text(`${TITLE} — ${(churchName || 'GPIB Bahtera Kasih').toUpperCase()}`,W/2,13,{align:'center'});
+    doc.text(`${TITLE} — ${(churchName || defaultChurchName()).toUpperCase()}`,W/2,13,{align:'center'});
     if(tab==='baptism'){
       autoTable(doc,{startY:25,head:[['No','Nama','Tipe','Tanggal','Tempat','Pendeta','No. Surat','Status']],
         body:filteredBaptisms.map((b,i)=>[i+1,b.memberName,b.type,fmtDate(b.baptismDate),b.baptismPlace,b.minister,b.certificateNumber||'',b.status]),
@@ -839,7 +840,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
         body:filteredMarriages.map((m,i)=>[i+1,m.groomName,m.brideName,fmtDate(m.marriageDate),m.marriagePlace,m.minister,m.certificateNumber||'',m.status]),
         headStyles:{fillColor:[190,24,93],textColor:255,fontSize:8},bodyStyles:{fontSize:7.5},margin:{left:10,right:10}});
     }
-    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}.pdf`);
+    doc.save(`${tab==='baptism'?'Baptisan':tab==='sidi'?'Sidi':'Pernikahan'}-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}.pdf`);
   };
 
   const TAB_CFG = {
@@ -860,7 +861,7 @@ export function SacramentDatabase({ onNavigate }: { onNavigate?: (page: string) 
             </div>
             Catatan Sakramen
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · Baptisan · Sidi · Pernikahan</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || defaultChurchName()} · Baptisan · Sidi · Pernikahan</p>
         </div>
         <div className="flex gap-2">
           {canCreate && (

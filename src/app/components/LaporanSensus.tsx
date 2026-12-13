@@ -23,6 +23,7 @@ import { ColResizeHandle } from './ui/resizable-th';
 import { liveAge } from '../../lib/age';
 import { pdfHBarChart, pdfGroupedVBarChart, pdfDonutChart } from '../utils/pdfCharts';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 const COLORS = ['#1A77A3', '#caa04a', '#2f8f5b', '#d1553f', '#8b6bb1', '#9c9486'];
 
@@ -226,7 +227,7 @@ export function LaporanSensus() {
       doc.setTextColor(223, 183, 116); // Gold text
       // Nama jemaat diambil dari pengaturan gereja (churchName), bukan hardcode.
       // Baris di atasnya sudah menulis "(GPIB)", jadi awalan "GPIB " dibuang di sini.
-      const jemaatName = (churchName || 'GPIB Bahtera Kasih').replace(/^GPIB\s+/i, '').toUpperCase();
+      const jemaatName = (churchName || defaultChurchName()).replace(/^GPIB\s+/i, '').toUpperCase();
       doc.text(`JEMAAT "${jemaatName}"`, pageWidth / 2, 16, { align: 'center' });
 
       doc.setFont('helvetica', 'normal');
@@ -657,7 +658,7 @@ export function LaporanSensus() {
       doc.text('Pelaksana Sensus / Tata Usaha,', pageWidth - 70, signY);
 
       doc.setFont('helvetica', 'bold');
-      doc.text(`Majelis Jemaat ${churchName || 'GPIB Bahtera Kasih'}`, 20, signY + 5);
+      doc.text(`Majelis Jemaat ${churchName || defaultChurchName()}`, 20, signY + 5);
       doc.text('Komisi Pengelola Data Jemaat', pageWidth - 70, signY + 5);
 
       doc.text('( .................................................... )', 20, signY + 28);
@@ -675,14 +676,14 @@ export function LaporanSensus() {
         doc.setFontSize(7.5);
         doc.setTextColor(148, 163, 184);
         doc.text(
-          `${churchName || 'GPIB Bahtera Kasih'} · Laporan Sensus & Demografi Tahun ${currentYear} · Halaman ${p} dari ${totalPages}`,
+          `${churchName || defaultChurchName()} · Laporan Sensus & Demografi Tahun ${currentYear} · Halaman ${p} dari ${totalPages}`,
           pageWidth / 2,
           doc.internal.pageSize.getHeight() - 7,
           { align: 'center' }
         );
       }
 
-      doc.save(`Laporan-Sensus-Jemaat-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-${currentYear}.pdf`);
+      doc.save(`Laporan-Sensus-Jemaat-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-${currentYear}.pdf`);
       toast.success(`Laporan Sensus Jemaat Tahun ${currentYear} berhasil diekspor ke PDF!`);
     } catch (err) {
       console.error('Error generating Sensus PDF:', err);
@@ -786,7 +787,7 @@ export function LaporanSensus() {
       <body>
         <div style="text-align:center;margin-bottom:20px">
           <h2>GEREJA PROTESTAN INDONESIA DI BAGIAN BARAT</h2>
-          <h2>{(churchName || 'GPIB Bahtera Kasih').toUpperCase()}</h2>
+          <h2>{(churchName || defaultChurchName()).toUpperCase()}</h2>
           <h3>LAPORAN SENSUS JEMAAT TAHUN ${currentYear}</h3>
         </div>
         
@@ -855,7 +856,7 @@ export function LaporanSensus() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Laporan Sensus Jemaat</h1>
-          <p className="text-gray-500 mt-1">Laporan demografi & statistik kependudukan warga gereja {churchName || 'GPIB Bahtera Kasih'}</p>
+          <p className="text-gray-500 mt-1">Laporan demografi & statistik kependudukan warga gereja {churchName || defaultChurchName()}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button

@@ -13,6 +13,7 @@ import { MemberDetail } from './MemberDatabase';
 import { roleStyle, sortByRole } from '../../lib/familyRole';
 import { normPelkat, PELKAT_LABELS } from '../utils/pelkatUtils';
 import { liveAge } from '../../lib/age';
+import { defaultChurchName } from '../../lib/appConfig';
 
 const SECTOR_THEMES = [
   {bg:'#144f6b',light:'#f0fdf4',border:'#b8d5e8',accent:'#144f6b',icon:'#f0fdf4'},
@@ -575,7 +576,7 @@ export function SectorDatabase() {
             </div>
             Sektor Pelayanan
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || defaultChurchName()} · {sectors.length} sektor aktif · {totalMembers} anggota · {totalFamilies} keluarga</p>
         </div>
         <div className="flex gap-2">
           {canEdit && (

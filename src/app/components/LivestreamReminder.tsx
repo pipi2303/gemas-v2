@@ -19,6 +19,7 @@ import {
   Plus, Edit3, Trash2, Save, Play, Settings, CheckCircle,
   Link2, Smartphone, Send, Download,
 } from 'lucide-react';
+import { defaultChurchName } from '../../lib/appConfig';
 
 const PLATFORM_COLORS: Record<string, string> = {
   'YouTube':      'bg-[#fdf1ef] text-[#d1553f]',
@@ -218,7 +219,7 @@ export function LivestreamReminder() {
       doc.text(title, pageWidth / 2, 9, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 15, { align: 'center' });
+      doc.text(churchName || defaultChurchName(), pageWidth / 2, 15, { align: 'center' });
       doc.setFontSize(7.5);
       doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
     };
@@ -269,13 +270,13 @@ export function LivestreamReminder() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(`Dokumen Internal ${churchName || 'GPIB Bahtera Kasih'}`, 12, pageHeight - 6);
+      doc.text(`Dokumen Internal ${churchName || defaultChurchName()}`, 12, pageHeight - 6);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
     }
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    doc.save(`Livestream-Reminder-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+    doc.save(`Livestream-Reminder-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
   };
 
   // ── Derived ─────────────────────────────────────────────────────────────────

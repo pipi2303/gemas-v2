@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' }) : '—';
@@ -2404,7 +2405,7 @@ export function MemberDatabase() {
             </div>
             Database Warga Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {stats.total} total anggota terdaftar</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || defaultChurchName()} · {stats.total} total anggota terdaftar</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canCreate && (

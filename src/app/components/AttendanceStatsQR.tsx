@@ -23,6 +23,7 @@ import { api } from '../../lib/apiClient';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // ── Absensi Kegiatan ─────────────────────────────────────────────────────────
 interface AbsensiRecord {
@@ -35,7 +36,6 @@ interface AbsensiRecord {
 
 const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-const FALLBACK = 'GPIB Bahtera Kasih';
 
 function getHari(tanggal: string): string {
   if (!tanggal) return '-';
@@ -356,7 +356,7 @@ export function AttendanceStatsQR() {
       doc.text('LAPORAN ABSENSI KEGIATAN IBADAH', pageWidth / 2, 9, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text(churchName || FALLBACK, pageWidth / 2, 15, { align: 'center' });
+      doc.text(churchName || defaultChurchName(), pageWidth / 2, 15, { align: 'center' });
       doc.setFontSize(7.5);
       doc.text(`Periode ${periodeBulan} · Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
     };
@@ -393,13 +393,13 @@ export function AttendanceStatsQR() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(`Dokumen Internal ${churchName || FALLBACK}`, 12, pageHeight - 6);
+      doc.text(`Dokumen Internal ${churchName || defaultChurchName()}`, 12, pageHeight - 6);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
     }
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    doc.save(`Absensi-Ibadah-${(churchName || FALLBACK).replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
+    doc.save(`Absensi-Ibadah-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}.pdf`);
   };
 
   return (

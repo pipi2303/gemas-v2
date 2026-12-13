@@ -15,8 +15,11 @@ import {
   Send, KeyRound,
   MessageSquareHeart, BarChart3,
   QrCode, Book, Home, MapPin, Cross, Library, DoorOpen, Gift,
-  Bell, ChevronRight as BreadcrumbArrow, Printer, FileSpreadsheet, Landmark, ClipboardList, Receipt, Inbox, ArrowLeftRight, CalendarCheck, FileBarChart, Mail
+  Bell, ChevronRight as BreadcrumbArrow, Printer, FileSpreadsheet, Landmark, ClipboardList, Receipt, Inbox, ArrowLeftRight, CalendarCheck, FileBarChart, Mail,
+  Blocks,
 } from 'lucide-react';
+import { defaultChurchName, useAppConfig } from '../../lib/appConfig';
+import { CLIENT_MODULES, findClientModuleByPage } from '../../../modules/registry.client';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -70,6 +73,7 @@ export const PAGE_LABELS: Record<string, { title: string; category: string }> = 
   backup:                { title: 'Backup & Restore Database', category: 'Admin Sistem' },
   'master-data':         { title: 'Pengaturan Master Data', category: 'Admin Sistem' },
   activity:              { title: 'Log Aktivitas Sistem', category: 'Admin Sistem' },
+  modules:               { title: 'Modul & Fitur', category: 'Admin Sistem' },
   'letter-settings':     { title: 'Pengaturan Surat Menyurat', category: 'Surat Menyurat' },
   'letters-outgoing':    { title: 'Surat Keluar', category: 'Surat Menyurat' },
   'letters-incoming':    { title: 'Surat Masuk', category: 'Surat Menyurat' },
@@ -283,6 +287,8 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
     return `${h}.${m}.${s} WIB`;
   }, [now]);
 
+  const appConfig = useAppConfig();
+
   // Complete, original menu sections with all features & permissions
   const menuSections: MenuSection[] = useMemo(() => [
     {
@@ -373,9 +379,19 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
         { id: 'roles',       label: 'Manajemen Hak Akses',    page: 'roles',       icon: ShieldCheck },
         { id: 'backup',      label: 'Backup & Restore',       page: 'backup',      icon: HardDrive },
         { id: 'activity',    label: 'Log Aktivitas',          page: 'activity',    icon: Activity },
+        { id: 'modules',     label: 'Modul & Fitur',          page: 'modules',     icon: Blocks },
       ],
     },
-  ], [members.length, families.length, pendingPrayers, pendingServices]);
+  ].map(section => ({
+    // Modul v2 yang menyala muncul di bagian menu yang dideklarasikan modulnya.
+    ...section,
+    items: [
+      ...section.items,
+      ...CLIENT_MODULES
+        .filter(m => m.meta.menu.section === section.id && appConfig.modules.includes(m.meta.id))
+        .map(m => ({ id: m.meta.page, label: m.meta.menu.label, page: m.meta.page, icon: m.icon })),
+    ],
+  })), [members.length, families.length, pendingPrayers, pendingServices, appConfig.modules]);
 
   // Auto-expand the active section if user navigated
   useEffect(() => {
@@ -400,7 +416,10 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
     root.setProperty('--gs-content-top', '4rem');
   }, [mainMargin]);
 
-  const currentMeta = PAGE_LABELS[currentPage] || { title: 'Dashboard Utama', category: 'Utama' };
+  const moduleMeta = findClientModuleByPage(currentPage)?.meta;
+  const currentMeta = PAGE_LABELS[currentPage]
+    || (moduleMeta ? { title: moduleMeta.menu.label, category: 'Modul' } : null)
+    || { title: 'Dashboard Utama', category: 'Utama' };
 
   return (
     <div className="min-h-screen flex flex-col font-sans" style={{ background: '#f6f2ea' }}>
@@ -778,7 +797,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t mt-auto"
             style={{ borderColor: '#e2d8c4', background: '#faf7f0' }}
           >
-            <p>© {new Date().getFullYear()} {churchName || 'GPIB Bahtera Kasih'} — Gereja Manajemen Sistem (GEMAS)</p>
+            <p>© {new Date().getFullYear()} {churchName || defaultChurchName()} — Gereja Manajemen Sistem (GEMAS)</p>
           </footer>
         </main>
       </div>

@@ -19,6 +19,7 @@ import { roleStyle, sortByRole, isKK } from '../../lib/familyRole';
 import { liveAge, calcAge } from '../../lib/age';
 import { suggestNextFamilyNumber, suggestNextMemberNumberForRole } from '../lib/attestationNumbering';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // Hubungan Keluarga utk anggota tambahan (di luar Kepala Keluarga) -- disamakan
 // dengan opsi non-KK pada form Data Jemaat (MemberDatabase.tsx: MemberField
@@ -90,7 +91,7 @@ function FamilyCardPreview({ family, members, sectors, churchName }: { family: a
     <div className="w-full bg-white border rounded-xl p-6 text-[11px] text-gray-800 shadow-sm overflow-x-auto" style={{borderColor:KK_NAVY}}>
       <div className="text-center pb-4 mb-4" style={{borderBottom:`3px solid ${KK_NAVY}`}}>
         <h2 className="text-lg font-bold uppercase tracking-widest" style={{color:KK_NAVY}}>Kartu Keluarga Jemaat</h2>
-        <h3 className="text-sm font-bold uppercase text-gray-700">{churchName || 'GPIB Bahtera Kasih'}</h3>
+        <h3 className="text-sm font-bold uppercase text-gray-700">{churchName || defaultChurchName()}</h3>
         <div className="mx-auto mt-2 mb-2" style={{width:56,height:2,background:KK_GOLD}}/>
         <p className="font-mono font-bold" style={{color:KK_NAVY}}>No. {familyKKNumber(headMember)}</p>
       </div>
@@ -219,7 +220,7 @@ function handlePrintFamilyCard(family: any, members: any[], sectors: any[], chur
     <body>
       <div class="header">
         <h2 style="margin: 0; text-transform: uppercase; letter-spacing: 2px;">Kartu Keluarga Jemaat</h2>
-        <h3 style="margin: 5px 0; text-transform: uppercase;">${churchName || 'GPIB Bahtera Kasih'}</h3>
+        <h3 style="margin: 5px 0; text-transform: uppercase;">${churchName || defaultChurchName()}</h3>
         <div class="gold-divider"></div>
         <p style="margin: 10px 0; font-weight: bold; font-family: monospace; color: ${KK_NAVY};">No. ${familyKKNumber(headMember)}</p>
       </div>
@@ -296,7 +297,7 @@ function generateFamilyCardPDF(family: any, members: any[], sectors: any[], chur
   doc.text('KARTU KELUARGA JEMAAT', W / 2, 18, { align: 'center' });
   doc.setTextColor(60, 60, 60);
   doc.setFontSize(11);
-  doc.text((churchName || 'GPIB Bahtera Kasih').toUpperCase(), W / 2, 25, { align: 'center' });
+  doc.text((churchName || defaultChurchName()).toUpperCase(), W / 2, 25, { align: 'center' });
   doc.setDrawColor(...GOLD);
   doc.setLineWidth(1);
   doc.line(W / 2 - 10, 28.5, W / 2 + 10, 28.5);
@@ -397,7 +398,7 @@ function generateFamilyDirectoryPDF(families: Family[], members: Member[], secto
     doc.text('DIREKTORI DATA KELUARGA JEMAAT', pageWidth / 2, 10, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 16, { align: 'center' });
+    doc.text(churchName || defaultChurchName(), pageWidth / 2, 16, { align: 'center' });
     doc.setFontSize(7.5);
     doc.text(
       `Dicetak: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · Total ${families.length} Keluarga`,
@@ -451,13 +452,13 @@ function generateFamilyDirectoryPDF(families: Family[], members: Member[], secto
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Dokumen Internal ${churchName || 'GPIB Bahtera Kasih'}`, 14, pageHeight - 7.5);
+    doc.text(`Dokumen Internal ${churchName || defaultChurchName()}`, 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  doc.save(`Direktori-Keluarga-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.pdf`);
+  doc.save(`Direktori-Keluarga-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.pdf`);
 }
 
 // ── GABUNGKAN DUA KELUARGA (deteksi/atasi duplikat data keluarga) ─────────────
@@ -1190,7 +1191,7 @@ export function FamilyDatabase() {
             </div>
             Data Keluarga Jemaat
           </h1>
-          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || 'GPIB Bahtera Kasih'} · {stats.total} keluarga terdaftar</p>
+          <p style={{fontSize:'13px',color:'#64748b',marginTop:'2px'}}>{churchName || defaultChurchName()} · {stats.total} keluarga terdaftar</p>
         </div>
         <div className="flex gap-2">
           {currentUser?.role === 'Admin' && (

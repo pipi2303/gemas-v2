@@ -17,8 +17,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'screenshots/*.png'],
       manifest: {
-        name: 'GPIB Bahtera Kasih - GEMAS',
-        short_name: 'Bahtera Kasih',
+        // Nama di bawah ini hanya cadangan build: server menimpanya dengan identitas
+        // gereja saat menyajikan manifest (server/lib/branding.ts).
+        name: 'GEMAS',
+        short_name: 'GEMAS',
         description: 'GEMAS Gereja untuk manajemen data jemaat, pelayanan, dan administrasi gereja',
         theme_color: '#047857',
         background_color: '#ffffff',

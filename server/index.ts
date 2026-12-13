@@ -7,6 +7,9 @@ import { getJwtSecret } from './lib/jwt.js';
 import cron from 'node-cron';
 import { initSchema, getPool, getAll, upsert, isUsingInMemoryStore } from './lib/db.js';
 import { relExportRows } from './lib/jemaatStore.js';
+import { moduleExportRows } from './lib/modules.js';
+import { brandedManifest, brandedHtml, distFile } from './lib/branding.js';
+import { resolveChurchName } from './routes/modules.js';
 import { logger } from './lib/logger.js';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './app.js';
@@ -76,7 +79,7 @@ async function runBackup() {
     );
     // GEMAS v2: anggota/keluarga/sektor ada di tabel relasional (jemaat.*) --
     // ikut dimasukkan supaya isi file backup tetap sama seperti di v1.
-    if (!isUsingInMemoryStore()) result.rows.push(...await relExportRows(pool));
+    if (!isUsingInMemoryStore()) result.rows.push(...await relExportRows(pool), ...await moduleExportRows(pool));
 
     const grouped: Record<string, unknown[]> = {};
     for (const row of result.rows) {
@@ -164,16 +167,29 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    // Manifest & index.html disajikan dengan nama gereja deployment ini (lihat
+    // server/lib/branding.ts), jadi express.static tidak boleh menyajikan
+    // index.html/manifest mentahnya.
+    const sendManifest = (kind: 'staff' | 'jemaat', rel: string[]) => async (_req: express.Request, res: express.Response) => {
+      res.type('application/manifest+json').setHeader('Cache-Control', 'no-cache');
+      res.send(brandedManifest(distFile(distPath, ...rel), kind, await resolveChurchName()));
+    };
+    const sendHtml = async (res: express.Response, kind: 'staff' | 'jemaat', rel: string[]) => {
+      res.type('html').setHeader('Cache-Control', 'no-cache');
+      res.send(brandedHtml(distFile(distPath, ...rel), kind, await resolveChurchName()));
+    };
+    app.get('/manifest.webmanifest', sendManifest('staff', ['manifest.webmanifest']));
+    app.get('/jemaat/manifest.webmanifest', sendManifest('jemaat', ['jemaat', 'manifest.webmanifest']));
+    app.use(express.static(distPath, { index: false }));
     // Aplikasi jemaat (build terpisah di dist/jemaat, lihat vite.jemaat.config.ts):
     // path apa pun di bawah /jemaat/ yang bukan file -> index.html aplikasi jemaat.
     app.use('/jemaat', (req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') { next(); return; }
       if (path.extname(req.path)) { res.status(404).end(); return; } // file yang tidak ada
-      res.sendFile(path.join(distPath, 'jemaat', 'index.html'));
+      void sendHtml(res, 'jemaat', ['jemaat', 'index.html']);
     });
     app.get('*all', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      void sendHtml(res, 'staff', ['index.html']);
     });
   }
 

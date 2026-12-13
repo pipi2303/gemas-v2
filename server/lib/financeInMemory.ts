@@ -9,7 +9,9 @@
 // serta mengeksekusi query SQL dengan join & agregasi debit/kredit.
 // ============================================================
 
-export const FINANCE_ORG = 'gpib-bahtera-kasih';
+import { financeOrgId } from './churchConfig.js';
+/** Kunci organization_id finance.* -- lihat server/lib/churchConfig.ts (BUKAN nama tampilan). */
+export const FINANCE_ORG = financeOrgId();
 
 interface TableStore {
   [id: string]: any;

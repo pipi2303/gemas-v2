@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import crypto from 'crypto';
 import { getAllCollectionCounts, truncateAll, getPool, isUsingInMemoryStore } from '../lib/db.js';
 import { isRelationalCollection, relExportRows, relUpsert, relDeleteAll } from '../lib/jemaatStore.js';
+import { moduleExportRows, isModuleBackupCollection, moduleRestoreRow, MODULE_BACKUP_PREFIX } from '../lib/modules.js';
 import { isLegacyFinanceCollection } from '../lib/legacyFinance.js';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { logger } from '../lib/logger.js';
@@ -66,6 +67,8 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
     );
     // GEMAS v2: anggota/keluarga/sektor dari tabel relasional jemaat.*.
     if (!isUsingInMemoryStore()) result.rows.push(...await relExportRows(getPool()));
+    // Tabel modul (modules/<id>/server.ts backupTables) sebagai koleksi `mod:<schema.table>`.
+    if (!isUsingInMemoryStore()) result.rows.push(...await moduleExportRows(getPool()));
 
     const grouped: Record<string, unknown[]> = {};
     for (const row of result.rows) {
@@ -185,7 +188,10 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
   // Koleksi keuangan klasik yang sudah dipensiunkan (server/lib/legacyFinance.ts)
   // dilewati: backup lama boleh di-restore tanpa menghidupkan lagi data itu.
   const skippedLegacy = Object.keys(data).filter(c => isLegacyFinanceCollection(c));
-  const collections = Object.keys(data).filter(c => !PROTECTED.includes(c) && !isLegacyFinanceCollection(c));
+  // Koleksi `mod:*` yang bukan milik modul terpasang (mis. modul sudah dihapus
+  // dari kode) dilewati, bukan ditulis ke gemas_store.
+  const skippedModules = Object.keys(data).filter(c => c.startsWith(MODULE_BACKUP_PREFIX) && (isUsingInMemoryStore() || !isModuleBackupCollection(c)));
+  const collections = Object.keys(data).filter(c => !PROTECTED.includes(c) && !isLegacyFinanceCollection(c) && !skippedModules.includes(c));
 
   // ATOMICITY FIX -- sebelumnya tiap query pakai getPool().query() langsung
   // (pool, bukan satu koneksi tetap), jadi BEGIN/DELETE/INSERT.../COMMIT bisa
@@ -207,6 +213,7 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
     if (clearFirst) {
       for (const col of collections) {
         if (relational(col)) { await relDeleteAll(client, col); continue; }
+        if (isModuleBackupCollection(col)) { await client.query(`DELETE FROM ${col.slice(MODULE_BACKUP_PREFIX.length)}`); continue; }
         await client.query('DELETE FROM gemas_store WHERE collection = $1', [col]);
       }
     }
@@ -216,6 +223,7 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       for (const item of items) {
         if (!item.id) continue;
         if (relational(col)) { await relUpsert(client, col, item.id, item); restored++; continue; }
+        if (isModuleBackupCollection(col)) { await moduleRestoreRow(client, col, item); restored++; continue; }
         await client.query(
           `INSERT INTO gemas_store (collection, id, data, updated_at)
            VALUES ($1, $2, $3, NOW())
@@ -263,6 +271,7 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
       ok: true, restored, collections: collections.length,
       financeRestored, financeTables: financeTableCount,
       skippedLegacyCollections: skippedLegacy,
+      skippedModuleCollections: skippedModules,
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

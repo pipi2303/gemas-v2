@@ -1,5 +1,7 @@
 /* Aplikasi jemaat: Tailwind hanya memindai folder ini supaya CSS-nya kecil. */
 @import "tailwindcss" source("./");
+/* Kartu modul untuk aplikasi jemaat (modules/<id>/jemaat.tsx). */
+@source "../../modules/**/jemaat.tsx";
 
 @theme {
   --color-navy-50: #f5f7f9;

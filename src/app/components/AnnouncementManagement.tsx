@@ -10,6 +10,7 @@ import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // Master Data 'prioritas_pengumuman' selalu diseed dengan value 'normal'/'important'/'urgent',
 // TAPI mengedit label item Master Data di menu admin ikut menimpa value-nya (value = label).
@@ -17,7 +18,6 @@ import autoTable from 'jspdf-autotable';
 // teks Indonesia ('Mendesak', dst) dan perbandingan literal di bawah tidak akan cocok lagi.
 // Fungsi ini menambah jalur cadangan lewat kata kunci supaya badge & warna tidak diam-diam
 // berhenti muncul kalau itu terjadi.
-const FALLBACK = 'GPIB Bahtera Kasih';
 
 function priorityRank(priority: string): 'urgent' | 'important' | 'normal' {
   const p = (priority || '').toLowerCase();
@@ -187,7 +187,7 @@ export function AnnouncementManagement() {
       doc.text('DAFTAR WARTA & PENGUMUMAN', pageWidth / 2, 9, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text(churchName || FALLBACK, pageWidth / 2, 15, { align: 'center' });
+      doc.text(churchName || defaultChurchName(), pageWidth / 2, 15, { align: 'center' });
       doc.setFontSize(7.5);
       doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}`, pageWidth / 2, 19.5, { align: 'center' });
     };
@@ -223,13 +223,13 @@ export function AnnouncementManagement() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(`Dokumen Internal ${churchName || FALLBACK}`, 12, pageHeight - 6);
+      doc.text(`Dokumen Internal ${churchName || defaultChurchName()}`, 12, pageHeight - 6);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
     }
 
     const now2 = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    doc.save(`Warta-Pengumuman-${(churchName || FALLBACK).replace(/\s+/g, '-')}-${pad(now2.getDate())}${pad(now2.getMonth()+1)}${now2.getFullYear()}.pdf`);
+    doc.save(`Warta-Pengumuman-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-${pad(now2.getDate())}${pad(now2.getMonth()+1)}${now2.getFullYear()}.pdf`);
   };
 
   return (

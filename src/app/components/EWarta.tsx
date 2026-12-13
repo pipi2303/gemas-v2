@@ -13,6 +13,7 @@ import { Warta, WorshipSchedule } from '../types';
 import { getOfficerNamesByKeyword } from '../lib/worshipOfficers';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const MONTHS_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -78,7 +79,7 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = [], church
   doc.text('WARTA JEMAAT', pageWidth / 2, 11, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
+  doc.text(churchName || defaultChurchName(), pageWidth / 2, 17, { align: 'center' });
   doc.setFontSize(8);
   doc.text(`Minggu ke-${warta.week} · ${MONTHS_ID[warta.month - 1]} ${warta.year}`, pageWidth / 2, 22.5, { align: 'center' });
 
@@ -186,11 +187,11 @@ function generateWartaPDF(warta: Warta, qrisCodes: EWartaQrisCode[] = [], church
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Dokumen Warta Jemaat ${churchName || 'GPIB Bahtera Kasih'}`, 14, pageHeight - 7.5);
+    doc.text(`Dokumen Warta Jemaat ${churchName || defaultChurchName()}`, 14, pageHeight - 7.5);
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
   }
 
-  doc.save(`Warta-${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '-')}-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
+  doc.save(`Warta-${(churchName || defaultChurchName()).replace(/\s+/g, '-')}-Minggu${warta.week}-${warta.month}-${warta.year}.pdf`);
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────

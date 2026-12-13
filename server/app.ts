@@ -22,7 +22,9 @@ import financeAssetIntegrationRoutes from './routes/financeAssetIntegration.js';
 import letterNumbersRoutes from './routes/letterNumbers.js';
 import outgoingLettersRoutes from './routes/outgoingLetters.js';
 import incomingLettersRoutes from './routes/incomingLetters.js';
-import v2PortalRoutes from './routes/v2Portal.js';
+import v2PortalRoutes, { requireJemaat } from './routes/v2Portal.js';
+import modulesRoutes, { configHandler } from './routes/modules.js';
+import { mountStaffModuleRoutes, mountJemaatModuleRoutes } from './lib/modules.js';
 import v2JemaatRoutes from './routes/v2Jemaat.js';
 
 /** Express app tanpa app.listen()/cron — dipakai baik oleh server lokal/VPS (server/index.ts) maupun serverless function Vercel (api/server.ts). */
@@ -172,6 +174,11 @@ export function createApp() {
   app.use('/api/incoming-letters', incomingLettersRoutes);
   // GEMAS v2: portal jemaat (login OTP) HARUS dipasang sebelum router pengurus
   // /api/v2, karena router pengurus memasang requireAuth untuk semua path-nya.
+  // Modul (modules/<id>/): konfigurasi publik, pengaturan Admin, rute tiap modul.
+  app.get('/api/config', configHandler);
+  app.use('/api/modules', modulesRoutes);
+  mountStaffModuleRoutes(app);
+  mountJemaatModuleRoutes(app, requireJemaat);
   app.use('/api/v2/jemaat', v2PortalRoutes);
   app.use('/api/v2', v2JemaatRoutes);
 

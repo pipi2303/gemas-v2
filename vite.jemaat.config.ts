@@ -31,9 +31,10 @@ export default defineConfig({
       injectRegister: false, // didaftarkan manual di src/jemaat/main.tsx
       manifest: {
         id: '/jemaat/',
-        name: 'Jemaat GPIB Bahtera Kasih',
-        short_name: 'Jemaat BK',
-        description: 'Data diri, keluarga, dan informasi untuk jemaat GPIB Bahtera Kasih',
+        // Cadangan build; server menimpanya dengan identitas gereja (server/lib/branding.ts).
+        name: 'Jemaat',
+        short_name: 'Jemaat',
+        description: 'Data diri, keluarga, dan informasi untuk jemaat',
         lang: 'id',
         theme_color: '#144f6b',
         background_color: '#faf9f7',
@@ -71,6 +72,6 @@ export default defineConfig({
   },
   server: {
     port: 5174,
-    proxy: { '/api': 'http://localhost:3000', '/icons': 'http://localhost:3000', '/logo-gpib.jpg': 'http://localhost:3000' },
+    proxy: { '/api': 'http://localhost:3000', '/icons': 'http://localhost:3000', '/logo-': 'http://localhost:3000' },
   },
 });

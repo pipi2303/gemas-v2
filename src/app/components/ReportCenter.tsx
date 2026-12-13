@@ -16,6 +16,7 @@ import {
   Settings2, Eye, RefreshCw, FileCheck, Layers, Building2,
   TrendingUp, Award, Clock, ArrowRight, BookOpen, AlertCircle
 } from 'lucide-react';
+import { defaultChurchName, jemaatNameOf } from '../../lib/appConfig';
 
 interface ReportModuleConfig {
   id: 'sensus' | 'keuangan' | 'inventaris' | 'sakramen' | 'peribadahan' | 'diakonia' | 'presensi';
@@ -105,7 +106,7 @@ export function ReportCenter() {
   const [reportTitle, setReportTitle] = useState<string>('LAPORAN KONSOLIDASI PELAYANAN & MANAJEMEN GEREJA');
   const [reportDocNo, setReportDocNo] = useState<string>(`GPIB-TRIN/LAP-KONS/${currentYear}/001`);
   const [customNotes, setCustomNotes] = useState<string>(
-    `Laporan konsolidasi ini disahkan oleh Majelis Jemaat ${churchName || 'GPIB Bahtera Kasih'} sebagai bahan evaluasi triwulan/tahunan serta pertanggungjawaban dalam Sidang Majelis Jemaat (SMJ).`
+    `Laporan konsolidasi ini disahkan oleh Majelis Jemaat ${churchName || defaultChurchName()} sebagai bahan evaluasi triwulan/tahunan serta pertanggungjawaban dalam Sidang Majelis Jemaat (SMJ).`
   );
 
   // Modules selection state
@@ -344,7 +345,7 @@ export function ReportCenter() {
 
         doc.setFontSize(14);
         doc.setTextColor(softGold[0], softGold[1], softGold[2]);
-        doc.text('JEMAAT "BAHTERA KASIH"', pageWidth / 2, 15, { align: 'center' });
+        doc.text(`JEMAAT "${jemaatNameOf(churchName || defaultChurchName()).toUpperCase()}"`, pageWidth / 2, 15, { align: 'center' });
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
@@ -793,7 +794,7 @@ export function ReportCenter() {
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
-        doc.text(`PELAKSANA HARIAN MAJELIS JEMAAT (PHMJ) ${(churchName || 'GPIB Bahtera Kasih').toUpperCase()}`, pageWidth / 2, y, { align: 'center' });
+        doc.text(`PELAKSANA HARIAN MAJELIS JEMAAT (PHMJ) ${(churchName || defaultChurchName()).toUpperCase()}`, pageWidth / 2, y, { align: 'center' });
         y += 6;
 
         const colWidth = (pageWidth - 28) / 3;
@@ -849,11 +850,11 @@ export function ReportCenter() {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(148, 163, 184);
-        doc.text(`Dokumen Resmi Internal ${churchName || 'GPIB Bahtera Kasih'} | Dicetak oleh: ${currentUser?.fullName || 'Administrator'} pada ${new Date().toLocaleString('id-ID')}`, 14, pageHeight - 7.5);
+        doc.text(`Dokumen Resmi Internal ${churchName || defaultChurchName()} | Dicetak oleh: ${currentUser?.fullName || 'Administrator'} pada ${new Date().toLocaleString('id-ID')}`, 14, pageHeight - 7.5);
         doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
       }
 
-      const fileName = `Laporan_Konsolidasi_${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '_')}_${selectedYear}_${selectedPeriod.toUpperCase()}.pdf`;
+      const fileName = `Laporan_Konsolidasi_${(churchName || defaultChurchName()).replace(/\s+/g, '_')}_${selectedYear}_${selectedPeriod.toUpperCase()}.pdf`;
       doc.save(fileName);
       toast.success(`Laporan konsolidasi berhasil dibuat (${fileName})`);
     } catch (err: any) {
@@ -917,7 +918,7 @@ export function ReportCenter() {
 
       const ringkasan: any[][] = [
         [reportTitle],
-        [`${churchName || 'GPIB Bahtera Kasih'} | Periode: ${selectedYear} (${selectedPeriod.toUpperCase()}) | Cakupan: ${sectorLabel}`],
+        [`${churchName || defaultChurchName()} | Periode: ${selectedYear} (${selectedPeriod.toUpperCase()}) | Cakupan: ${sectorLabel}`],
         [`No. Dokumen: ${reportDocNo} | Dicetak: ${signDate}`],
         [],
         ['Indikator Kunci', 'Nilai / Status'],
@@ -1049,7 +1050,7 @@ export function ReportCenter() {
 
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
-      const filename = `Laporan_Konsolidasi_${(churchName || 'GPIB Bahtera Kasih').replace(/\s+/g, '_')}_${selectedYear}_${selectedPeriod.toUpperCase()}_${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.xlsx`;
+      const filename = `Laporan_Konsolidasi_${(churchName || defaultChurchName()).replace(/\s+/g, '_')}_${selectedYear}_${selectedPeriod.toUpperCase()}_${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}.xlsx`;
       XLSX.writeFile(wb, filename);
       toast.success(`Laporan konsolidasi berhasil diekspor ke Excel (${filename})`);
     } catch (err: any) {
@@ -1437,7 +1438,7 @@ export function ReportCenter() {
                 {reportTitle}
               </h2>
               <p className="text-xs text-slate-500">
-                GEREJA PROTESTAN DI INDONESIA BAGIAN BARAT (GPIB) JEMAAT "BAHTERA KASIH" | PERIODE: {selectedYear} ({selectedPeriod.toUpperCase()})
+                GEREJA PROTESTAN DI INDONESIA BAGIAN BARAT (GPIB) JEMAAT "{jemaatNameOf(churchName || defaultChurchName()).toUpperCase()}" | PERIODE: {selectedYear} ({selectedPeriod.toUpperCase()})
               </p>
             </div>
 
@@ -1499,7 +1500,7 @@ export function ReportCenter() {
                     <p className="text-xs text-slate-600 dark:text-slate-300">Ketua Majelis Jemaat,</p>
                     <div>
                       <p className="text-xs font-bold text-slate-800 dark:text-slate-100 underline">{kmjName}</p>
-                      <p className="text-[10px] text-slate-400">KMJ {churchName || 'GPIB Bahtera Kasih'}</p>
+                      <p className="text-[10px] text-slate-400">KMJ {churchName || defaultChurchName()}</p>
                     </div>
                   </div>
                   <div className="space-y-12">

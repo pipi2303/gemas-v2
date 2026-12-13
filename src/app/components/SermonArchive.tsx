@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Resource } from '../types';
 import { BookOpen, Search, Play, Pause, Download, User, Volume2, Sparkles, StopCircle, RefreshCw, Calendar, MapPin, AlertTriangle, FileDown } from 'lucide-react';
 import { jsPDF } from 'jspdf';
+import { defaultChurchName } from '../../lib/appConfig';
 
 export function SermonArchive() {
   const { resources, updateResource, worshipSchedules, can, churchName } = useApp();
@@ -153,7 +154,7 @@ export function SermonArchive() {
     doc.text('ARSIP KHOTBAH & RENUNGAN', pageWidth / 2, 11, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text(churchName || 'GPIB Bahtera Kasih', pageWidth / 2, 17, { align: 'center' });
+    doc.text(churchName || defaultChurchName(), pageWidth / 2, 17, { align: 'center' });
     doc.setFontSize(8);
     doc.text(formatDate(selected.publishedDate), pageWidth / 2, 22.5, { align: 'center' });
 
@@ -192,7 +193,7 @@ export function SermonArchive() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(`Dokumen Internal ${churchName || 'GPIB Bahtera Kasih'}`, 14, pageHeight - 7.5);
+      doc.text(`Dokumen Internal ${churchName || defaultChurchName()}`, 14, pageHeight - 7.5);
       doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, { align: 'right' });
     }
 

@@ -40,7 +40,17 @@ services:
       FONNTE_TOKEN: ${FONNTE_TOKEN:-}
       OTP_WEBHOOK_URL: ${OTP_WEBHOOK_URL:-}
       OTP_WEBHOOK_SECRET: ${OTP_WEBHOOK_SECRET:-}
+      # Identitas gereja deployment ini (server/lib/churchConfig.ts). Satu image
+      # untuk banyak gereja: yang membedakan hanya env ini.
+      CHURCH_SLUG: ${CHURCH_SLUG:-gemas}
       CHURCH_NAME: ${CHURCH_NAME:-GEMAS}
+      CHURCH_SHORT_NAME: ${CHURCH_SHORT_NAME:-}
+      CHURCH_LOGO_URL: ${CHURCH_LOGO_URL:-}
+      # Kunci organisasi skema finance.* -- JANGAN diubah di database yang sudah
+      # berisi transaksi (default 'gpib-bahtera-kasih' dipakai BK & Trinitas).
+      FINANCE_ORG_ID: ${FINANCE_ORG_ID:-}
+      # Sakelar darurat: id modul dipisah koma, dimatikan apa pun pilihan Admin.
+      MODULES_FORCE_OFF: ${MODULES_FORCE_OFF:-}
     volumes:
       - gemas_v2_backups:/app/backups
     networks:

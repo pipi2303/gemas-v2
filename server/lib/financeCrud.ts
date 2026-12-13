@@ -18,6 +18,7 @@
 // perlu memblokir mode in-memory untuk endpoint tertentu.
 // ============================================================
 
+import { financeOrgId } from './churchConfig.js';
 import { Router, Response, NextFunction } from 'express';
 import { getPool } from './db.js';
 import { isUsingInMemoryStore } from './db.js';
@@ -29,7 +30,8 @@ import { requireFinancePermission as requireFinancePermissionBase } from '../mid
 const requireFinancePermission = (action?: string) => requireFinancePermissionBase(action, 'finance-master-data');
 import { logger } from './logger.js';
 
-export const FINANCE_ORG = 'gpib-bahtera-kasih';
+/** Kunci organization_id finance.* -- lihat server/lib/churchConfig.ts (BUKAN nama tampilan). */
+export const FINANCE_ORG = financeOrgId();
 
 export function requireRealDb(req: AuthRequest, res: Response, next: NextFunction) {
   // No-op saat ini: dual-mode (Postgres asli maupun fallback In-Memory engine)

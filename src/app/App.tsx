@@ -6,6 +6,9 @@ import { Dashboard } from './components/Dashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TooltipRoot } from './components/ui/tooltip';
 import { PAGE_MODULE } from '../lib/permissions';
+// Registri modul v2 (modules/<id>/): mendaftarkan izin halaman modul saat diimpor.
+import { findClientModuleByPage } from '../../modules/registry.client';
+import { isModuleEnabled, useAppConfig } from '../lib/appConfig';
 // PWA IMPORTS
 import { PWAInstallPrompt, PWAStatusIndicator } from './components/PWAInstallPrompt';
 import { Toaster } from 'sonner';
@@ -21,6 +24,7 @@ import { Toaster } from 'sonner';
 // modul itu saja.
 const MinistryManagement = React.lazy(() => import('./components/MinistryManagement').then(m => ({ default: m.MinistryManagement })));
 const EventCalendar = React.lazy(() => import('./components/EventCalendar').then(m => ({ default: m.EventCalendar })));
+const ModuleManagement = React.lazy(() => import('./components/ModuleManagement'));
 const PrayerRequests = React.lazy(() => import('./components/PrayerRequests').then(m => ({ default: m.PrayerRequests })));
 const UserManagement = React.lazy(() => import('./components/UserManagement').then(m => ({ default: m.UserManagement })));
 const ActivityLog = React.lazy(() => import('./components/ActivityLog').then(m => ({ default: m.ActivityLog })));
@@ -224,9 +228,15 @@ function AppContent() {
         return <IncomingLetters />;
       case 'letter-settings':
         return <LetterSettings />;
+      case 'modules':
+        return <ModuleManagement />;
 
-      default:
+      default: {
+        // Halaman modul v2 (id 'm-...'), hanya bila modulnya menyala.
+        const mod = findClientModuleByPage(currentPage);
+        if (mod && isModuleEnabled(mod.meta.id)) return <mod.Page />;
         return <Dashboard />;
+      }
     }
   };
 

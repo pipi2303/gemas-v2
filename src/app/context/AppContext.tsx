@@ -20,6 +20,7 @@ import { getDomainForEntityType, getAuditSeverity } from '../lib/auditUtils';
 import { createCrud, CrudOptions } from './crudFactory';
 import { DEFAULT_SEED_AUDIT_LOGS } from '../data/seedAuditLogs';
 import { DEFAULT_OFFICER_CATEGORIES, officerRecordToArray } from '../lib/worshipOfficers';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // Defense-in-depth (produksi trinitas.raksadigital.com, 2026-09-20): paksa hasil
 // fetch koleksi supaya SELALU array asli, apapun yang dikembalikan API. Ini lapisan
@@ -507,7 +508,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     const demoLivestreams: LivestreamLink[] = demoWorshipSchedules.map((schedule, i) => ({
       id: `demo-live-0${i + 1}`, scheduleId: schedule.id, title: `Live ${schedule.title}`, date: schedule.date, time: schedule.time,
-      platform: i % 2 === 0 ? 'YouTube' : 'Zoom', url: i % 2 === 0 ? 'https://youtube.com/@gpibbahterakasih' : 'https://zoom.us/j/demo-gemas',
+      platform: i % 2 === 0 ? 'YouTube' : 'Zoom', url: i % 2 === 0 ? 'https://youtube.com/@gemas-demo' : 'https://zoom.us/j/demo-gemas',
       isActive: true, views: 100 + i * 27,
     }));
     const demoReminders: ReminderSetting[] = demoWorshipSchedules.map((schedule, i) => ({
@@ -1073,7 +1074,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Tipe Nyanyian Ibadah
     ...['opening','offering','communion','closing'].map((v,i)=>{ const labels:Record<string,string>={opening:'Pembukaan',offering:'Persembahan',communion:'Komuni',closing:'Penutup'}; return { category:'tipe_nyanyian_ibadah' as MasterDataCategory, value:v, label:labels[v], isActive:true, order:i+1 }; }),
     // Tempat Sakramen
-    ...['GPIB Bahtera Kasih','Aula Utama','Ruang Ibadah','Lainnya'].map((v,i)=>({ category:'tempat_sakramen' as MasterDataCategory, value:v, label:v, isActive:true, order:i+1 })),
+    ...[defaultChurchName(),'Aula Utama','Ruang Ibadah','Lainnya'].map((v,i)=>({ category:'tempat_sakramen' as MasterDataCategory, value:v, label:v, isActive:true, order:i+1 })),
     // Prioritas Pengumuman
     ...['normal','important','urgent'].map((v,i)=>{ const labels:Record<string,string>={normal:'Normal',important:'Penting',urgent:'Mendesak'}; return { category:'prioritas_pengumuman' as MasterDataCategory, value:v, label:labels[v], isActive:true, order:i+1 }; }),
     // Status Peminjaman Ruangan

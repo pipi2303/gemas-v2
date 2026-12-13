@@ -375,6 +375,9 @@ export async function initSchema() {
   const filled = await backfillPhoneNorm(p);
   if (filled > 0) console.log(`[DB] phone_norm diisi untuk ${filled} anggota`);
   await p.query(JEMAAT_AUTH_SCHEMA_SQL);
+  // Tabel modul (modules/<id>/server.ts) -- dibuat walau modulnya mati.
+  const { initModuleSchemas } = await import('./modules.js');
+  await initModuleSchemas();
 }
 
 // Koleksi jemaat (members/families/sectors) disimpan di tabel relasional saat

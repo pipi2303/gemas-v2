@@ -29,6 +29,7 @@ import type {
   MemberNumberingSettings,
 } from '../types';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const formatRp = (n: number) =>
@@ -617,7 +618,7 @@ export function AssetManagement() {
     const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
     doc.setFontSize(14);
     doc.setFont('helvetica','bold');
-    doc.text(`${(churchName || 'GPIB Bahtera Kasih').toUpperCase()} – DAFTAR ASET GEREJA`, 14, 14);
+    doc.text(`${(churchName || defaultChurchName()).toUpperCase()} – DAFTAR ASET GEREJA`, 14, 14);
     doc.setFontSize(9);
     doc.setFont('helvetica','normal');
     doc.text(`Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})} | Total: ${assets.length} aset | Nilai Buku: ${compactRp(totalBookValue)}`, 14, 21);

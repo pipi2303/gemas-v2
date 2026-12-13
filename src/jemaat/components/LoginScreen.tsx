@@ -2,10 +2,12 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MessageCircle, Phone } from 'lucide-react';
 import { api, ApiError } from '../api';
 import { bersihkanNomor, nomorTerlihatValid } from '../lib';
+import { useAppConfig, jemaatNameOf } from '../../lib/appConfig';
 
 type Step = { kind: 'phone' } | { kind: 'code'; masked: string; minutes: number };
 
 export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
+  const { church } = useAppConfig();
   const [step, setStep] = useState<Step>({ kind: 'phone' });
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -61,8 +63,8 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) 
     <div className="flex flex-1 flex-col">
       <header className="bg-navy-600 px-6 pb-10 pt-12 text-white">
         <div className="safe-top" />
-        <img src="/logo-gpib.jpg" alt="" className="mb-5 h-14 w-14 rounded-2xl bg-white object-contain p-1" />
-        <h1 className="text-2xl font-semibold leading-tight">Selamat datang,<br />Jemaat Bahtera Kasih</h1>
+        <img src={church.logoUrl} alt="" className="mb-5 h-14 w-14 rounded-2xl bg-white object-contain p-1" />
+        <h1 className="text-2xl font-semibold leading-tight">Selamat datang,<br />Jemaat {jemaatNameOf(church.name)}</h1>
         <p className="mt-2 text-sm text-navy-200">Masuk dengan nomor HP yang terdaftar di sekretariat gereja.</p>
       </header>
 

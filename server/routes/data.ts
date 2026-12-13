@@ -53,6 +53,8 @@ const ADMIN_WRITE = new Set(['users', 'letterNumberCounters', 'customRoles', 'rb
 // + dihapus lewat scripts/archive-legacy-finance.mjs. Penolakan tulis tetap ada
 // sebagai pengaman supaya klien lama tidak menghidupkan koleksi ini lagi.
 function blockDormantFinanceWrite(collection: string): string | null {
+  // GEMAS v2: sakelar modul hanya lewat PUT /api/modules/:id (cek prasyarat + audit).
+  if (collection === 'moduleFlags') return 'Sakelar modul diatur lewat Admin Sistem -> Modul & Fitur.';
   if (!isLegacyFinanceCollection(collection)) return null;
   return 'Modul Keuangan & Persembahan klasik sudah tidak aktif -- gunakan Finance Add-on (menu Finance) untuk transaksi keuangan.';
 }

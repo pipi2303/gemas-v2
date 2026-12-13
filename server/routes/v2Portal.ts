@@ -70,7 +70,7 @@ function extractToken(req: Request): string | null {
   return null;
 }
 
-async function requireJemaat(req: PortalRequest, res: Response, next: NextFunction) {
+export async function requireJemaat(req: PortalRequest, res: Response, next: NextFunction) {
   const token = extractToken(req);
   if (!token) { res.status(401).json({ error: 'Silakan masuk terlebih dahulu.', code: 'SESSION_INVALID' }); return; }
   try {

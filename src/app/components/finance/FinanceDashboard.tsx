@@ -51,6 +51,7 @@ import {
 import { FinancePageHeader } from './FinancePageHeader';
 import { formatRp } from '../../utils/format';
 import { LVBody, LVRow, LVTable } from '../ui/list-view';
+import { defaultChurchName } from '../../../lib/appConfig';
 
 function formatRpShort(n: unknown) {
   const v = Number(n ?? 0);
@@ -1017,7 +1018,7 @@ export function FinanceDashboard({ onNavigate }: { onNavigate?: (page: string) =
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
                 <h3 className="text-base font-bold text-slate-900 mb-1">Audit Trail &amp; Status Antrian Transaksi</h3>
                 <p className="text-xs text-slate-500 mb-6">
-                  Distribusi siklus voucher transaksi keuangan {churchName || 'GPIB Bahtera Kasih'} berdasarkan tahapan otorisasi.
+                  Distribusi siklus voucher transaksi keuangan {churchName || defaultChurchName()} berdasarkan tahapan otorisasi.
                 </p>
 
                 {/* Workflow Pipeline Stepper */}

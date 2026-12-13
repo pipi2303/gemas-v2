@@ -8,6 +8,7 @@ import {
   isPWA,
   setupInstallPrompt
 } from '../utils/pwaUtils';
+import { defaultChurchName } from '../../lib/appConfig';
 
 export function PWAInstallPrompt() {
   const { churchName } = useApp();
@@ -76,7 +77,7 @@ export function PWAInstallPrompt() {
               Install Aplikasi
             </h3>
             <p className="text-sm text-gray-600">
-              Install {churchName || 'GPIB Bahtera Kasih'} di perangkat Anda untuk akses yang lebih cepat dan mudah.
+              Install {churchName || defaultChurchName()} di perangkat Anda untuk akses yang lebih cepat dan mudah.
             </p>
           </div>
         </div>

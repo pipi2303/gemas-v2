@@ -15,6 +15,7 @@ import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
 import { api } from '../../lib/apiClient';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
+import { defaultChurchName } from '../../lib/appConfig';
 
 // -- Setor ke Buku Besar (jembatan ke Finance Add-on) -------------------------
 // Bukan bagian dari alur CRUD offerings biasa (yang lewat AppContext/collection
@@ -437,7 +438,7 @@ export function OfferingsQRIS() {
     table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ddd;padding:6px 10px;text-align:left}
     th{background:#144f6b;color:#FFEFB2}tr:nth-child(even){background:#f8fafc}
     .total{font-weight:bold;background:#f0f7fb}.right{text-align:right}</style></head><body>
-    <h2>${(churchName || 'GPIB Bahtera Kasih').toUpperCase()} – Laporan Persembahan ${filterYear}</h2>
+    <h2>${(churchName || defaultChurchName()).toUpperCase()} – Laporan Persembahan ${filterYear}</h2>
     <p>Total: <strong>${formatRp(stats.totalYear)}</strong> (${offerings.filter(o=>new Date(o.date).getFullYear()===filterYear).length} transaksi) · Dicetak: ${now.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</p>
     <table><tr><th>Tanggal</th><th>Jenis</th><th>Metode</th><th>Donatur</th><th class="right">Jumlah</th></tr>
     ${filtered.map(o=>`<tr><td>${new Date(o.date).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}</td><td>${o.type}</td><td>${o.paymentMethod}</td><td>${o.donorName||members.find(m=>m.id===o.memberId)?.fullName||'–'}</td><td class="right">${formatRp(o.amount)}</td></tr>`).join('')}
@@ -1154,7 +1155,7 @@ export function OfferingsQRIS() {
           <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
             <div>
               <p style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: '18px', color: 'white' }}>Kode QRIS Persembahan</p>
-              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · {churchName || 'GPIB Bahtera Kasih'}</p>
+              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>Pindai untuk memberi persembahan · {churchName || defaultChurchName()}</p>
             </div>
             <button onClick={() => setShowKiosk(false)} className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors" data-tooltip="Tutup (Esc)">
               <X className="w-5 h-5 text-white" />

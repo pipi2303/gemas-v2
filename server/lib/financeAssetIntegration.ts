@@ -56,10 +56,12 @@
 // untuk menyuntik jurnal palsu dengan nilai sembarang.
 // ============================================================
 
+import { financeOrgId } from './churchConfig.js';
 import { getAll, getOne, upsert } from './db.js';
 import { logger } from './logger.js';
 
-export const FINANCE_ORG = 'gpib-bahtera-kasih';
+/** Kunci organization_id finance.* -- lihat server/lib/churchConfig.ts (BUKAN nama tampilan). */
+export const FINANCE_ORG = financeOrgId();
 
 /**
  * Tanggal kalender HARI INI menurut Asia/Jakarta ('YYYY-MM-DD'), terlepas dari TZ

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Cake, ChevronDown, Home, LogOut, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
 import { formatTanggal, hariMenujuUlangTahun, hitungUsia, labelUlangTahun } from '../lib';
 import { Avatar, Badge, Card, Row, Spinner } from './ui';
+import { useAppConfig } from '../../lib/appConfig';
+import { JEMAAT_WIDGETS } from '../../../modules/registry.jemaat';
 
 type Tab = 'beranda' | 'keluarga' | 'profil';
 
@@ -14,6 +16,7 @@ interface Props {
 }
 
 export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpired }: Props) {
+  const { modules } = useAppConfig();
   const [tab, setTab] = useState<Tab>('beranda');
   const [family, setFamily] = useState<FamilyResponse | null>(null);
   const [familyError, setFamilyError] = useState<string | null>(null);
@@ -152,6 +155,11 @@ export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpire
                 ))}
               </ul>
             </Card>
+
+            {/* Kartu dari modul v2 yang menyala (modules/<id>/jemaat.tsx). */}
+            {JEMAAT_WIDGETS.filter(w => modules.includes(w.meta.id)).map(({ meta, Widget }) => (
+              <Suspense key={meta.id} fallback={null}><Widget /></Suspense>
+            ))}
           </>
         )}
 

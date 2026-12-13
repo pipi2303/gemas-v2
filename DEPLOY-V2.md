@@ -88,9 +88,46 @@ data diri & kontak (baca saja), pindah antar anggota untuk HP keluarga, keluar.
 Pengembangan lokal: `npm run dev` (API, port 3000) lalu `npm run dev:jemaat` (port 5174,
 proxy `/api` ke 3000). Pakai `OTP_PROVIDER=console`: kode muncul di log server.
 
+## Satu image untuk banyak gereja (Fase 0)
+
+Tiga lapis pengaturan:
+
+| Lapis | Tempat | Diubah oleh |
+|---|---|---|
+| Identitas deployment: `CHURCH_SLUG`, `CHURCH_NAME`, `CHURCH_SHORT_NAME`, `CHURCH_LOGO_URL`, `FINANCE_ORG_ID` | GitHub Secrets `STACK_*` → env stack | Developer, saat stack dibuat |
+| Profil gereja: nama gereja, kop surat | Pengaturan Surat Menyurat (`orgLetterhead`) | Admin |
+| Sakelar modul | Admin Sistem → Modul & Fitur (`moduleFlags`) | Admin, tercatat di Log Aktivitas |
+
+- Nama tampil = Pengaturan Surat → Nama Gereja; kalau kosong, `CHURCH_NAME`.
+- Nama aplikasi di HP (manifest) dan judul tab disajikan server sesuai gereja.
+- **`FINANCE_ORG_ID` bukan nama tampilan** — kunci data keuangan. Biarkan kosong
+  (= `gpib-bahtera-kasih`) untuk BK dan Trinitas.
+- Sakelar darurat: secret `STACK_MODULES_FORCE_OFF=<id>,<id>`.
+- Membuat menu baru: lihat `modules/README.md`.
+
+Contoh secret untuk BK: `STACK_CHURCH_SLUG=gpib-bahtera-kasih`,
+`STACK_CHURCH_NAME=GPIB Bahtera Kasih`, `STACK_CHURCH_SHORT_NAME=Bahtera Kasih`,
+`STACK_CHURCH_LOGO_URL=/logo-gpib-bahtera-kasih.png`.
+
+## Jalan mundur cutover (v2 → v1)
+
+v2 memindahkan data jemaat ke tabel relasional saat pertama menyala. Sebelum
+mengembalikan image ke v1, data harus dikembalikan ke format v1:
+
+1. Backup (menu Backup & Restore).
+2. Di console container `gemas_v2`: `npx tsx scripts/rollback-jemaat-to-v1.ts`
+   (menampilkan rencana), lalu `npx tsx scripts/rollback-jemaat-to-v1.ts --confirm`.
+3. Ganti image stack ke v1 dan deploy.
+
+Data yang diinput selama memakai v2 ikut kembali; yang dihapus di v2 tidak hidup
+lagi. Sudah diuji bolak-balik v1 → v2 → v1 → v2 (`server/test/jemaatRollback.test.ts`).
+
 ## Rencana v2
 
 1. Data jemaat (anggota, keluarga, sektor) pindah dari `gemas_store` (JSON) ke
    tabel relasional, dengan skrip migrasi yang dilatih di staging — **selesai**.
 2. API `/api/v2` berpaginasi + login jemaat (OTP) — **selesai**; role baru menyusul.
 3. Aplikasi jemaat versi PWA — **Fase 1 selesai** (lihat di atas).
+4. Satu image untuk banyak gereja + registri modul + jalan mundur — **Fase 0 selesai**.
+5. Audit perbedaan Trinitas vs BK (105 file) → pengaturan / modul / bug.
+6. Latihan cutover BK di staging (maju & mundur), lalu cutover BK, lalu Trinitas.
