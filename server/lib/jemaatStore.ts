@@ -22,6 +22,8 @@
 // setelah data dibersihkan.
 // ============================================================
 
+import { normalizePhone } from './phone.js';
+
 type Queryable = { query: (sql: string, params?: any[]) => Promise<any> };
 
 export const RELATIONAL_COLLECTIONS = ['members', 'families', 'sectors'] as const;
@@ -84,6 +86,11 @@ CREATE INDEX IF NOT EXISTS idx_jemaat_members_name ON jemaat.members (lower(full
 CREATE INDEX IF NOT EXISTS idx_jemaat_members_phone ON jemaat.members (phone);
 CREATE INDEX IF NOT EXISTS idx_jemaat_members_birth_md
   ON jemaat.members (EXTRACT(MONTH FROM birth_date), EXTRACT(DAY FROM birth_date));
+
+-- v2 login jemaat: nomor HP baku (62xxxxxxxx) untuk pencocokan OTP. Diisi
+-- otomatis oleh deriveColumns(); baris lama diisi backfillPhoneNorm().
+ALTER TABLE jemaat.members ADD COLUMN IF NOT EXISTS phone_norm TEXT;
+CREATE INDEX IF NOT EXISTS idx_jemaat_members_phone_norm ON jemaat.members (phone_norm);
 `;
 
 // ── Turunan kolom terketik dari objek JSON ───────────────────────────────────
@@ -120,6 +127,7 @@ function deriveColumns(collection: RelationalCollection, d: any): Record<string,
       membership_status: str(d.membershipStatus),
       membership_type: str(d.membershipType),
       phone: str(d.phone),
+      phone_norm: normalizePhone(d.phone),
       email: str(d.email),
     };
   }
@@ -259,4 +267,19 @@ export async function jemaatIntegrityReport(db: Queryable) {
     membersWithInvalidBirthDate: await q(`SELECT id, full_name, data->>'birthDate' AS birth_date FROM jemaat.members
       WHERE birth_date IS NULL AND COALESCE(data->>'birthDate','') <> ''`),
   };
+}
+
+/** Isi phone_norm untuk baris yang ditulis sebelum kolom itu ada. Idempoten. */
+export async function backfillPhoneNorm(db: Queryable): Promise<number> {
+  const r = await db.query(
+    `SELECT id, phone FROM jemaat.members WHERE phone IS NOT NULL AND phone_norm IS NULL`
+  );
+  let n = 0;
+  for (const row of r.rows) {
+    const norm = normalizePhone(row.phone);
+    if (!norm) continue;
+    await db.query(`UPDATE jemaat.members SET phone_norm = $2 WHERE id = $1`, [row.id, norm]);
+    n++;
+  }
+  return n;
 }

@@ -48,5 +48,11 @@ export function signToken(payload: JWTPayload): string {
 }
 
 export function verifyToken(token: string): JWTPayload {
-  return jwt.verify(token, secret()) as JWTPayload;
+  const payload = jwt.verify(token, secret()) as JWTPayload & { aud?: unknown };
+  // GEMAS v2: token login jemaat (server/lib/jemaatAuth.ts) ditandatangani
+  // dengan secret yang sama tetapi ber-audience 'gemas-jemaat'. Token pengurus
+  // tidak pernah punya audience, jadi token apa pun yang punya audience
+  // ditolak di sini -- token jemaat tidak boleh membuka API pengurus.
+  if (payload.aud !== undefined) throw new Error('Token bukan token pengurus');
+  return payload;
 }

@@ -28,9 +28,56 @@ supaya staging tidak pernah menyentuh data production.
    BK, restore di staging), lalu **ganti/anonimkan** data sensitif bila staging
    dipakai orang di luar tim.
 
+## API v2 dan login jemaat (OTP)
+
+**API pengurus** (`/api/v2`, login pengurus + izin modul yang sama dengan v1;
+Ketua Sektor otomatis dibatasi ke sektor tugasnya):
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /api/v2/members` | `?page&pageSize(≤200)&q&sectorId&familyId&status&gender&birthMonth&sort=name\|memberNumber\|birthDate\|updatedAt&order=asc\|desc` |
+| `GET /api/v2/members/birthdays` | `?days(≤60)&from=YYYY-MM-DD&sectorId` — anggota aktif, urut terdekat |
+| `GET /api/v2/members/:id` | satu anggota |
+| `GET /api/v2/families` | `?page&pageSize&q&sectorId&sort=headName\|memberCount\|updatedAt` + `memberCount` |
+| `GET /api/v2/families/:id` | keluarga + daftar anggotanya |
+| `GET /api/v2/sectors` | sektor + jumlah keluarga, anggota, anggota aktif |
+| `POST /api/v2/jemaat-sessions/revoke` | `{phone}` — cabut semua sesi jemaat untuk nomor itu |
+
+Jawaban daftar: `{ data: [...], meta: { total, page, pageSize, totalPages } }`.
+
+**Portal jemaat** (`/api/v2/jemaat`, untuk PWA jemaat):
+
+| Endpoint | Keterangan |
+|---|---|
+| `POST /auth/request-otp` | `{phone}` — kirim kode 6 digit ke HP anggota aktif |
+| `POST /auth/verify-otp` | `{phone, code}` — sesi 30 hari (cookie httpOnly + `token`) |
+| `GET /me` | profil anggota aktif + daftar anggota yang memakai nomor yang sama |
+| `GET /me/family` | anggota keluarga (nama, peran, jenis kelamin, tgl lahir, status) |
+| `POST /me/switch` | `{memberId}` — pindah ke anggota lain yang memakai nomor yang sama |
+| `POST /auth/logout` | cabut sesi |
+
+Aturan: kode berlaku 5 menit, maksimal 5 kali salah, jeda kirim ulang 60 detik,
+maksimal 3 kode per nomor per 15 menit, plus batas per IP. Hanya anggota berstatus
+Aktif yang bisa masuk; akses hilang begitu status atau nomor HP-nya diubah pengurus.
+Token jemaat tidak bisa membuka API pengurus.
+
+**Menyalakan OTP** — isi GitHub Secrets (diteruskan ke stack oleh workflow deploy;
+env yang diisi manual di Portainer akan tertimpa saat redeploy):
+
+| Secret | Isi |
+|---|---|
+| `STACK_OTP_PROVIDER` | `console` (staging: kode ditulis ke log container), `fonnte`, atau `webhook`. Kosong = mati |
+| `STACK_OTP_ALLOW_CONSOLE` | `true` hanya kalau provider `console` dipakai di staging |
+| `STACK_FONNTE_TOKEN` | token perangkat Fonnte (WhatsApp) |
+| `STACK_OTP_WEBHOOK_URL` / `STACK_OTP_WEBHOOK_SECRET` | gateway WA/SMS lain; server POST `{phone, message}` |
+| `STACK_CHURCH_NAME` | nama di pesan OTP, mis. `GPIB Bahtera Kasih` |
+
+Nomor HP dicocokkan setelah dinormalisasi ke `62…` (kolom `jemaat.members.phone_norm`).
+Nomor yang tidak bisa dibaca (mis. `-`, `0`, telepon rumah) tidak bisa dipakai login.
+
 ## Rencana v2
 
 1. Data jemaat (anggota, keluarga, sektor) pindah dari `gemas_store` (JSON) ke
-   tabel relasional, dengan skrip migrasi yang dilatih di staging.
-2. API `/api/v2` berpaginasi + login jemaat (OTP) + role baru.
+   tabel relasional, dengan skrip migrasi yang dilatih di staging — **selesai**.
+2. API `/api/v2` berpaginasi + login jemaat (OTP) — **selesai**; role baru menyusul.
 3. Aplikasi jemaat versi PWA.

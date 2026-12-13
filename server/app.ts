@@ -22,6 +22,8 @@ import financeAssetIntegrationRoutes from './routes/financeAssetIntegration.js';
 import letterNumbersRoutes from './routes/letterNumbers.js';
 import outgoingLettersRoutes from './routes/outgoingLetters.js';
 import incomingLettersRoutes from './routes/incomingLetters.js';
+import v2PortalRoutes from './routes/v2Portal.js';
+import v2JemaatRoutes from './routes/v2Jemaat.js';
 
 /** Express app tanpa app.listen()/cron — dipakai baik oleh server lokal/VPS (server/index.ts) maupun serverless function Vercel (api/server.ts). */
 export function createApp() {
@@ -168,6 +170,10 @@ export function createApp() {
   app.use('/api/letters', letterNumbersRoutes);
   app.use('/api/outgoing-letters', outgoingLettersRoutes);
   app.use('/api/incoming-letters', incomingLettersRoutes);
+  // GEMAS v2: portal jemaat (login OTP) HARUS dipasang sebelum router pengurus
+  // /api/v2, karena router pengurus memasang requireAuth untuk semua path-nya.
+  app.use('/api/v2/jemaat', v2PortalRoutes);
+  app.use('/api/v2', v2JemaatRoutes);
 
   // Tangani seluruh request /api yang belum ter-handle agar tidak pernah jatuh ke Vite SPA index.html (<!doctype html>)
   app.use('/api', (req: Request, res: Response) => {

@@ -34,6 +34,13 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (min 32 chars)}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:?CLIENT_ORIGIN is required, e.g. https://v2-staging.example.com}
       NODE_ENV: production
+      # Login jemaat via OTP (server/lib/otpSender.ts). Kosong = portal jemaat mati.
+      OTP_PROVIDER: ${OTP_PROVIDER:-disabled}
+      OTP_ALLOW_CONSOLE: ${OTP_ALLOW_CONSOLE:-false}
+      FONNTE_TOKEN: ${FONNTE_TOKEN:-}
+      OTP_WEBHOOK_URL: ${OTP_WEBHOOK_URL:-}
+      OTP_WEBHOOK_SECRET: ${OTP_WEBHOOK_SECRET:-}
+      CHURCH_NAME: ${CHURCH_NAME:-GEMAS}
     volumes:
       - gemas_v2_backups:/app/backups
     networks:
