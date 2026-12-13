@@ -134,6 +134,12 @@ jobs:
           STACK_OTP_WEBHOOK_URL: ${{ secrets.STACK_OTP_WEBHOOK_URL }}
           STACK_OTP_WEBHOOK_SECRET: ${{ secrets.STACK_OTP_WEBHOOK_SECRET }}
           STACK_CHURCH_NAME: ${{ secrets.STACK_CHURCH_NAME }}
+          # Identitas gereja & modul (server/lib/churchConfig.ts, server/lib/modules.ts). Opsional.
+          STACK_CHURCH_SLUG: ${{ secrets.STACK_CHURCH_SLUG }}
+          STACK_CHURCH_SHORT_NAME: ${{ secrets.STACK_CHURCH_SHORT_NAME }}
+          STACK_CHURCH_LOGO_URL: ${{ secrets.STACK_CHURCH_LOGO_URL }}
+          STACK_FINANCE_ORG_ID: ${{ secrets.STACK_FINANCE_ORG_ID }}
+          STACK_MODULES_FORCE_OFF: ${{ secrets.STACK_MODULES_FORCE_OFF }}
           PORTAINER_ENDPOINT_ID: ${{ secrets.PORTAINER_ENDPOINT_ID }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
@@ -158,6 +164,11 @@ jobs:
             --arg otp_webhook_url "$STACK_OTP_WEBHOOK_URL" \
             --arg otp_webhook_secret "$STACK_OTP_WEBHOOK_SECRET" \
             --arg church_name "${STACK_CHURCH_NAME:-GEMAS}" \
+            --arg church_slug "${STACK_CHURCH_SLUG:-gemas}" \
+            --arg church_short_name "$STACK_CHURCH_SHORT_NAME" \
+            --arg church_logo_url "$STACK_CHURCH_LOGO_URL" \
+            --arg finance_org_id "$STACK_FINANCE_ORG_ID" \
+            --arg modules_force_off "$STACK_MODULES_FORCE_OFF" \
             '{
               pullImage: true,
               repositoryAuthentication: true,
@@ -175,7 +186,12 @@ jobs:
                 {name: "FONNTE_TOKEN", value: $fonnte_token},
                 {name: "OTP_WEBHOOK_URL", value: $otp_webhook_url},
                 {name: "OTP_WEBHOOK_SECRET", value: $otp_webhook_secret},
-                {name: "CHURCH_NAME", value: $church_name}
+                {name: "CHURCH_NAME", value: $church_name},
+                {name: "CHURCH_SLUG", value: $church_slug},
+                {name: "CHURCH_SHORT_NAME", value: $church_short_name},
+                {name: "CHURCH_LOGO_URL", value: $church_logo_url},
+                {name: "FINANCE_ORG_ID", value: $finance_org_id},
+                {name: "MODULES_FORCE_OFF", value: $modules_force_off}
               ]
             }' > /tmp/portainer_payload.json
 
