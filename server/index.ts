@@ -165,6 +165,13 @@ async function startServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
+    // Aplikasi jemaat (build terpisah di dist/jemaat, lihat vite.jemaat.config.ts):
+    // path apa pun di bawah /jemaat/ yang bukan file -> index.html aplikasi jemaat.
+    app.use('/jemaat', (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { next(); return; }
+      if (path.extname(req.path)) { res.status(404).end(); return; } // file yang tidak ada
+      res.sendFile(path.join(distPath, 'jemaat', 'index.html'));
+    });
     app.get('*all', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });

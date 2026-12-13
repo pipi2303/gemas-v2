@@ -73,6 +73,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        // Navigasi ke aplikasi jemaat (/jemaat/, punya service worker sendiri)
+        // dan ke API tidak boleh dijawab dengan index.html aplikasi pengurus.
+        navigateFallbackDenylist: [/^\/jemaat(\/|$)/, /^\/api\//],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6 MB limit (dinaikkan seiring pertumbuhan modul Finance Add-on — bundle utama sudah melewati 3 MB)
         runtimeCaching: [
           {

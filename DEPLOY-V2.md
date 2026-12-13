@@ -75,9 +75,22 @@ env yang diisi manual di Portainer akan tertimpa saat redeploy):
 Nomor HP dicocokkan setelah dinormalisasi ke `62…` (kolom `jemaat.members.phone_norm`).
 Nomor yang tidak bisa dibaca (mis. `-`, `0`, telepon rumah) tidak bisa dipakai login.
 
+## Aplikasi jemaat (PWA) — `/jemaat/`
+
+Build terpisah dari aplikasi pengurus (`vite.jemaat.config.ts` → `dist/jemaat`), sudah
+termasuk di `npm run build` dan Docker. Bundle ±60 KB gzip (aplikasi pengurus mem-precache
+±4,5 MB), manifest dan service worker sendiri (scope `/jemaat/`), jadi bisa dipasang ke
+layar utama HP sebagai aplikasi "Jemaat BK".
+
+Fase 1: masuk dengan OTP, kartu anggota, sakramen, ulang tahun keluarga, daftar keluarga,
+data diri & kontak (baca saja), pindah antar anggota untuk HP keluarga, keluar.
+
+Pengembangan lokal: `npm run dev` (API, port 3000) lalu `npm run dev:jemaat` (port 5174,
+proxy `/api` ke 3000). Pakai `OTP_PROVIDER=console`: kode muncul di log server.
+
 ## Rencana v2
 
 1. Data jemaat (anggota, keluarga, sektor) pindah dari `gemas_store` (JSON) ke
    tabel relasional, dengan skrip migrasi yang dilatih di staging — **selesai**.
 2. API `/api/v2` berpaginasi + login jemaat (OTP) — **selesai**; role baru menyusul.
-3. Aplikasi jemaat versi PWA.
+3. Aplikasi jemaat versi PWA — **Fase 1 selesai** (lihat di atas).

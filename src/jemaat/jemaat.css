@@ -1,0 +1,30 @@
+/* Aplikasi jemaat: Tailwind hanya memindai folder ini supaya CSS-nya kecil. */
+@import "tailwindcss" source("./");
+
+@theme {
+  --color-navy-50: #f5f7f9;
+  --color-navy-100: #e8ecf0;
+  --color-navy-200: #b8d5e8;
+  --color-navy-500: #3a7fa0;
+  --color-navy-600: #144f6b;
+  --color-navy-700: #10425a;
+  --color-navy-800: #0f2d41;
+  --color-cream-50: #faf9f7;
+  --color-cream-100: #f6f4f0;
+  --color-cream-300: #f0ede5;
+  --color-cream-500: #d6d0c0;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-cream-50);
+  color: #1f2933;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+/* Ruang untuk notch / home indicator di HP. .safe-top dipakai sebagai elemen
+   spacer sendiri supaya tidak menimpa padding (pt-*) elemen induknya. */
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
