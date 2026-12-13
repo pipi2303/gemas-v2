@@ -127,6 +127,13 @@ jobs:
           STACK_POSTGRES_PASSWORD: ${{ secrets.STACK_POSTGRES_PASSWORD }}
           STACK_JWT_SECRET: ${{ secrets.STACK_JWT_SECRET }}
           STACK_CLIENT_ORIGIN: ${{ secrets.STACK_CLIENT_ORIGIN }}
+          # Login jemaat via OTP. Semua opsional: kalau secret kosong, portal jemaat mati.
+          STACK_OTP_PROVIDER: ${{ secrets.STACK_OTP_PROVIDER }}
+          STACK_OTP_ALLOW_CONSOLE: ${{ secrets.STACK_OTP_ALLOW_CONSOLE }}
+          STACK_FONNTE_TOKEN: ${{ secrets.STACK_FONNTE_TOKEN }}
+          STACK_OTP_WEBHOOK_URL: ${{ secrets.STACK_OTP_WEBHOOK_URL }}
+          STACK_OTP_WEBHOOK_SECRET: ${{ secrets.STACK_OTP_WEBHOOK_SECRET }}
+          STACK_CHURCH_NAME: ${{ secrets.STACK_CHURCH_NAME }}
           PORTAINER_ENDPOINT_ID: ${{ secrets.PORTAINER_ENDPOINT_ID }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
@@ -145,6 +152,12 @@ jobs:
             --arg jwt_secret "$STACK_JWT_SECRET" \
             --arg client_origin "$STACK_CLIENT_ORIGIN" \
             --arg image_tag "$IMAGE_TAG" \
+            --arg otp_provider "${STACK_OTP_PROVIDER:-disabled}" \
+            --arg otp_allow_console "${STACK_OTP_ALLOW_CONSOLE:-false}" \
+            --arg fonnte_token "$STACK_FONNTE_TOKEN" \
+            --arg otp_webhook_url "$STACK_OTP_WEBHOOK_URL" \
+            --arg otp_webhook_secret "$STACK_OTP_WEBHOOK_SECRET" \
+            --arg church_name "${STACK_CHURCH_NAME:-GEMAS}" \
             '{
               pullImage: true,
               repositoryAuthentication: true,
@@ -156,7 +169,13 @@ jobs:
                 {name: "POSTGRES_PASSWORD", value: $postgres_password},
                 {name: "JWT_SECRET", value: $jwt_secret},
                 {name: "CLIENT_ORIGIN", value: $client_origin},
-                {name: "IMAGE_TAG", value: $image_tag}
+                {name: "IMAGE_TAG", value: $image_tag},
+                {name: "OTP_PROVIDER", value: $otp_provider},
+                {name: "OTP_ALLOW_CONSOLE", value: $otp_allow_console},
+                {name: "FONNTE_TOKEN", value: $fonnte_token},
+                {name: "OTP_WEBHOOK_URL", value: $otp_webhook_url},
+                {name: "OTP_WEBHOOK_SECRET", value: $otp_webhook_secret},
+                {name: "CHURCH_NAME", value: $church_name}
               ]
             }' > /tmp/portainer_payload.json
 
