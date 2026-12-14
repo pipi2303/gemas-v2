@@ -96,7 +96,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Selama stack staging belum disiapkan (secret Portainer kosong), deploy
+      # DILEWATI dengan pemberitahuan -- bukan gagal merah -- supaya kegagalan
+      # sungguhan (tes/build) tidak tenggelam di antara run merah yang wajar.
+      - name: Cek konfigurasi staging
+        id: cfg
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
+          PORTAINER_STACK_ID: ${{ secrets.PORTAINER_STACK_ID }}
+        run: |
+          if [ -n "$PORTAINER_URL" ] && [ -n "$PORTAINER_TOKEN" ] && [ -n "$PORTAINER_STACK_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy staging dilewati::Secret PORTAINER_URL / PORTAINER_TOKEN / PORTAINER_STACK_ID belum diisi. Image sudah di-push ke GHCR; isi secret tersebut untuk mengaktifkan deploy staging (lihat DEPLOY-V2.md)."
+          fi
+
       - name: Test Portainer authentication
+        if: steps.cfg.outputs.ready == 'true'
         env:
           PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
           PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
@@ -117,6 +135,7 @@ jobs:
           fi
 
       - name: Trigger Portainer redeploy
+        if: steps.cfg.outputs.ready == 'true'
         env:
           PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
           PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
@@ -225,6 +244,7 @@ jobs:
       # jadi di sini kita poll endpoint publik yang sama lewat STACK_CLIENT_ORIGIN
       # (secret yang sama dipakai utk CORS) sampai sehat atau timeout.
       - name: Wait for deployment health check
+        if: steps.cfg.outputs.ready == 'true'
         env:
           STACK_CLIENT_ORIGIN: ${{ secrets.STACK_CLIENT_ORIGIN }}
         run: |
