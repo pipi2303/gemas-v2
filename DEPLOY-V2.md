@@ -171,7 +171,7 @@ Trinitas tetap memakai compose dan nama volume masing-masing (`gemas_bk_*` di po
 
 1. Data jemaat (anggota, keluarga, sektor) pindah dari `gemas_store` (JSON) ke
    tabel relasional, dengan skrip migrasi yang dilatih di staging — **selesai**.
-2. API `/api/v2` berpaginasi + login jemaat (OTP email) — **selesai**; Database Warga & Data Keluarga sudah memakai API berhalaman.
+2. API `/api/v2` berpaginasi + login jemaat (OTP email) — **selesai**; Database Warga & Data Keluarga sudah memakai API berhalaman; role baru menyusul.
 3. Aplikasi jemaat versi PWA — **Fase 1 selesai** (lihat di atas).
 4. Satu image untuk banyak gereja + registri modul + jalan mundur — **Fase 0 selesai**.
 5. Audit perbedaan Trinitas vs BK (105 file) — **selesai** (tabel di atas).
