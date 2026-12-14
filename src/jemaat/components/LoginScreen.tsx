@@ -3,6 +3,7 @@ import { ArrowLeft, MessageCircle, Phone } from 'lucide-react';
 import { api, ApiError } from '../api';
 import { bersihkanNomor, nomorTerlihatValid } from '../lib';
 import { useAppConfig, jemaatNameOf } from '../../lib/appConfig';
+import PrivacyNotice from './PrivacyNotice';
 
 type Step = { kind: 'phone' } | { kind: 'code'; masked: string; minutes: number };
 
@@ -15,6 +16,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) 
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -98,6 +100,9 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) 
               Kode 6 digit dikirim lewat WhatsApp ke nomor ini. Nomor belum terdaftar atau sudah berganti?
               Hubungi sekretariat atau ketua sektor Anda.
             </p>
+            <button type="button" onClick={() => setShowPrivacy(true)} className="mt-3 text-xs font-medium text-navy-600 underline underline-offset-2">
+              Pemberitahuan privasi
+            </button>
           </form>
         ) : (
           <div>
@@ -141,6 +146,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) 
           </div>
         )}
       </main>
+      {showPrivacy && <PrivacyNotice onClose={() => setShowPrivacy(false)} />}
     </div>
   );
 }

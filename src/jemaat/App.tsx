@@ -3,11 +3,12 @@ import { api, ApiError, MeResponse } from './api';
 import LoginScreen from './components/LoginScreen';
 import HomeScreen from './components/HomeScreen';
 import { Spinner, OfflineBanner } from './components/ui';
+import { saveCache, loadCache, clearCache } from './offlineCache';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'login' }
-  | { kind: 'ready'; me: MeResponse }
+  | { kind: 'ready'; me: MeResponse; offlineSince?: string }
   | { kind: 'error'; message: string };
 
 export default function App() {
@@ -16,9 +17,18 @@ export default function App() {
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
     try {
-      setState({ kind: 'ready', me: await api.me() });
+      const me = await api.me();
+      saveCache('me', me);
+      setState({ kind: 'ready', me });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setState({ kind: 'login' });
+      if (err instanceof ApiError && err.status === 401) {
+        clearCache(); // sesi berakhir: salinan data di perangkat ikut dihapus
+        setState({ kind: 'login' });
+        return;
+      }
+      // Offline: tampilkan data terakhir kalau ada.
+      const cached = err instanceof ApiError && err.code === 'OFFLINE' ? loadCache<MeResponse>('me') : null;
+      if (cached) setState({ kind: 'ready', me: cached.data, offlineSince: cached.savedAt });
       else setState({ kind: 'error', message: (err as Error).message });
     }
   }, []);
@@ -35,9 +45,11 @@ export default function App() {
       {state.kind === 'ready' && (
         <HomeScreen
           me={state.me}
-          onChanged={me => setState({ kind: 'ready', me })}
-          onLoggedOut={() => setState({ kind: 'login' })}
-          onSessionExpired={() => setState({ kind: 'login' })}
+          offlineSince={state.offlineSince}
+          onRetry={load}
+          onChanged={me => { saveCache('me', me); setState({ kind: 'ready', me }); }}
+          onLoggedOut={() => { clearCache(); setState({ kind: 'login' }); }}
+          onSessionExpired={() => { clearCache(); setState({ kind: 'login' }); }}
         />
       )}
       {state.kind === 'error' && (

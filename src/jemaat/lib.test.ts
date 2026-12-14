@@ -36,3 +36,38 @@ describe('aplikasi jemaat — fungsi bantu', () => {
     expect(nomorTerlihatValid('021 555 1234')).toBe(false);
   });
 });
+
+import { saveCache, loadCache, clearCache, labelWaktu } from './offlineCache';
+
+describe('aplikasi jemaat — salinan offline', () => {
+  it('menyimpan, membaca, dan menghapus semua salinan', () => {
+    const mem = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => { mem.set(k, v); },
+      removeItem: (k: string) => { mem.delete(k); },
+      key: (i: number) => [...mem.keys()][i] ?? null,
+      get length() { return mem.size; },
+      clear: () => mem.clear(),
+    };
+    // Object.keys(localStorage) pada objek ini = kunci yang tersimpan.
+    const proxy = new Proxy(fake, { ownKeys: () => [...mem.keys()], getOwnPropertyDescriptor: (_t, k) => (mem.has(String(k)) ? { enumerable: true, configurable: true, value: mem.get(String(k)) } : Reflect.getOwnPropertyDescriptor(fake, k)) });
+    (globalThis as any).window = { localStorage: proxy };
+    mem.set('lain', 'tidak boleh terhapus');
+    saveCache('me', { nama: 'A' });
+    saveCache('family:1', [1, 2]);
+    expect(loadCache<{ nama: string }>('me')?.data.nama).toBe('A');
+    expect(loadCache('tidak-ada')).toBeNull();
+    clearCache();
+    expect(loadCache('me')).toBeNull();
+    expect(loadCache('family:1')).toBeNull();
+    expect(mem.get('lain')).toBe('tidak boleh terhapus');
+    delete (globalThis as any).window;
+  });
+
+  it('label waktu salinan', () => {
+    const now = new Date(2026, 11, 14, 12, 0);
+    expect(labelWaktu(new Date(2026, 11, 14, 10, 48).toISOString(), now)).toMatch(/^hari ini 10[.:]48$/);
+    expect(labelWaktu('bukan tanggal', now)).toBe('');
+  });
+});

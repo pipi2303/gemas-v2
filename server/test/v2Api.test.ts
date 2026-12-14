@@ -47,6 +47,7 @@ describe('GEMAS v2 — API pengurus /api/v2', () => {
       ['c', 'Carla Uji', fam1, 'Perempuan', '2010-07-06', 'Aktif'],
       ['d', 'Bertha Uji', fam2, 'Perempuan', '1965-12-31', 'Aktif'],
       ['e', 'Edo Uji', fam2, 'Laki-laki', '1999-07-05', 'Pindah'],
+      ['f', 'Febri Uji', fam2, 'Perempuan', '2000-02-29', 'Aktif'],
     ];
     for (const [k, name, fam, gender, bd, status] of people) {
       const id = `${run}-${k}`;
@@ -60,11 +61,11 @@ describe('GEMAS v2 — API pengurus /api/v2', () => {
   it('GET /members menyaring per sektor, mencari, mengurutkan dan memaginasi di server', async () => {
     const r1 = await request(app).get(`/api/v2/members?sectorId=${sec}&pageSize=2&page=1`).set('Authorization', admin);
     expect(r1.status).toBe(200);
-    expect(r1.body.meta).toEqual({ total: 5, page: 1, pageSize: 2, totalPages: 3 });
+    expect(r1.body.meta).toEqual({ total: 6, page: 1, pageSize: 2, totalPages: 3 });
     expect(r1.body.data.map((m: any) => m.fullName)).toEqual(['Andreas Uji', 'Bella Uji']);
 
     const r3 = await request(app).get(`/api/v2/members?sectorId=${sec}&pageSize=2&page=3`).set('Authorization', admin);
-    expect(r3.body.data.map((m: any) => m.fullName)).toEqual(['Edo Uji']);
+    expect(r3.body.data.map((m: any) => m.fullName)).toEqual(['Edo Uji', 'Febri Uji']);
 
     const search = await request(app).get(`/api/v2/members?q=${encodeURIComponent(`ni-${run}-c`)}`).set('Authorization', admin);
     expect(search.body.data.map((m: any) => m.id)).toEqual([`${run}-c`]);
@@ -90,6 +91,12 @@ describe('GEMAS v2 — API pengurus /api/v2', () => {
     expect(r.body.data.map((x: any) => [x.member.fullName, x.inDays])).toEqual([['Bella Uji', 1], ['Carla Uji', 3]]);
     // Edo (5 Juli) tidak muncul karena statusnya Pindah.
 
+    // Lahir 29 Februari: tampil 28 Feb di tahun bukan kabisat, 29 Feb di tahun kabisat.
+    const nonLeap = await request(app).get(`/api/v2/members/birthdays?from=2027-02-27&days=3&sectorId=${sec}`).set('Authorization', admin);
+    expect(nonLeap.body.data.map((x: any) => [x.member.fullName, x.inDays])).toEqual([['Febri Uji', 1]]);
+    const leap = await request(app).get(`/api/v2/members/birthdays?from=2028-02-27&days=3&sectorId=${sec}`).set('Authorization', admin);
+    expect(leap.body.data.map((x: any) => [x.member.fullName, x.inDays])).toEqual([['Febri Uji', 2]]);
+
     const yearEnd = await request(app).get(`/api/v2/members/birthdays?from=2027-12-30&days=3&sectorId=${sec}`).set('Authorization', admin);
     expect(yearEnd.body.data.map((x: any) => x.member.fullName)).toEqual(['Bertha Uji']);
   });
@@ -97,14 +104,14 @@ describe('GEMAS v2 — API pengurus /api/v2', () => {
   it('GET /families dengan jumlah anggota, /families/:id dengan daftar anggota, /sectors dengan rekap', async () => {
     const f = await request(app).get(`/api/v2/families?sectorId=${sec}&sort=memberCount&order=desc`).set('Authorization', admin);
     expect(f.body.meta.total).toBe(2);
-    expect(f.body.data.map((x: any) => [x.headOfFamily, x.memberCount])).toEqual([['Andreas Uji', 3], ['Bertha Uji', 2]]);
+    expect(f.body.data.map((x: any) => [x.headOfFamily, x.memberCount])).toEqual([['Andreas Uji', 3], ['Bertha Uji', 3]]);
 
     const one = await request(app).get(`/api/v2/families/${fam1}`).set('Authorization', admin);
     expect(one.body.data.members.map((m: any) => m.fullName)).toEqual(['Andreas Uji', 'Bella Uji', 'Carla Uji']);
 
     const s = await request(app).get('/api/v2/sectors').set('Authorization', admin);
     const mine = s.body.data.find((x: any) => x.id === sec);
-    expect(mine).toMatchObject({ familyCount: 2, memberCount: 5, activeMemberCount: 4 });
+    expect(mine).toMatchObject({ familyCount: 2, memberCount: 6, activeMemberCount: 5 });
   });
 
   it('Ketua Sektor hanya melihat sektor tugasnya (sama dengan v1)', async () => {
@@ -116,7 +123,7 @@ describe('GEMAS v2 — API pengurus /api/v2', () => {
     const all = await request(app).get('/api/v2/members?pageSize=200').set('Authorization', h);
     expect(all.status).toBe(200);
     expect(all.body.data.every((m: any) => m.sectorId === sec)).toBe(true);
-    expect(all.body.meta.total).toBe(5);
+    expect(all.body.meta.total).toBe(6);
     // Mencoba menyaring ke sektor lain tetap kosong.
     expect((await request(app).get(`/api/v2/members?sectorId=${other}`).set('Authorization', h)).body.meta.total).toBe(0);
     expect((await request(app).get(`/api/v2/members/${run}-z`).set('Authorization', h)).status).toBe(404);

@@ -268,3 +268,27 @@ export async function revokeSessionsByPhone(db: Queryable, rawPhone: unknown): P
   );
   return r.rowCount ?? 0;
 }
+
+// ── Retensi data login jemaat (UU PDP: simpan seperlunya) ─────────────────────
+// otp_requests menyimpan nomor HP + IP; hanya dibutuhkan untuk verifikasi
+// (5 menit) dan batas kirim (15 menit). portal_sessions menyimpan IP + perangkat;
+// sesi yang sudah berakhir/dicabut disimpan sebentar untuk penelusuran masalah,
+// lalu dihapus. Sesi yang masih aktif tidak disentuh. Dijalankan harian oleh
+// cron di server/index.ts; angka ini juga disebut di pemberitahuan privasi
+// aplikasi jemaat (src/jemaat/components/PrivacyNotice.tsx).
+export const OTP_RETENTION_HOURS = 24;
+export const ENDED_SESSION_RETENTION_DAYS = 30;
+
+export async function purgeJemaatAuthData(db: Queryable): Promise<{ otp: number; sessions: number }> {
+  const otp = await db.query(
+    `DELETE FROM jemaat.otp_requests WHERE created_at < NOW() - ($1 || ' hours')::interval`,
+    [String(OTP_RETENTION_HOURS)]
+  );
+  const sessions = await db.query(
+    `DELETE FROM jemaat.portal_sessions
+      WHERE (revoked_at IS NOT NULL AND revoked_at < NOW() - ($1 || ' days')::interval)
+         OR (expires_at < NOW() - ($1 || ' days')::interval)`,
+    [String(ENDED_SESSION_RETENTION_DAYS)]
+  );
+  return { otp: otp.rowCount ?? 0, sessions: sessions.rowCount ?? 0 };
+}

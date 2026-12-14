@@ -8,6 +8,7 @@ import cron from 'node-cron';
 import { initSchema, getPool, getAll, upsert, isUsingInMemoryStore } from './lib/db.js';
 import { relExportRows } from './lib/jemaatStore.js';
 import { moduleExportRows } from './lib/modules.js';
+import { purgeJemaatAuthData } from './lib/jemaatAuth.js';
 import { brandedManifest, brandedHtml, distFile } from './lib/branding.js';
 import { resolveChurchName } from './routes/modules.js';
 import { logger } from './lib/logger.js';
@@ -208,6 +209,15 @@ async function startServer() {
   // Sengaja dijadwalkan sesudah backup (02:00) supaya tidak tumpang tindih
   // beban I/O. Kegagalan per-aset dicatat & tidak menghentikan aset lain
   // (lihat runAssetDepreciationJob) -- tidak perlu try/catch tambahan di sini.
+  // Retensi data login jemaat (OTP & sesi yang sudah berakhir) setiap hari
+  // 02:30 WIB -- lihat purgeJemaatAuthData() di server/lib/jemaatAuth.ts.
+  cron.schedule('30 2 * * *', () => {
+    if (isUsingInMemoryStore()) return;
+    purgeJemaatAuthData(getPool())
+      .then(r => logger.info('Retensi data login jemaat', r))
+      .catch(err => logger.error('Retensi data login jemaat gagal', { message: String(err) }));
+  }, { timezone: 'Asia/Jakarta' });
+
   cron.schedule('0 3 1 * *', () => { void runAssetDepreciationJob(getPool()); }, {
     timezone: 'Asia/Jakarta',
   });

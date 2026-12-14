@@ -3,6 +3,9 @@ import { Cake, ChevronDown, Home, LogOut, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
 import { formatTanggal, hariMenujuUlangTahun, hitungUsia, labelUlangTahun } from '../lib';
 import { Avatar, Badge, Card, Row, Spinner } from './ui';
+import PrivacyNotice from './PrivacyNotice';
+import { saveCache, loadCache, labelWaktu } from '../offlineCache';
+import { CloudOff } from 'lucide-react';
 import { useAppConfig } from '../../lib/appConfig';
 import { JEMAAT_WIDGETS } from '../../../modules/registry.jemaat';
 
@@ -10,18 +13,22 @@ type Tab = 'beranda' | 'keluarga' | 'profil';
 
 interface Props {
   me: MeResponse;
+  /** Diisi bila data ditampilkan dari salinan offline (waktu salinan disimpan). */
+  offlineSince?: string;
+  onRetry: () => void;
   onChanged: (me: MeResponse) => void;
   onLoggedOut: () => void;
   onSessionExpired: () => void;
 }
 
-export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpired }: Props) {
+export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLoggedOut, onSessionExpired }: Props) {
   const { modules } = useAppConfig();
   const [tab, setTab] = useState<Tab>('beranda');
   const [family, setFamily] = useState<FamilyResponse | null>(null);
   const [familyError, setFamilyError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   const handle = (err: unknown, setMsg?: (m: string) => void) => {
     if (err instanceof ApiError && err.status === 401) onSessionExpired();
@@ -31,7 +38,15 @@ export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpire
   useEffect(() => {
     let alive = true;
     setFamily(null); setFamilyError(null);
-    api.family().then(f => { if (alive) setFamily(f); }).catch(e => alive && handle(e, setFamilyError));
+    const key = `family:${me.activeMemberId}`;
+    api.family()
+      .then(f => { saveCache(key, f); if (alive) setFamily(f); })
+      .catch(e => {
+        if (!alive) return;
+        const cached = e instanceof ApiError && e.code === 'OFFLINE' ? loadCache<FamilyResponse>(key) : null;
+        if (cached) setFamily(cached.data);
+        else handle(e, setFamilyError);
+      });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.activeMemberId]);
@@ -107,6 +122,13 @@ export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpire
       </header>
 
       <main className="flex-1 space-y-4 px-4 pb-28 pt-4">
+        {offlineSince && (
+          <div className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" role="status">
+            <CloudOff size={18} className="shrink-0" aria-hidden />
+            <span className="flex-1">Menampilkan data terakhir ({labelWaktu(offlineSince)}). Sambungkan internet untuk memperbarui.</span>
+            <button onClick={onRetry} className="shrink-0 font-semibold text-amber-900 underline underline-offset-2">Coba lagi</button>
+          </div>
+        )}
         {tab === 'beranda' && (
           <>
             {hariMenujuUlangTahun(p.birthDate) === 0 && (
@@ -207,7 +229,8 @@ export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpire
               <Row label="Alamat" value={p.address} />
             </Card>
             <p className="px-2 text-xs leading-relaxed text-slate-500">
-              Ada data yang keliru atau belum lengkap? Sampaikan ke sekretariat gereja atau ketua sektor Anda.
+              Ada data yang keliru atau belum lengkap? Sampaikan ke sekretariat gereja atau ketua sektor Anda.{' '}
+              <button onClick={() => setShowPrivacy(true)} className="font-medium text-navy-600 underline underline-offset-2">Pemberitahuan privasi</button>
             </p>
             <button
               onClick={logout}
@@ -238,6 +261,7 @@ export default function HomeScreen({ me, onChanged, onLoggedOut, onSessionExpire
           ))}
         </div>
       </nav>
+      {showPrivacy && <PrivacyNotice onClose={() => setShowPrivacy(false)} />}
     </div>
   );
 }

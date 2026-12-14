@@ -130,10 +130,15 @@ router.get('/members/birthdays', requirePermission('members'), async (req: AuthR
     const fromRaw = q(req.query.from);
     const from = fromRaw && /^\d{4}-\d{2}-\d{2}$/.test(fromRaw) ? new Date(fromRaw + 'T00:00:00Z') : new Date();
     const start = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
-    const pairs: [number, number][] = [];
+    // [bulan, tanggal, hari ke-]. Yang lahir 29 Februari dirayakan 28 Februari
+    // di tahun bukan kabisat (sama dengan aplikasi jemaat, src/jemaat/lib.ts).
+    const pairs: [number, number, number][] = [];
     for (let i = 0; i < days; i++) {
       const d = new Date(start + i * 86_400_000);
-      pairs.push([d.getUTCMonth() + 1, d.getUTCDate()]);
+      const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate();
+      pairs.push([m, day, i]);
+      const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      if (m === 2 && day === 28 && !leap) pairs.push([2, 29, i]);
     }
     const w = new Where();
     if (!applyScope(w, await sectorScope(req), 'sector_id')) {
@@ -150,7 +155,7 @@ router.get('/members/birthdays', requirePermission('members'), async (req: AuthR
 
     const r = await getPool().query(`SELECT data, EXTRACT(MONTH FROM birth_date)::int AS bm, EXTRACT(DAY FROM birth_date)::int AS bd
          FROM jemaat.members ${w.sql()}`, w.params);
-    const index = new Map(pairs.map(([m, d], i) => [`${m}-${d}`, i]));
+    const index = new Map(pairs.map(([m, d, i]) => [`${m}-${d}`, i]));
     const data = r.rows
       .map((row: any) => {
         return { member: row.data, inDays: index.get(`${row.bm}-${row.bd}`) ?? 0 };
