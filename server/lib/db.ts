@@ -2,7 +2,7 @@ import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import { initFinanceSchema } from './financeSchema.js';
 import { handleFinanceInMemoryQuery, initFinanceInMemorySeed } from './financeInMemory.js';
-import { isRelationalCollection, relGetAll, relGetOne, relUpsert, relRemove, relCounts, relDeleteAll, JEMAAT_SCHEMA_SQL, migrateJemaatFromStore, RELATIONAL_COLLECTIONS, backfillPhoneNorm } from './jemaatStore.js';
+import { isRelationalCollection, relGetAll, relGetOne, relUpsert, relRemove, relCounts, relDeleteAll, JEMAAT_SCHEMA_SQL, migrateJemaatFromStore, RELATIONAL_COLLECTIONS, backfillContactNorm } from './jemaatStore.js';
 import { JEMAAT_AUTH_SCHEMA_SQL } from './jemaatAuth.js';
 
 const { Pool } = pg;
@@ -372,8 +372,8 @@ export async function initSchema() {
   if (Object.keys(moved).length > 0) {
     console.log('[DB] Migrasi data jemaat ke tabel relasional: ' + JSON.stringify(moved));
   }
-  const filled = await backfillPhoneNorm(p);
-  if (filled > 0) console.log(`[DB] phone_norm diisi untuk ${filled} anggota`);
+  const filled = await backfillContactNorm(p);
+  if (filled > 0) console.log(`[DB] phone_norm/email_norm diisi untuk ${filled} anggota`);
   await p.query(JEMAAT_AUTH_SCHEMA_SQL);
   // Tabel modul (modules/<id>/server.ts) -- dibuat walau modulnya mati.
   const { initModuleSchemas } = await import('./modules.js');

@@ -78,17 +78,17 @@ export interface FamilyResponse {
 export interface RequestOtpResponse {
   ok: true;
   message: string;
-  phone: string;
+  email: string;
   expiresInMinutes: number;
   resendAfterSeconds: number;
 }
 
 export const api = {
-  requestOtp: (phone: string) =>
-    call<RequestOtpResponse>('/auth/request-otp', { method: 'POST', body: JSON.stringify({ phone }) }),
-  verifyOtp: (phone: string, code: string) =>
+  requestOtp: (email: string) =>
+    call<RequestOtpResponse>('/auth/request-otp', { method: 'POST', body: JSON.stringify({ email }) }),
+  verifyOtp: (email: string, code: string) =>
     call<{ ok: true; activeMemberId: string; linkedMembers: LinkedMember[] }>(
-      '/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code }) }),
+      '/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, code }) }),
   me: () => call<MeResponse>('/me'),
   family: () => call<FamilyResponse>('/me/family'),
   switchMember: (memberId: string) =>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatTanggal, hitungUsia, hariMenujuUlangTahun, labelUlangTahun, inisial, nomorTerlihatValid } from './lib';
+import { formatTanggal, hitungUsia, hariMenujuUlangTahun, labelUlangTahun, inisial, emailTerlihatValid } from './lib';
 
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d);
 
@@ -28,12 +28,13 @@ describe('aplikasi jemaat — fungsi bantu', () => {
     expect(labelUlangTahun(9)).toBe('9 hari lagi');
   });
 
-  it('inisial dan nomor HP', () => {
+  it('inisial dan email', () => {
     expect(inisial('Yohanes Uji Coba')).toBe('YU');
     expect(inisial('maria')).toBe('M');
-    expect(nomorTerlihatValid('0812-3456-7890')).toBe(true);
-    expect(nomorTerlihatValid('+62 812 3456 7890')).toBe(true);
-    expect(nomorTerlihatValid('021 555 1234')).toBe(false);
+    expect(emailTerlihatValid('daniel@gmail.com')).toBe(true);
+    expect(emailTerlihatValid(' Daniel.S@Gereja.or.id ')).toBe(true);
+    expect(emailTerlihatValid('daniel@gmail')).toBe(false);
+    expect(emailTerlihatValid('0812 3456 7890')).toBe(false);
   });
 });
 

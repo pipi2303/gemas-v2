@@ -12,10 +12,12 @@
 // ============================================================
 import { Router, Response, NextFunction } from 'express';
 import { getPool, getOne, isUsingInMemoryStore } from '../lib/db.js';
-import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/checkPermission.js';
 import { parsePagination, paginationMeta } from '../lib/pagination.js';
-import { revokeSessionsByPhone } from '../lib/jemaatAuth.js';
+import { revokeSessionsByEmail, revokeSession } from '../lib/jemaatAuth.js';
+import { maskEmail } from '../lib/emailAddress.js';
+import { recordAuditEntry } from '../lib/auditLog.js';
 import { logger } from '../lib/logger.js';
 
 const router = Router();
@@ -248,10 +250,77 @@ router.get('/sectors', requirePermission('sectors'), async (_req: AuthRequest, r
   }
 });
 
-// ── Pengurus mencabut sesi login jemaat (mis. HP hilang/dipakai orang lain) ──
+// ── Admin: login jemaat (sesi aktif portal jemaat) ───────────────────────────
+// Hanya Admin: berisi informasi perangkat. IP sengaja tidak ditampilkan.
+const ACTIVE_MEMBER_SQL = `lower(coalesce(m.membership_status, 'aktif')) = 'aktif'`;
+
+router.get('/jemaat-sessions', requireRole('Admin'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { page, pageSize, offset } = parsePagination(req, 25, 100);
+    const pool = getPool();
+    const search = q(req.query.q);
+    const params: any[] = [];
+    let filter = '';
+    if (search) {
+      params.push(`%${escapeLike(search.toLowerCase())}%`);
+      filter = `AND (s.email LIKE $1 OR EXISTS (SELECT 1 FROM jemaat.members m WHERE m.email_norm = s.email AND lower(m.full_name) LIKE $1))`;
+    }
+    const base = `FROM jemaat.portal_sessions s WHERE s.revoked_at IS NULL AND s.expires_at > NOW() ${filter}`;
+    const [rows, count, stats] = await Promise.all([
+      pool.query(
+        `SELECT s.id, s.email, s.created_at, s.last_seen_at, s.expires_at, s.user_agent,
+                (SELECT m.full_name FROM jemaat.members m WHERE m.id = s.active_member_id) AS active_member,
+                (SELECT array_agg(m.full_name ORDER BY m.birth_date NULLS LAST) FROM jemaat.members m
+                  WHERE m.email_norm = s.email AND ${ACTIVE_MEMBER_SQL}) AS linked
+           ${base} ORDER BY s.last_seen_at DESC, s.id LIMIT ${pageSize} OFFSET ${offset}`, params),
+      pool.query(`SELECT COUNT(*)::int AS n ${base}`, params),
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM jemaat.portal_sessions WHERE revoked_at IS NULL AND expires_at > NOW()) AS active_sessions,
+           (SELECT COUNT(DISTINCT email)::int FROM jemaat.portal_sessions) AS emails_logged_in,
+           (SELECT COUNT(DISTINCT m.email_norm)::int FROM jemaat.members m WHERE m.email_norm IS NOT NULL AND ${ACTIVE_MEMBER_SQL}) AS emails_eligible,
+           (SELECT COUNT(*)::int FROM jemaat.members m WHERE ${ACTIVE_MEMBER_SQL}) AS active_members,
+           (SELECT COUNT(*)::int FROM jemaat.members m WHERE m.email_norm IS NOT NULL AND ${ACTIVE_MEMBER_SQL}) AS active_members_with_email`
+      ),
+    ]);
+    res.json({
+      data: rows.rows.map((r: any) => ({
+        id: r.id, email: maskEmail(r.email), activeMember: r.active_member, linkedMembers: r.linked ?? [],
+        createdAt: r.created_at, lastSeenAt: r.last_seen_at, expiresAt: r.expires_at, userAgent: r.user_agent,
+      })),
+      meta: paginationMeta(count.rows[0].n, page, pageSize),
+      stats: stats.rows[0],
+    });
+  } catch (err: any) {
+    logger.error('GET /api/v2/jemaat-sessions gagal', { error: err?.message });
+    res.status(500).json({ error: 'Gagal memuat login jemaat' });
+  }
+});
+
+router.post('/jemaat-sessions/:id/revoke', requireRole('Admin'), async (req: AuthRequest, res: Response) => {
+  const id = String(req.params.id);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) { res.status(400).json({ error: 'ID sesi tidak valid' }); return; }
+  const r = await getPool().query(`SELECT email FROM jemaat.portal_sessions WHERE id = $1 AND revoked_at IS NULL`, [id]);
+  if (!r.rows.length) { res.status(404).json({ error: 'Sesi tidak ditemukan atau sudah berakhir' }); return; }
+  await revokeSession(getPool(), id);
+  await recordAuditEntry(req, {
+    action: 'Mencabut Sesi Jemaat', domain: 'System', entityType: 'JemaatSession', entityId: id,
+    entityName: maskEmail(r.rows[0].email) ?? id, details: `Sesi login jemaat ${maskEmail(r.rows[0].email)} dicabut`, severity: 'critical',
+  });
+  res.json({ ok: true });
+});
+
+// ── Pengurus mencabut semua sesi untuk satu email (mis. HP/akun email hilang) ──
 router.post('/jemaat-sessions/revoke', requirePermission('members'), async (req: AuthRequest, res: Response) => {
-  const revoked = await revokeSessionsByPhone(getPool(), req.body?.phone);
+  const revoked = await revokeSessionsByEmail(getPool(), req.body?.email);
   logger.info('Sesi jemaat dicabut pengurus', { by: req.user?.username, revoked });
+  if (revoked > 0) {
+    await recordAuditEntry(req, {
+      action: 'Mencabut Sesi Jemaat', domain: 'System', entityType: 'JemaatSession', entityId: 'by-email',
+      entityName: maskEmail(String(req.body?.email ?? '').trim().toLowerCase()) ?? '-',
+      details: `${revoked} sesi login jemaat dicabut`, severity: 'critical',
+    });
+  }
   res.json({ ok: true, revoked });
 });
 

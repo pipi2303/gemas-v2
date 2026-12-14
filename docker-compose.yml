@@ -37,9 +37,12 @@ services:
       # Login jemaat via OTP (server/lib/otpSender.ts). Kosong = portal jemaat mati.
       OTP_PROVIDER: ${OTP_PROVIDER:-disabled}
       OTP_ALLOW_CONSOLE: ${OTP_ALLOW_CONSOLE:-false}
-      FONNTE_TOKEN: ${FONNTE_TOKEN:-}
-      OTP_WEBHOOK_URL: ${OTP_WEBHOOK_URL:-}
-      OTP_WEBHOOK_SECRET: ${OTP_WEBHOOK_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      OTP_EMAIL_FROM: ${OTP_EMAIL_FROM:-}
       # Identitas gereja deployment ini (server/lib/churchConfig.ts). Satu image
       # untuk banyak gereja: yang membedakan hanya env ini.
       CHURCH_SLUG: ${CHURCH_SLUG:-gemas}

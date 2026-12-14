@@ -47,8 +47,8 @@ export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
 
           <Section title="Data yang dicatat saat Anda masuk">
             <ul className="list-disc space-y-1 pl-5">
-              <li><b>Nomor HP</b> dipakai untuk mencocokkan Anda dengan data keanggotaan dan mengirim kode masuk lewat layanan
-                pengiriman pesan.</li>
+              <li><b>Alamat email</b> dipakai untuk mencocokkan Anda dengan data keanggotaan dan mengirim kode masuk ke
+                kotak masuk Anda.</li>
               <li><b>Alamat IP dan jenis perangkat</b> dicatat untuk keamanan, misalnya untuk menghentikan percobaan masuk
                 yang mencurigakan.</li>
               <li>Catatan permintaan kode <b>dihapus otomatis setelah 24 jam</b>. Sesi masuk berlaku hingga 30 hari; catatan
@@ -68,7 +68,7 @@ export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
           <Section title="Hak Anda">
             Anda dapat meminta untuk melihat, memperbaiki, atau menghapus data Anda, atau menanyakan cara data Anda
             digunakan. Sampaikan ke sekretariat gereja atau ketua sektor Anda. Jika HP Anda hilang, minta sekretariat
-            menghentikan semua sesi masuk untuk nomor Anda.
+            menghentikan semua sesi masuk untuk email Anda.
           </Section>
 
           <p className="text-xs text-slate-400">Versi {VERSI}</p>

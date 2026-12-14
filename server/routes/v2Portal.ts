@@ -1,7 +1,7 @@
 // ============================================================
 // GEMAS v2 — API portal jemaat (/api/v2/jemaat/...)
 // ============================================================
-// Dipakai PWA jemaat. Login lewat OTP ke nomor HP yang tercatat di data
+// Dipakai PWA jemaat. Login lewat OTP ke alamat email yang tercatat di data
 // anggota (server/lib/jemaatAuth.ts). Token disimpan di cookie httpOnly
 // terpisah dari cookie pengurus, dan juga dikembalikan di body untuk klien
 // yang memakai header Authorization.
@@ -17,7 +17,7 @@ import {
   requestOtp, verifyOtp, loadSession, switchMember, revokeSession,
   JemaatAuthError, JemaatSession, JEMAAT_COOKIE, SESSION_DAYS, OTP_TTL_MINUTES, OTP_RESEND_SECONDS,
 } from '../lib/jemaatAuth.js';
-import { maskPhone } from '../lib/phone.js';
+import { maskEmail } from '../lib/emailAddress.js';
 import { logger } from '../lib/logger.js';
 
 const router = Router();
@@ -84,12 +84,12 @@ export async function requireJemaat(req: PortalRequest, res: Response, next: Nex
 // ── Login ─────────────────────────────────────────────────────────────────────
 router.post('/auth/request-otp', otpRequestLimiter, async (req: Request, res: Response) => {
   try {
-    const { phoneNorm } = await requestOtp(getPool(), req.body?.phone, req.ip);
-    // Jawaban sama untuk nomor terdaftar maupun tidak.
+    const { email } = await requestOtp(getPool(), req.body?.email, req.ip);
+    // Jawaban sama untuk email terdaftar maupun tidak.
     res.json({
       ok: true,
-      message: 'Jika nomor ini terdaftar sebagai anggota aktif, kode masuk sudah dikirim.',
-      phone: maskPhone(phoneNorm),
+      message: 'Jika email ini terdaftar sebagai anggota aktif, kode masuk sudah dikirim.',
+      email: maskEmail(email),
       expiresInMinutes: OTP_TTL_MINUTES,
       resendAfterSeconds: OTP_RESEND_SECONDS,
     });
@@ -100,7 +100,7 @@ router.post('/auth/request-otp', otpRequestLimiter, async (req: Request, res: Re
 
 router.post('/auth/verify-otp', otpVerifyLimiter, async (req: Request, res: Response) => {
   try {
-    const { session, token } = await verifyOtp(getPool(), req.body?.phone, req.body?.code, {
+    const { session, token } = await verifyOtp(getPool(), req.body?.email, req.body?.code, {
       ip: req.ip, userAgent: req.headers['user-agent'],
     });
     res.cookie(JEMAAT_COOKIE, token, cookieOptions());

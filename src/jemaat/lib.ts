@@ -56,15 +56,7 @@ export function inisial(name: unknown): string {
   return (parts[0]?.[0] ?? '?').toUpperCase() + (parts[1]?.[0] ?? '').toUpperCase();
 }
 
-/** Hanya digit, maksimal 15 -- untuk isian nomor HP. */
-export function bersihkanNomor(input: string): string {
-  return input.replace(/[^\d+]/g, '').slice(0, 16);
-}
-
-/** Validasi ringan di sisi klien; validasi sebenarnya di server. */
-export function nomorTerlihatValid(input: string): boolean {
-  let s = input.replace(/\D/g, '');
-  if (s.startsWith('0')) s = '62' + s.slice(1);
-  else if (s.startsWith('8')) s = '62' + s;
-  return /^628\d{7,11}$/.test(s);
+/** Validasi ringan alamat email di sisi klien; validasi sebenarnya di server. */
+export function emailTerlihatValid(input: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.trim());
 }

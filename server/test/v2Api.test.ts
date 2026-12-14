@@ -6,10 +6,11 @@ import request from 'supertest';
 import { getTestApp, authHeader, uniqueCode } from './helpers.js';
 import { getPool, upsert } from '../lib/db.js';
 import { normalizePhone, maskPhone } from '../lib/phone.js';
+import { normalizeEmail, maskEmail } from '../lib/emailAddress.js';
 import { lastOtpForTests } from '../lib/otpSender.js';
 
-function randomPhone(): string {
-  return '0812' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+function randomEmail(): string {
+  return `jemaat.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}@contoh.id`;
 }
 
 describe('GEMAS v2 — normalisasi nomor HP', () => {
@@ -22,6 +23,15 @@ describe('GEMAS v2 — normalisasi nomor HP', () => {
     expect(normalizePhone('-')).toBeNull();
     expect(normalizePhone(null)).toBeNull();
     expect(maskPhone('6281234567890')).toBe('0812****7890');
+  });
+
+  it('normalisasi & penyamaran email', () => {
+    expect(normalizeEmail('  Daniel.Santoso@Gmail.COM ')).toBe('daniel.santoso@gmail.com');
+    expect(normalizeEmail('bukan-email')).toBeNull();
+    expect(normalizeEmail('a@b')).toBeNull();
+    expect(normalizeEmail(null)).toBeNull();
+    expect(maskEmail('daniel.santoso@gmail.com')).toBe('d***o@gmail.com');
+    expect(maskEmail('ab@x.id')).toBe('a*@x.id');
   });
 });
 
@@ -148,18 +158,18 @@ describe('GEMAS v2 — login jemaat via OTP (/api/v2/jemaat)', () => {
   const admin = authHeader('user-v2otp-admin');
   const run = uniqueCode('OTP');
   const fam = `fam-${run}`;
-  const sharedPhone = randomPhone(); // HP keluarga: dipakai ayah dan anak
-  const sharedNorm = normalizePhone(sharedPhone)!;
+  const sharedEmail = randomEmail(); // email keluarga: dipakai ayah dan anak
+  const sharedNorm = normalizeEmail(sharedEmail)!;
 
   const put = (col: string, id: string, body: any) =>
     request(app).put(`/api/data/${col}/${id}`).set('Authorization', admin).send({ id, ...body });
 
-  async function login(phone: string): Promise<string> {
-    const r1 = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone });
+  async function login(email: string): Promise<string> {
+    const r1 = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email });
     expect(r1.status).toBe(200);
-    const code = lastOtpForTests(normalizePhone(phone)!);
+    const code = lastOtpForTests(normalizeEmail(email)!);
     expect(code).toMatch(/^\d{6}$/);
-    const r2 = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code });
+    const r2 = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code });
     expect(r2.status).toBe(200);
     return r2.body.token;
   }
@@ -170,37 +180,37 @@ describe('GEMAS v2 — login jemaat via OTP (/api/v2/jemaat)', () => {
     const base = { familyId: fam, lastName: 'Uji', membershipStatus: 'Aktif' };
     expect((await put('members', `${run}-ayah`, {
       ...base, fullName: 'Yohanes Uji', firstName: 'Yohanes', familyRole: 'Kepala Keluarga', birthDate: '1968-01-02',
-      phone: sharedPhone.replace(/^0/, '+62 '), notes: 'catatan internal pengurus', bloodType: 'O',
+      email: sharedEmail.toUpperCase(), notes: 'catatan internal pengurus', bloodType: 'O',
     })).status).toBe(200);
     expect((await put('members', `${run}-anak`, {
-      ...base, fullName: 'Maria Uji', firstName: 'Maria', familyRole: 'Anak', birthDate: '2004-02-03', phone: sharedPhone,
+      ...base, fullName: 'Maria Uji', firstName: 'Maria', familyRole: 'Anak', birthDate: '2004-02-03', email: sharedEmail,
     })).status).toBe(200);
     expect((await put('members', `${run}-ibu`, {
-      ...base, fullName: 'Ruth Uji', firstName: 'Ruth', familyRole: 'Istri', birthDate: '1970-04-05', phone: randomPhone(),
+      ...base, fullName: 'Ruth Uji', firstName: 'Ruth', familyRole: 'Istri', birthDate: '1970-04-05', email: randomEmail(),
     })).status).toBe(200);
   });
 
   it('alur lengkap: minta kode, verifikasi, profil, keluarga, ganti anggota, keluar', async () => {
-    const r1 = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone: sharedPhone });
+    const r1 = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email: sharedEmail });
     expect(r1.status).toBe(200);
-    expect(r1.body.phone).toBe(maskPhone(sharedNorm));
+    expect(r1.body.email).toBe(maskEmail(sharedNorm));
     const code = lastOtpForTests(sharedNorm)!;
 
     const wrong = code === '000000' ? '111111' : '000000';
-    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone: sharedPhone, code: wrong })).status).toBe(400);
+    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email: sharedEmail, code: wrong })).status).toBe(400);
 
-    const ok = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone: sharedPhone, code });
+    const ok = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email: sharedEmail, code });
     expect(ok.status).toBe(200);
     expect(String(ok.headers['set-cookie'])).toContain('gemas_jemaat_token=');
     expect(String(ok.headers['set-cookie'])).toContain('Path=/api/v2/jemaat');
     expect(String(ok.headers['set-cookie'])).toContain('HttpOnly');
-    // Yang tertua menjadi anggota aktif pertama; keduanya terhubung ke nomor ini.
+    // Yang tertua menjadi anggota aktif pertama; keduanya terhubung ke email ini.
     expect(ok.body.activeMemberId).toBe(`${run}-ayah`);
     expect(ok.body.linkedMembers.map((m: any) => m.id)).toEqual([`${run}-ayah`, `${run}-anak`]);
     const bearer = `Bearer ${ok.body.token}`;
 
     // Kode hanya bisa dipakai sekali.
-    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone: sharedPhone, code })).status).toBe(400);
+    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email: sharedEmail, code })).status).toBe(400);
 
     const me = await request(app).get('/api/v2/jemaat/me').set('Authorization', bearer);
     expect(me.status).toBe(200);
@@ -215,87 +225,111 @@ describe('GEMAS v2 — login jemaat via OTP (/api/v2/jemaat)', () => {
     const sw = await request(app).post('/api/v2/jemaat/me/switch').set('Authorization', bearer).send({ memberId: `${run}-anak` });
     expect(sw.status).toBe(200);
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', bearer)).body.profile.fullName).toBe('Maria Uji');
-    // Ruth satu keluarga tetapi nomornya lain: tidak bisa dipilih.
+    // Ruth satu keluarga tetapi emailnya lain: tidak bisa dipilih.
     expect((await request(app).post('/api/v2/jemaat/me/switch').set('Authorization', bearer).send({ memberId: `${run}-ibu` })).status).toBe(403);
 
     expect((await request(app).post('/api/v2/jemaat/auth/logout').set('Authorization', bearer)).status).toBe(200);
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', bearer)).status).toBe(401);
   });
 
-  it('nomor tak terdaftar mendapat jawaban yang sama, tetapi tidak ada kode terkirim', async () => {
-    const phone = randomPhone();
-    const r = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone });
+  it('email tak terdaftar mendapat jawaban yang sama, tetapi tidak ada kode terkirim', async () => {
+    const email = randomEmail();
+    const r = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email });
     expect(r.status).toBe(200);
-    expect(r.body.message).toContain('Jika nomor ini terdaftar');
-    expect(lastOtpForTests(normalizePhone(phone)!)).toBeUndefined();
-    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone: 'abc' })).status).toBe(400);
+    expect(r.body.message).toContain('Jika email ini terdaftar');
+    expect(lastOtpForTests(normalizeEmail(email)!)).toBeUndefined();
+    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email: 'bukan-email' })).status).toBe(400);
   });
 
   it('jeda kirim ulang, batas salah 5 kali, dan kode kedaluwarsa', async () => {
-    const phone = randomPhone();
-    const norm = normalizePhone(phone)!;
-    await put('members', `${run}-lock`, { fullName: 'Lukas Uji', familyId: fam, membershipStatus: 'Aktif', phone });
+    const email = randomEmail();
+    const norm = normalizeEmail(email)!;
+    await put('members', `${run}-lock`, { fullName: 'Lukas Uji', familyId: fam, membershipStatus: 'Aktif', email });
 
-    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone })).status).toBe(200);
-    const again = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone });
+    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email })).status).toBe(200);
+    const again = await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email });
     expect(again.status).toBe(429);
     expect(again.body.code).toBe('OTP_COOLDOWN');
 
     const code = lastOtpForTests(norm)!;
     const wrong = code === '000000' ? '111111' : '000000';
     for (let i = 0; i < 5; i++) {
-      expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code: wrong })).status).toBe(400);
+      expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code: wrong })).status).toBe(400);
     }
     // Kode benar pun ditolak setelah 5 kali salah.
-    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code })).status).toBe(400);
+    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code })).status).toBe(400);
 
     // Kode kedaluwarsa: lewati jeda kirim, minta kode baru, lalu majukan waktunya.
-    await getPool().query(`UPDATE jemaat.otp_requests SET created_at = NOW() - interval '2 minutes' WHERE phone_norm = $1`, [norm]);
-    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone })).status).toBe(200);
+    await getPool().query(`UPDATE jemaat.otp_requests SET created_at = NOW() - interval '2 minutes' WHERE email = $1`, [norm]);
+    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email })).status).toBe(200);
     const fresh = lastOtpForTests(norm)!;
-    await getPool().query(`UPDATE jemaat.otp_requests SET expires_at = NOW() - interval '1 second' WHERE phone_norm = $1`, [norm]);
-    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code: fresh })).status).toBe(400);
+    await getPool().query(`UPDATE jemaat.otp_requests SET expires_at = NOW() - interval '1 second' WHERE email = $1`, [norm]);
+    expect((await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code: fresh })).status).toBe(400);
   });
 
   it('percobaan paralel tidak bisa melewati batas 5 kali salah', async () => {
-    const phone = randomPhone();
-    const norm = normalizePhone(phone)!;
-    await put('members', `${run}-par`, { fullName: 'Paulus Uji', familyId: fam, membershipStatus: 'Aktif', phone });
-    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone })).status).toBe(200);
+    const email = randomEmail();
+    const norm = normalizeEmail(email)!;
+    await put('members', `${run}-par`, { fullName: 'Paulus Uji', familyId: fam, membershipStatus: 'Aktif', email });
+    expect((await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email })).status).toBe(200);
     const code = lastOtpForTests(norm)!;
     const guesses = Array.from({ length: 40 }, (_, i) => String(i).padStart(6, '0')).filter(g => g !== code);
-    await Promise.all(guesses.map(g => request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code: g })));
-    const r = await getPool().query(`SELECT attempts FROM jemaat.otp_requests WHERE phone_norm = $1`, [norm]);
+    await Promise.all(guesses.map(g => request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code: g })));
+    const r = await getPool().query(`SELECT attempts FROM jemaat.otp_requests WHERE email = $1`, [norm]);
     expect(r.rows[0].attempts).toBeLessThanOrEqual(5);
   });
 
   it('token jemaat tidak bisa membuka API pengurus, dan sebaliknya', async () => {
-    const phone = randomPhone();
-    await put('members', `${run}-iso`, { fullName: 'Ishak Uji', familyId: fam, membershipStatus: 'Aktif', phone });
-    const token = await login(phone);
+    const email = randomEmail();
+    await put('members', `${run}-iso`, { fullName: 'Ishak Uji', familyId: fam, membershipStatus: 'Aktif', email });
+    const token = await login(email);
     for (const path of ['/api/v2/members', '/api/data/members', '/api/auth/me']) {
       expect((await request(app).get(path).set('Authorization', `Bearer ${token}`)).status).toBe(401);
     }
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', admin)).status).toBe(401);
   });
 
-  it('akses hilang begitu status anggota bukan Aktif lagi atau nomornya diubah', async () => {
-    const phone = randomPhone();
-    const body = { fullName: 'Timotius Uji', familyId: fam, membershipStatus: 'Aktif', phone };
+  it('akses hilang begitu status anggota bukan Aktif lagi atau emailnya diubah', async () => {
+    const email = randomEmail();
+    const body = { fullName: 'Timotius Uji', familyId: fam, membershipStatus: 'Aktif', email };
     await put('members', `${run}-st`, body);
-    const token = await login(phone);
+    const token = await login(email);
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', `Bearer ${token}`)).status).toBe(200);
 
     await put('members', `${run}-st`, { ...body, membershipStatus: 'Pindah' });
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
   });
 
-  it('pengurus bisa mencabut semua sesi untuk satu nomor', async () => {
-    const phone = randomPhone();
-    await put('members', `${run}-rv`, { fullName: 'Rut Uji', familyId: fam, membershipStatus: 'Aktif', phone });
-    const token = await login(phone);
-    const r = await request(app).post('/api/v2/jemaat-sessions/revoke').set('Authorization', admin).send({ phone });
+  it('pengurus bisa mencabut semua sesi untuk satu email', async () => {
+    const email = randomEmail();
+    await put('members', `${run}-rv`, { fullName: 'Rut Uji', familyId: fam, membershipStatus: 'Aktif', email });
+    const token = await login(email);
+    const r = await request(app).post('/api/v2/jemaat-sessions/revoke').set('Authorization', admin).send({ email });
     expect(r.body.revoked).toBe(1);
     expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
+  });
+
+  it('Admin melihat & mencabut sesi login jemaat (email disamarkan, tanpa IP); non-Admin ditolak', async () => {
+    const email = randomEmail();
+    await put('members', `${run}-adm`, { fullName: 'Andreas Sesi', familyId: fam, membershipStatus: 'Aktif', email });
+    const token = await login(email);
+    const list = await request(app).get(`/api/v2/jemaat-sessions?q=${encodeURIComponent('andreas sesi')}`).set('Authorization', admin);
+    expect(list.status).toBe(200);
+    expect(list.body.meta.total).toBe(1);
+    const row = list.body.data[0];
+    expect(row).toMatchObject({ email: maskEmail(normalizeEmail(email)!), activeMember: 'Andreas Sesi', linkedMembers: ['Andreas Sesi'] });
+    expect(JSON.stringify(row)).not.toContain(email); // alamat lengkap tidak dikirim
+    expect(row.ip).toBeUndefined();
+    expect(list.body.stats.emails_eligible).toBeGreaterThanOrEqual(1);
+
+    const majelis = authHeader('user-v2otp-majelis', { role: 'Majelis' });
+    expect((await request(app).get('/api/v2/jemaat-sessions').set('Authorization', majelis)).status).toBe(403);
+    expect((await request(app).post(`/api/v2/jemaat-sessions/${row.id}/revoke`).set('Authorization', majelis)).status).toBe(403);
+
+    const rv = await request(app).post(`/api/v2/jemaat-sessions/${row.id}/revoke`).set('Authorization', admin);
+    expect(rv.status).toBe(200);
+    expect((await request(app).get('/api/v2/jemaat/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
+    expect((await request(app).post(`/api/v2/jemaat-sessions/${row.id}/revoke`).set('Authorization', admin)).status).toBe(404);
+    expect((await request(app).post('/api/v2/jemaat-sessions/bukan-uuid/revoke').set('Authorization', admin)).status).toBe(400);
   });
 });

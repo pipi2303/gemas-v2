@@ -8,7 +8,7 @@ import { getPool, upsert, getOne } from '../lib/db.js';
 import { financeOrgId, LEGACY_FINANCE_ORG_ID } from '../lib/churchConfig.js';
 import { invalidateModuleFlags } from '../lib/modules.js';
 import { validateLink } from '../../modules/tautan-penting/server.js';
-import { normalizePhone } from '../lib/phone.js';
+import { normalizeEmail } from '../lib/emailAddress.js';
 import { lastOtpForTests } from '../lib/otpSender.js';
 
 const MOD = 'tautan-penting';
@@ -126,11 +126,11 @@ describe('GEMAS v2 — identitas gereja & modul', () => {
     await request(app).post(`/api/m/${MOD}`).set('Authorization', admin).send({ title: internal, url: 'https://b.org', forJemaat: false });
 
     expect((await request(app).get(`/api/v2/jemaat/m/${MOD}`)).status).toBe(401);
-    const phone = '0812' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const email = `modul.${Date.now().toString(36)}@contoh.id`;
     const mid = uniqueCode('MEMMOD');
-    await request(app).put(`/api/data/members/${mid}`).set('Authorization', admin).send({ id: mid, fullName: 'Jemaat Modul', membershipStatus: 'Aktif', phone });
-    await request(app).post('/api/v2/jemaat/auth/request-otp').send({ phone });
-    const v = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ phone, code: lastOtpForTests(normalizePhone(phone)!) });
+    await request(app).put(`/api/data/members/${mid}`).set('Authorization', admin).send({ id: mid, fullName: 'Jemaat Modul', membershipStatus: 'Aktif', email });
+    await request(app).post('/api/v2/jemaat/auth/request-otp').send({ email });
+    const v = await request(app).post('/api/v2/jemaat/auth/verify-otp').send({ email, code: lastOtpForTests(normalizeEmail(email)!) });
     const bearer = `Bearer ${v.body.token}`;
     const r = await request(app).get(`/api/v2/jemaat/m/${MOD}`).set('Authorization', bearer);
     expect(r.status).toBe(200);

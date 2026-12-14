@@ -16,7 +16,7 @@ import {
   MessageSquareHeart, BarChart3,
   QrCode, Book, Home, MapPin, Cross, Library, DoorOpen, Gift,
   Bell, ChevronRight as BreadcrumbArrow, Printer, FileSpreadsheet, Landmark, ClipboardList, Receipt, Inbox, ArrowLeftRight, CalendarCheck, FileBarChart, Mail,
-  Blocks,
+  Blocks, Smartphone,
 } from 'lucide-react';
 import { defaultChurchName, useAppConfig } from '../../lib/appConfig';
 import { CLIENT_MODULES, findClientModuleByPage } from '../../../modules/registry.client';
@@ -74,6 +74,7 @@ export const PAGE_LABELS: Record<string, { title: string; category: string }> = 
   'master-data':         { title: 'Pengaturan Master Data', category: 'Admin Sistem' },
   activity:              { title: 'Log Aktivitas Sistem', category: 'Admin Sistem' },
   modules:               { title: 'Modul & Fitur', category: 'Admin Sistem' },
+  'jemaat-sessions':     { title: 'Login Jemaat', category: 'Admin Sistem' },
   'letter-settings':     { title: 'Pengaturan Surat Menyurat', category: 'Surat Menyurat' },
   'letters-outgoing':    { title: 'Surat Keluar', category: 'Surat Menyurat' },
   'letters-incoming':    { title: 'Surat Masuk', category: 'Surat Menyurat' },
@@ -380,6 +381,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
         { id: 'backup',      label: 'Backup & Restore',       page: 'backup',      icon: HardDrive },
         { id: 'activity',    label: 'Log Aktivitas',          page: 'activity',    icon: Activity },
         { id: 'modules',     label: 'Modul & Fitur',          page: 'modules',     icon: Blocks },
+        { id: 'jemaat-sessions', label: 'Login Jemaat',       page: 'jemaat-sessions', icon: Smartphone },
       ],
     },
   ].map(section => ({

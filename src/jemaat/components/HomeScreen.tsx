@@ -104,7 +104,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
             </button>
             {pickerOpen && (
               <ul className="absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-xl bg-white text-slate-800 shadow-lg ring-1 ring-black/5">
-                <li className="px-4 pb-1 pt-3 text-xs text-slate-500">Nomor HP ini dipakai oleh:</li>
+                <li className="px-4 pb-1 pt-3 text-xs text-slate-500">Email ini dipakai oleh:</li>
                 {me.linkedMembers.map(m => (
                   <li key={m.id}>
                     <button

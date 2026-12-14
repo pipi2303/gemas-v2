@@ -2,31 +2,30 @@
 // GEMAS v2 — Login jemaat via OTP (fondasi PWA jemaat)
 // ============================================================
 // Alur:
-//   1. Jemaat mengetik nomor HP -> requestOtp(). Kalau nomor itu milik
-//      anggota AKTIF, kode 6 digit dikirim (lihat otpSender.ts). Jawaban API
-//      selalu sama, terdaftar atau tidak, supaya daftar nomor jemaat tidak
-//      bisa ditebak dari luar.
+//   1. Jemaat mengetik alamat email -> requestOtp(). Kalau email itu milik
+//      anggota AKTIF (kolom jemaat.members.email_norm), kode 6 digit dikirim
+//      lewat email (lihat otpSender.ts). Jawaban API selalu sama, terdaftar
+//      atau tidak, supaya daftar email jemaat tidak bisa ditebak dari luar.
 //   2. Jemaat mengetik kode -> verifyOtp(). Kalau cocok, dibuat satu sesi
-//      untuk NOMOR HP itu. Satu nomor bisa dipakai beberapa anggota (HP
-//      keluarga: data BK punya 15 nomor bersama, terbanyak 10 orang), jadi
-//      sesi memegang daftar anggota dan satu "anggota aktif" yang bisa
-//      diganti (switchMember).
+//      untuk EMAIL itu. Satu email bisa dipakai beberapa anggota (email
+//      keluarga), jadi sesi memegang daftar anggota dan satu "anggota aktif"
+//      yang bisa diganti (switchMember).
 //
 // Keamanan:
 //   - Kode disimpan sebagai HMAC, bukan teks asli; kedaluwarsa 5 menit;
-//     maksimal 5 kali salah per kode; maksimal 3 permintaan per nomor per
+//     maksimal 5 kali salah per kode; maksimal 3 permintaan per email per
 //     15 menit, jeda 60 detik antar kirim.
 //   - Token jemaat memakai audience 'gemas-jemaat'. verifyToken() milik
 //     pengurus MENOLAK token ini, dan sebaliknya, jadi token jemaat tidak
 //     pernah bisa membuka API pengurus.
 //   - Setiap permintaan mengecek ulang sesi di database (bisa dicabut) DAN
-//     data anggota saat itu: kalau nomor HP anggota diubah pengurus atau
+//     data anggota saat itu: kalau email anggota diubah pengurus atau
 //     statusnya bukan Aktif lagi, akses anggota itu langsung hilang.
 // ============================================================
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from './jwt.js';
-import { normalizePhone } from './phone.js';
+import { normalizeEmail } from './emailAddress.js';
 import { sendOtp, otpUnavailableReason } from './otpSender.js';
 import { logger } from './logger.js';
 
@@ -43,9 +42,21 @@ export const OTP_RESEND_SECONDS = 60;
 export const SESSION_DAYS = 30;
 
 export const JEMAAT_AUTH_SCHEMA_SQL = `
+-- Login jemaat semula dirancang via nomor HP (kolom phone_norm) lalu diganti ke
+-- email sebelum v2 pernah di-deploy. Tabel versi lama (hanya ada di database
+-- pengembangan) dibuang: isinya hanya OTP & sesi sementara.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='jemaat' AND table_name='otp_requests' AND column_name='phone_norm') THEN
+    DROP TABLE jemaat.otp_requests;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='jemaat' AND table_name='portal_sessions' AND column_name='phone_norm') THEN
+    DROP TABLE jemaat.portal_sessions;
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS jemaat.otp_requests (
   id           UUID PRIMARY KEY,
-  phone_norm   TEXT NOT NULL,
+  email   TEXT NOT NULL,
   code_hash    TEXT NOT NULL,
   attempts     INT  NOT NULL DEFAULT 0,
   expires_at   TIMESTAMPTZ NOT NULL,
@@ -53,11 +64,11 @@ CREATE TABLE IF NOT EXISTS jemaat.otp_requests (
   ip           TEXT,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_jemaat_otp_phone_created ON jemaat.otp_requests (phone_norm, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_jemaat_otp_email_created ON jemaat.otp_requests (email, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS jemaat.portal_sessions (
   id                UUID PRIMARY KEY,
-  phone_norm        TEXT NOT NULL,
+  email        TEXT NOT NULL,
   active_member_id  TEXT NOT NULL,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at        TIMESTAMPTZ NOT NULL,
@@ -66,7 +77,7 @@ CREATE TABLE IF NOT EXISTS jemaat.portal_sessions (
   user_agent        TEXT,
   ip                TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_jemaat_sessions_phone ON jemaat.portal_sessions (phone_norm);
+CREATE INDEX IF NOT EXISTS idx_jemaat_sessions_email ON jemaat.portal_sessions (email);
 `;
 
 export class JemaatAuthError extends Error {
@@ -81,12 +92,12 @@ const ACTIVE_SQL = `lower(coalesce(membership_status, 'aktif')) = 'aktif'`;
 
 export interface LinkedMember { id: string; fullName: string | null; familyId: string | null }
 
-export async function activeMembersByPhone(db: Queryable, phoneNorm: string): Promise<LinkedMember[]> {
+export async function activeMembersByEmail(db: Queryable, email: string): Promise<LinkedMember[]> {
   const r = await db.query(
     `SELECT id, full_name, family_id FROM jemaat.members
-      WHERE phone_norm = $1 AND ${ACTIVE_SQL}
+      WHERE email_norm = $1 AND ${ACTIVE_SQL}
       ORDER BY birth_date ASC NULLS LAST, full_name ASC, id ASC`,
-    [phoneNorm]
+    [email]
   );
   return r.rows.map((x: any) => ({ id: x.id, fullName: x.full_name, familyId: x.family_id }));
 }
@@ -102,19 +113,19 @@ function safeEqualHex(a: string, b: string): boolean {
 }
 
 // ── 1. Minta OTP ──────────────────────────────────────────────────────────────
-export async function requestOtp(db: Queryable, rawPhone: unknown, ip?: string): Promise<{ phoneNorm: string; sent: boolean }> {
+export async function requestOtp(db: Queryable, rawEmail: unknown, ip?: string): Promise<{ email: string; sent: boolean }> {
   const unavailable = otpUnavailableReason();
   if (unavailable) throw new JemaatAuthError(503, unavailable, 'OTP_DISABLED');
 
-  const phoneNorm = normalizePhone(rawPhone);
-  if (!phoneNorm) throw new JemaatAuthError(400, 'Nomor HP tidak valid. Contoh: 0812xxxxxxxx', 'INVALID_PHONE');
+  const email = normalizeEmail(rawEmail);
+  if (!email) throw new JemaatAuthError(400, 'Alamat email tidak valid. Contoh: nama@gmail.com', 'INVALID_EMAIL');
 
-  // Batas kirim per nomor, berlaku sama untuk nomor terdaftar atau tidak.
+  // Batas kirim per email, berlaku sama untuk email terdaftar atau tidak.
   const recent = await db.query(
     `SELECT COUNT(*)::int AS n, MAX(created_at) AS last
        FROM jemaat.otp_requests
-      WHERE phone_norm = $1 AND created_at > NOW() - ($2 || ' minutes')::interval`,
-    [phoneNorm, String(OTP_WINDOW_MINUTES)]
+      WHERE email = $1 AND created_at > NOW() - ($2 || ' minutes')::interval`,
+    [email, String(OTP_WINDOW_MINUTES)]
   );
   const { n, last } = recent.rows[0];
   if (last && Date.now() - new Date(last).getTime() < OTP_RESEND_SECONDS * 1000) {
@@ -124,56 +135,56 @@ export async function requestOtp(db: Queryable, rawPhone: unknown, ip?: string):
     throw new JemaatAuthError(429, `Terlalu banyak permintaan kode. Coba lagi dalam ${OTP_WINDOW_MINUTES} menit.`, 'OTP_RATE_LIMIT');
   }
 
-  const members = await activeMembersByPhone(db, phoneNorm);
+  const members = await activeMembersByEmail(db, email);
   const id = crypto.randomUUID();
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 
-  // Kode lama untuk nomor ini tidak berlaku lagi.
+  // Kode lama untuk email ini tidak berlaku lagi.
   await db.query(
-    `UPDATE jemaat.otp_requests SET consumed_at = NOW() WHERE phone_norm = $1 AND consumed_at IS NULL`,
-    [phoneNorm]
+    `UPDATE jemaat.otp_requests SET consumed_at = NOW() WHERE email = $1 AND consumed_at IS NULL`,
+    [email]
   );
-  // Dicatat juga untuk nomor tak terdaftar (dengan hash acak) supaya batas
-  // kirim dan waktu jawab sama -> tidak bisa dipakai menebak nomor terdaftar.
+  // Dicatat juga untuk email tak terdaftar (dengan hash acak) supaya batas
+  // kirim dan waktu jawab sama -> tidak bisa dipakai menebak email terdaftar.
   await db.query(
-    `INSERT INTO jemaat.otp_requests (id, phone_norm, code_hash, expires_at, ip)
+    `INSERT INTO jemaat.otp_requests (id, email, code_hash, expires_at, ip)
      VALUES ($1, $2, $3, NOW() + ($4 || ' minutes')::interval, $5)`,
-    [id, phoneNorm, members.length ? hashCode(id, code) : crypto.randomBytes(32).toString('hex'), String(OTP_TTL_MINUTES), ip ?? null]
+    [id, email, members.length ? hashCode(id, code) : crypto.randomBytes(32).toString('hex'), String(OTP_TTL_MINUTES), ip ?? null]
   );
 
-  if (!members.length) return { phoneNorm, sent: false };
+  if (!members.length) return { email, sent: false };
 
   try {
-    await sendOtp(phoneNorm, code, OTP_TTL_MINUTES);
+    await sendOtp(email, code, OTP_TTL_MINUTES);
   } catch (err: any) {
     logger.error('Gagal mengirim OTP jemaat', { error: err?.message });
     await db.query(`UPDATE jemaat.otp_requests SET consumed_at = NOW() WHERE id = $1`, [id]);
     throw new JemaatAuthError(502, 'Kode gagal dikirim. Coba lagi beberapa saat lagi.', 'OTP_SEND_FAILED');
   }
-  return { phoneNorm, sent: true };
+  return { email, sent: true };
 }
 
 // ── 2. Verifikasi OTP -> sesi ─────────────────────────────────────────────────
 export interface JemaatSession {
   id: string;
-  phoneNorm: string;
+  email: string;
   activeMemberId: string;
   members: LinkedMember[];
 }
 
 export async function verifyOtp(
-  db: Queryable, rawPhone: unknown, rawCode: unknown, meta: { ip?: string; userAgent?: string } = {}
+  db: Queryable, rawEmail: unknown, rawCode: unknown, meta: { ip?: string; userAgent?: string } = {}
 ): Promise<{ session: JemaatSession; token: string }> {
-  const phoneNorm = normalizePhone(rawPhone);
+  const email = normalizeEmail(rawEmail);
   const code = String(rawCode ?? '').trim();
   const invalid = new JemaatAuthError(400, 'Kode salah atau sudah kedaluwarsa.', 'OTP_INVALID');
-  if (!phoneNorm || !/^\d{6}$/.test(code)) throw invalid;
+  if (!email || !/^\d{6}$/.test(code)) throw invalid;
 
   const r = await db.query(
     `SELECT id, code_hash FROM jemaat.otp_requests
-      WHERE phone_norm = $1 AND consumed_at IS NULL AND expires_at > NOW()
+      WHERE email = $1 AND consumed_at IS NULL AND expires_at > NOW()
       ORDER BY created_at DESC LIMIT 1`,
-    [phoneNorm]
+    [email]
   );
   const req = r.rows[0];
   if (!req) throw invalid;
@@ -204,19 +215,19 @@ export async function verifyOtp(
   );
   if (!consumed.rows.length) throw invalid;
 
-  const members = await activeMembersByPhone(db, phoneNorm);
+  const members = await activeMembersByEmail(db, email);
   if (!members.length) throw invalid;
 
   const id = crypto.randomUUID();
   await db.query(
-    `INSERT INTO jemaat.portal_sessions (id, phone_norm, active_member_id, expires_at, user_agent, ip)
+    `INSERT INTO jemaat.portal_sessions (id, email, active_member_id, expires_at, user_agent, ip)
      VALUES ($1, $2, $3, NOW() + ($4 || ' days')::interval, $5, $6)`,
-    [id, phoneNorm, members[0].id, String(SESSION_DAYS), meta.userAgent?.slice(0, 300) ?? null, meta.ip ?? null]
+    [id, email, members[0].id, String(SESSION_DAYS), meta.userAgent?.slice(0, 300) ?? null, meta.ip ?? null]
   );
   const token = jwt.sign({ sid: id }, getJwtSecret(), {
     audience: JEMAAT_AUDIENCE, subject: id, expiresIn: `${SESSION_DAYS}d`,
   });
-  return { session: { id, phoneNorm, activeMemberId: members[0].id, members }, token };
+  return { session: { id, email, activeMemberId: members[0].id, members }, token };
 }
 
 // ── 3. Memuat sesi dari token (setiap permintaan) ─────────────────────────────
@@ -231,25 +242,25 @@ export async function loadSession(db: Queryable, token: string): Promise<JemaatS
   const r = await db.query(
     `UPDATE jemaat.portal_sessions SET last_seen_at = NOW()
       WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()
-      RETURNING id, phone_norm, active_member_id`,
+      RETURNING id, email, active_member_id`,
     [sid]
   );
   const s = r.rows[0];
   if (!s) throw new JemaatAuthError(401, 'Sesi sudah berakhir. Silakan masuk lagi.', 'SESSION_INVALID');
 
-  const members = await activeMembersByPhone(db, s.phone_norm);
+  const members = await activeMembersByEmail(db, s.email);
   if (!members.length) {
     await db.query(`UPDATE jemaat.portal_sessions SET revoked_at = NOW() WHERE id = $1`, [sid]);
-    throw new JemaatAuthError(401, 'Nomor ini tidak lagi terhubung dengan anggota aktif.', 'SESSION_INVALID');
+    throw new JemaatAuthError(401, 'Email ini tidak lagi terhubung dengan anggota aktif.', 'SESSION_INVALID');
   }
-  // Anggota aktif sesi bisa saja sudah tidak terhubung (HP diubah/status berubah).
+  // Anggota aktif sesi bisa saja sudah tidak terhubung (email diubah/status berubah).
   const activeMemberId = members.some(m => m.id === s.active_member_id) ? s.active_member_id : members[0].id;
-  return { id: s.id, phoneNorm: s.phone_norm, activeMemberId, members };
+  return { id: s.id, email: s.email, activeMemberId, members };
 }
 
 export async function switchMember(db: Queryable, session: JemaatSession, memberId: string): Promise<JemaatSession> {
   if (!session.members.some(m => m.id === memberId)) {
-    throw new JemaatAuthError(403, 'Anggota ini tidak terhubung dengan nomor HP Anda.', 'NOT_LINKED');
+    throw new JemaatAuthError(403, 'Anggota ini tidak terhubung dengan email Anda.', 'NOT_LINKED');
   }
   await db.query(`UPDATE jemaat.portal_sessions SET active_member_id = $2 WHERE id = $1`, [session.id, memberId]);
   return { ...session, activeMemberId: memberId };
@@ -259,18 +270,18 @@ export async function revokeSession(db: Queryable, sessionId: string): Promise<v
   await db.query(`UPDATE jemaat.portal_sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL`, [sessionId]);
 }
 
-/** Untuk pengurus: cabut semua sesi jemaat yang memakai nomor ini (mis. HP hilang). */
-export async function revokeSessionsByPhone(db: Queryable, rawPhone: unknown): Promise<number> {
-  const phoneNorm = normalizePhone(rawPhone);
-  if (!phoneNorm) return 0;
+/** Untuk pengurus: cabut semua sesi jemaat yang memakai email ini (mis. HP/akun email hilang). */
+export async function revokeSessionsByEmail(db: Queryable, rawEmail: unknown): Promise<number> {
+  const email = normalizeEmail(rawEmail);
+  if (!email) return 0;
   const r = await db.query(
-    `UPDATE jemaat.portal_sessions SET revoked_at = NOW() WHERE phone_norm = $1 AND revoked_at IS NULL`, [phoneNorm]
+    `UPDATE jemaat.portal_sessions SET revoked_at = NOW() WHERE email = $1 AND revoked_at IS NULL`, [email]
   );
   return r.rowCount ?? 0;
 }
 
 // ── Retensi data login jemaat (UU PDP: simpan seperlunya) ─────────────────────
-// otp_requests menyimpan nomor HP + IP; hanya dibutuhkan untuk verifikasi
+// otp_requests menyimpan alamat email + IP; hanya dibutuhkan untuk verifikasi
 // (5 menit) dan batas kirim (15 menit). portal_sessions menyimpan IP + perangkat;
 // sesi yang sudah berakhir/dicabut disimpan sebentar untuk penelusuran masalah,
 // lalu dihapus. Sesi yang masih aktif tidak disentuh. Dijalankan harian oleh

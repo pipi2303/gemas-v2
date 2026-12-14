@@ -23,6 +23,7 @@
 // ============================================================
 
 import { normalizePhone } from './phone.js';
+import { normalizeEmail } from './emailAddress.js';
 
 type Queryable = { query: (sql: string, params?: any[]) => Promise<any> };
 
@@ -88,9 +89,13 @@ CREATE INDEX IF NOT EXISTS idx_jemaat_members_birth_md
   ON jemaat.members (EXTRACT(MONTH FROM birth_date), EXTRACT(DAY FROM birth_date));
 
 -- v2 login jemaat: nomor HP baku (62xxxxxxxx) untuk pencocokan OTP. Diisi
--- otomatis oleh deriveColumns(); baris lama diisi backfillPhoneNorm().
+-- otomatis oleh deriveColumns(); baris lama diisi backfillContactNorm().
 ALTER TABLE jemaat.members ADD COLUMN IF NOT EXISTS phone_norm TEXT;
 CREATE INDEX IF NOT EXISTS idx_jemaat_members_phone_norm ON jemaat.members (phone_norm);
+
+-- v2 login jemaat via OTP email: email baku (huruf kecil) untuk pencocokan.
+ALTER TABLE jemaat.members ADD COLUMN IF NOT EXISTS email_norm TEXT;
+CREATE INDEX IF NOT EXISTS idx_jemaat_members_email_norm ON jemaat.members (email_norm);
 `;
 
 // ── Turunan kolom terketik dari objek JSON ───────────────────────────────────
@@ -129,6 +134,7 @@ function deriveColumns(collection: RelationalCollection, d: any): Record<string,
       phone: str(d.phone),
       phone_norm: normalizePhone(d.phone),
       email: str(d.email),
+      email_norm: normalizeEmail(d.email),
     };
   }
   if (collection === 'families') {
@@ -269,16 +275,21 @@ export async function jemaatIntegrityReport(db: Queryable) {
   };
 }
 
-/** Isi phone_norm untuk baris yang ditulis sebelum kolom itu ada. Idempoten. */
-export async function backfillPhoneNorm(db: Queryable): Promise<number> {
+/** Isi phone_norm & email_norm untuk baris yang ditulis sebelum kolom itu ada. Idempoten. */
+export async function backfillContactNorm(db: Queryable): Promise<number> {
   const r = await db.query(
-    `SELECT id, phone FROM jemaat.members WHERE phone IS NOT NULL AND phone_norm IS NULL`
+    `SELECT id, phone, email FROM jemaat.members
+      WHERE (phone IS NOT NULL AND phone_norm IS NULL) OR (email IS NOT NULL AND email_norm IS NULL)`
   );
   let n = 0;
   for (const row of r.rows) {
-    const norm = normalizePhone(row.phone);
-    if (!norm) continue;
-    await db.query(`UPDATE jemaat.members SET phone_norm = $2 WHERE id = $1`, [row.id, norm]);
+    const phone = normalizePhone(row.phone);
+    const email = normalizeEmail(row.email);
+    if (!phone && !email) continue;
+    await db.query(
+      `UPDATE jemaat.members SET phone_norm = COALESCE($2, phone_norm), email_norm = COALESCE($3, email_norm) WHERE id = $1`,
+      [row.id, phone, email]
+    );
     n++;
   }
   return n;

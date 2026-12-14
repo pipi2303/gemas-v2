@@ -49,16 +49,16 @@ Jawaban daftar: `{ data: [...], meta: { total, page, pageSize, totalPages } }`.
 
 | Endpoint | Keterangan |
 |---|---|
-| `POST /auth/request-otp` | `{phone}` — kirim kode 6 digit ke HP anggota aktif |
-| `POST /auth/verify-otp` | `{phone, code}` — sesi 30 hari (cookie httpOnly + `token`) |
-| `GET /me` | profil anggota aktif + daftar anggota yang memakai nomor yang sama |
+| `POST /auth/request-otp` | `{email}` — kirim kode 6 digit ke email anggota aktif |
+| `POST /auth/verify-otp` | `{email, code}` — sesi 30 hari (cookie httpOnly + `token`) |
+| `GET /me` | profil anggota aktif + daftar anggota yang memakai email yang sama |
 | `GET /me/family` | anggota keluarga (nama, peran, jenis kelamin, tgl lahir, status) |
-| `POST /me/switch` | `{memberId}` — pindah ke anggota lain yang memakai nomor yang sama |
+| `POST /me/switch` | `{memberId}` — pindah ke anggota lain yang memakai email yang sama |
 | `POST /auth/logout` | cabut sesi |
 
 Aturan: kode berlaku 5 menit, maksimal 5 kali salah, jeda kirim ulang 60 detik,
-maksimal 3 kode per nomor per 15 menit, plus batas per IP. Hanya anggota berstatus
-Aktif yang bisa masuk; akses hilang begitu status atau nomor HP-nya diubah pengurus.
+maksimal 3 kode per email per 15 menit, plus batas per IP. Hanya anggota berstatus
+Aktif yang bisa masuk; akses hilang begitu status atau email-nya diubah pengurus.
 Token jemaat tidak bisa membuka API pengurus.
 
 **Menyalakan OTP** — isi GitHub Secrets (diteruskan ke stack oleh workflow deploy;
@@ -66,14 +66,22 @@ env yang diisi manual di Portainer akan tertimpa saat redeploy):
 
 | Secret | Isi |
 |---|---|
-| `STACK_OTP_PROVIDER` | `console` (staging: kode ditulis ke log container), `fonnte`, atau `webhook`. Kosong = mati |
+| `STACK_OTP_PROVIDER` | `smtp` (email sungguhan) atau `console` (staging: kode ditulis ke log container). Kosong = mati |
 | `STACK_OTP_ALLOW_CONSOLE` | `true` hanya kalau provider `console` dipakai di staging |
-| `STACK_FONNTE_TOKEN` | token perangkat Fonnte (WhatsApp) |
-| `STACK_OTP_WEBHOOK_URL` / `STACK_OTP_WEBHOOK_SECRET` | gateway WA/SMS lain; server POST `{phone, message}` |
-| `STACK_CHURCH_NAME` | nama di pesan OTP, mis. `GPIB Bahtera Kasih` |
+| `STACK_SMTP_HOST` / `STACK_SMTP_PORT` / `STACK_SMTP_SECURE` | server SMTP, mis. `smtp.gmail.com` / `587` / `false` (port 465 → `true`) |
+| `STACK_SMTP_USER` / `STACK_SMTP_PASS` | akun pengirim; untuk Gmail pakai **App Password** (perlu verifikasi 2 langkah) |
+| `STACK_OTP_EMAIL_FROM` | nama & alamat pengirim, mis. `Jemaat GPIB Bahtera Kasih <no-reply@domain>`; kosong = `SMTP_USER` |
+| `STACK_CHURCH_NAME` | nama di subjek & isi email OTP, mis. `GPIB Bahtera Kasih` |
 
-Nomor HP dicocokkan setelah dinormalisasi ke `62…` (kolom `jemaat.members.phone_norm`).
-Nomor yang tidak bisa dibaca (mis. `-`, `0`, telepon rumah) tidak bisa dipakai login.
+Email dicocokkan setelah dinormalisasi (huruf kecil, tanpa spasi; kolom
+`jemaat.members.email_norm`). Alamat yang tidak valid tidak bisa dipakai login.
+**Syarat peluncuran:** anggota aktif harus punya email valid di Database Warga.
+Data BK per Desember 2026: baru 13 dari 353 anggota aktif (±4%). Halaman
+Admin Sistem → **Login Jemaat** menampilkan persentase ini dan sesi yang aktif
+(bisa dicabut bila HP/akun email jemaat hilang).
+
+Kiriman email gagal/terlambat? Cek log container (`Gagal mengirim OTP jemaat`),
+folder Spam/Promosi penerima, dan pasang SPF/DKIM untuk domain pengirim.
 
 ## Aplikasi jemaat (PWA) — `/jemaat/`
 
@@ -82,7 +90,7 @@ termasuk di `npm run build` dan Docker. Bundle ±60 KB gzip (aplikasi pengurus m
 ±4,5 MB), manifest dan service worker sendiri (scope `/jemaat/`), jadi bisa dipasang ke
 layar utama HP sebagai aplikasi "Jemaat BK".
 
-Fase 1: masuk dengan OTP, kartu anggota, sakramen, ulang tahun keluarga, daftar keluarga,
+Fase 1: masuk dengan kode OTP lewat email, kartu anggota, sakramen, ulang tahun keluarga, daftar keluarga,
 data diri & kontak (baca saja), pindah antar anggota untuk HP keluarga, keluar.
 
 Pengembangan lokal: `npm run dev` (API, port 3000) lalu `npm run dev:jemaat` (port 5174,

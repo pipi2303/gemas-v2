@@ -68,6 +68,7 @@ export const PAGE_MODULE: Record<string, string> = {
   'master-data':         'Admin Sistem',
   activity:              'Admin Sistem',
   modules:               'Admin Sistem',
+  'jemaat-sessions':     'Admin Sistem',
   'finance-master-data': 'Keuangan (Finance Add-on)',
   'finance-budget':      'Keuangan (Finance Add-on)',
   'finance-transaction': 'Keuangan (Finance Add-on)',
