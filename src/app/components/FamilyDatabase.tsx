@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../../lib/apiClient';
+import { useServerList, fetchAllPages, type ListParams } from '../../lib/useServerList';
 import { useDraggable } from '../../lib/useDraggable';
 import { Family, Member } from '../types';
 import { SearchDropdown } from './ui/SearchDropdown';
@@ -1026,7 +1027,10 @@ export function FamilyDatabase() {
   }),[families,members,sectors]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────
+  // true bila API v2 gagal -> filter lama di browser dipakai (lihat useServerList).
+  const [serverFallback, setServerFallback] = useState(false);
   const filtered = useMemo(()=>{
+    if (!serverFallback) return [] as Family[];
     let r = families;
     if(searchQ){const q=searchQ.toLowerCase();r=r.filter(f=>
       f.headOfFamily.toLowerCase().includes(q)||
@@ -1042,10 +1046,23 @@ export function FamilyDatabase() {
       const av=(a as any)[sort.col]??'', bv=(b as any)[sort.col]??'';
       return sort.dir==='asc'?String(av).localeCompare(String(bv)):String(bv).localeCompare(String(av));
     });
-  },[families,searchQ,sectorF,sizeF,sort]);
+  },[families,searchQ,sectorF,sizeF,sort,serverFallback]);
 
-  const totalPages = Math.max(1,Math.ceil(filtered.length/ITEMS));
-  const pageItems = filtered.slice((page-1)*ITEMS,page*ITEMS);
+  // ── Daftar dari server (/api/v2/families): cari/filter/urut/halaman di database.
+  // Muat ulang setiap kali data keluarga/anggota di AppContext berubah (tambah/edit/hapus).
+  const listVersion = useMemo(() => ({}), [families, members]);
+  const serverFilters: ListParams = { q: searchQ.trim(), sectorId: sectorF, size: sizeF, sort: sort.col, order: sort.dir };
+  const srv = useServerList<Family>('/api/v2/families', { ...serverFilters, page, pageSize: ITEMS }, { reloadKey: listVersion });
+  const serverMode = !srv.failed;
+  useEffect(() => { if (srv.failed) setServerFallback(true); }, [srv.failed]);
+  const filteredCount = serverMode ? srv.total : filtered.length;
+
+  const totalPages = Math.max(1,Math.ceil(filteredCount/ITEMS));
+  // Data lengkap tiap keluarga tetap dari AppContext (sama dengan yang diedit), urutan & halaman dari server.
+  const pageItems = serverMode
+    ? srv.rows.map(r => families.find(f => f.id === r.id) ?? r)
+    : filtered.slice((page-1)*ITEMS,page*ITEMS);
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
   const handleSave = (data: Partial<Family>, extraMembers: ExtraMemberRow[] = []) => {
     if(formMode==='add'){
@@ -1123,7 +1140,15 @@ export function FamilyDatabase() {
     setShowForm(false);setSelected(null);
   };
 
-  const exportExcel = () => {
+  const exportExcel = async () => {
+    // Ekspor mengikuti filter yang aktif (semua halaman).
+    let exportRows: Family[] = filtered;
+    if (serverMode) {
+      try {
+        const ids = new Set((await fetchAllPages<Family>('/api/v2/families', serverFilters)).map(f => f.id));
+        exportRows = families.filter(f => ids.has(f.id));
+      } catch (e: any) { toast.error('Gagal mengambil data untuk ekspor: ' + (e?.message || e)); return; }
+    }
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const tgl = `${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}`;
@@ -1136,7 +1161,7 @@ export function FamilyDatabase() {
     const merges: { s: { r: number; c: number }; e: { r: number; c: number } }[] = [];
 
     sortedSectors.forEach(sector => {
-      const sectorFamilies = [...filtered]
+      const sectorFamilies = [...exportRows]
         .filter(f => f.sectorId === sector.id)
         .sort((a, b) => a.headOfFamily.localeCompare(b.headOfFamily));
 
@@ -1323,10 +1348,10 @@ export function FamilyDatabase() {
             {sectorF!=='all' && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium" style={{background:'#f0f7fb',color:'#144f6b',border:'1px solid #b8d5e8'}}><MapPin className="w-3 h-3"/>{sectors.find(s=>s.id===sectorF)?.name||sectorF}<button onClick={()=>{setSectorF('all');setPage(1);}} data-tooltip="Hapus filter" className="ml-0.5 hover:opacity-60"><X className="w-3 h-3"/></button></span>}
             {sizeF!=='all' && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium" style={{background:'#f0f7fb',color:'#144f6b',border:'1px solid #b8d5e8'}}><Users className="w-3 h-3"/>{{single:'1 Orang',small:'2–3 Orang',medium:'4–5 Orang',large:'6+ Orang'}[sizeF]||sizeF}<button onClick={()=>{setSizeF('all');setPage(1);}} data-tooltip="Hapus filter" className="ml-0.5 hover:opacity-60"><X className="w-3 h-3"/></button></span>}
             <button onClick={()=>{setSearchQ('');setSectorF('all');setSizeF('all');setPage(1);}} className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-all hover:bg-red-50" style={{borderColor:'#fca5a5',color:'#ef4444'}}><X className="w-3 h-3"/>Reset Semua</button>
-            <span className="ml-auto text-xs font-semibold" style={{color:'#144f6b'}}>{filtered.length} keluarga ditemukan</span>
+            <span className="ml-auto text-xs font-semibold" style={{color:'#144f6b'}}>{filteredCount} keluarga ditemukan</span>
           </div>
         ) : (
-          <div className="px-3 pb-2 flex justify-end"><span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filtered.length} keluarga total</span></div>
+          <div className="px-3 pb-2 flex justify-end"><span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filteredCount} keluarga total</span></div>
         )}
       </div>
 
@@ -1460,7 +1485,7 @@ export function FamilyDatabase() {
 
         {/* Pagination */}
         <div className="flex items-center justify-between px-4 py-3 border-t" style={{borderColor:'#f1f5f9',background:'#fafbfc'}}>
-          <span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filtered.length} keluarga · hal. {page}/{totalPages}</span>
+          <span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filteredCount} keluarga · hal. {page}/{totalPages}</span>
           <div className="flex gap-2">
             <button disabled={page===1} onClick={()=>setPage(p=>p-1)} data-tooltip="Halaman Sebelumnya"
               className="p-1.5 rounded-lg border disabled:opacity-40 hover:bg-gray-50 transition-all" style={{borderColor:'#e2e8f0'}}>

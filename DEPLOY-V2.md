@@ -130,6 +130,19 @@ mengembalikan image ke v1, data harus dikembalikan ke format v1:
 Data yang diinput selama memakai v2 ikut kembali; yang dihapus di v2 tidak hidup
 lagi. Sudah diuji bolak-balik v1 → v2 → v1 → v2 (`server/test/jemaatRollback.test.ts`).
 
+**Uji dengan data BK asli (14 Des 2026, salinan database lokal, bukan production):**
+624 anggota, 244 keluarga, 4 sektor. Selama "memakai v2" disimulasikan 1 anggota
+diubah, 1 dihapus, 1 ditambah. Hasil:
+
+| Langkah | Hasil |
+|---|---|
+| Rollback (`rollbackJemaatToStore`) | 624/244/4 baris kembali ke `gemas_store` dalam 151 ms; baris `_legacy_*` dibersihkan |
+| Image v1 (kode gemas-bk) membaca data | 624/244/4, isi identik dengan v2, perubahan v2 terbawa, yang dihapus tetap hilang |
+| v2 dinyalakan lagi (migrasi maju ulang) | 624/244/4, isi identik, integritas relasi bersih |
+
+Catatan data (bukan masalah rollback): 2 anggota punya tanggal lahir `-`
+(mem-560, mem-623) — perbaiki di Database Warga.
+
 ## Audit Trinitas vs BK (Des 2026)
 
 Kode **server identik**. Dari 105 file yang berbeda:
@@ -140,7 +153,7 @@ Kode **server identik**. Dari 105 file yang berbeda:
 | Fitur BK yang belum ada di Trinitas: list view + Lihat=SideSheet/Edit=Modal (termasuk surat masuk/keluar) | 41 file | Sudah ada di v2 — Trinitas otomatis mendapatkannya |
 | Notifikasi ulang tahun H-1 (BK) | 1 file | Sudah ada di v2 |
 | `.gitignore` data pribadi (BK) | 1 file | Sudah ada di v2 |
-| Label menu "Sakramen" (khusus Trinitas) | 1 file | Perlu keputusan: satu label untuk semua gereja |
+| Label menu "Sakramen" (khusus Trinitas) | 1 file | Diputuskan: satu label "Sakramen (Baptis/Sidi/Nikah)" untuk semua gereja (lebih jelas bagi pengurus baru) |
 | Infrastruktur (compose, DEPLOY.md) | 2 file | Lihat catatan cutover di bawah |
 | File kerja lokal (skrip migrasi, backup, laporan) | 48 file | Bukan kode aplikasi |
 
@@ -158,8 +171,46 @@ Trinitas tetap memakai compose dan nama volume masing-masing (`gemas_bk_*` di po
 
 1. Data jemaat (anggota, keluarga, sektor) pindah dari `gemas_store` (JSON) ke
    tabel relasional, dengan skrip migrasi yang dilatih di staging — **selesai**.
-2. API `/api/v2` berpaginasi + login jemaat (OTP) — **selesai**; role baru menyusul.
+2. API `/api/v2` berpaginasi + login jemaat (OTP email) — **selesai**; Database Warga & Data Keluarga sudah memakai API berhalaman.
 3. Aplikasi jemaat versi PWA — **Fase 1 selesai** (lihat di atas).
 4. Satu image untuk banyak gereja + registri modul + jalan mundur — **Fase 0 selesai**.
-5. Audit perbedaan Trinitas vs BK (105 file) → pengaturan / modul / bug.
+5. Audit perbedaan Trinitas vs BK (105 file) — **selesai** (tabel di atas).
 6. Latihan cutover BK di staging (maju & mundur), lalu cutover BK, lalu Trinitas.
+
+## Uji lapangan sebelum aplikasi jemaat diumumkan
+
+Dua hal ini tidak bisa diuji otomatis; lakukan di staging (port 8095) dengan
+`STACK_OTP_PROVIDER=smtp`, lalu centang.
+
+**A. Email OTP sungguhan**
+
+- [ ] Secret `STACK_SMTP_*` dan `STACK_OTP_EMAIL_FROM` diisi; redeploy; Admin Sistem → Modul & Fitur tidak menampilkan "Login jemaat belum diaktifkan".
+- [ ] Isi email Anda sendiri di satu data anggota Aktif (Database Warga).
+- [ ] Minta kode dari `/jemaat/` → email masuk < 1 menit ke **Gmail**, **Yahoo** dan satu email kantor/domain lain.
+- [ ] Email tidak masuk Spam/Promosi. Kalau masuk Spam: pasang SPF & DKIM domain pengirim, ulangi.
+- [ ] Subjek berisi kode + nama gereja; nama pengirim sesuai `OTP_EMAIL_FROM`.
+- [ ] Kode salah 5× → terkunci; kirim ulang < 60 detik ditolak; kode > 5 menit ditolak.
+- [ ] Email yang tidak terdaftar → layar sama ("Jika email ini terdaftar…"), tidak ada email terkirim.
+- [ ] Matikan SMTP sementara (sandi salah) → jemaat melihat "Kode gagal dikirim", log container berisi `Gagal mengirim OTP jemaat`.
+- [ ] Admin Sistem → Login Jemaat: sesi Anda muncul (email disamarkan), tombol Cabut membuat HP keluar pada permintaan berikutnya.
+
+**B. Pasang di HP sungguhan**
+
+| Langkah | iPhone (Safari) | Android (Chrome) |
+|---|---|---|
+| Buka `https://<domain>/jemaat/`, masuk dengan email | [ ] | [ ] |
+| Tambah ke Layar Utama (Safari: Bagikan → Tambah ke Layar Utama; Chrome: menu ⋮ → Instal aplikasi) | [ ] | [ ] |
+| Ikon & nama "Jemaat <gereja>" benar, terbuka tanpa bilah alamat | [ ] | [ ] |
+| Tetap masuk setelah aplikasi ditutup & dibuka lagi (cookie 30 hari) | [ ] | [ ] |
+| Mode pesawat → data terakhir tampil dengan banner "Menampilkan data terakhir" | [ ] | [ ] |
+| Keluar → mode pesawat → tidak ada data tampil | [ ] | [ ] |
+| HP keluarga: dua anggota memakai email yang sama → bisa pindah anggota | [ ] | [ ] |
+| Teks terbaca tanpa zoom (lansia), tombol mudah ditekan | [ ] | [ ] |
+
+Uji minimal di satu iPhone (iOS 16+) dan satu Android kelas menengah, dengan
+koneksi 4G biasa. Catat model HP & hasilnya di sini sebelum peluncuran.
+
+**C. Data**
+
+- [ ] Persentase "Anggota aktif dengan email valid" di Login Jemaat sudah cukup
+      (BK Des 2026: 13 dari 353 ≈ 4%). Kumpulkan email lewat ketua sektor sebelum diumumkan.

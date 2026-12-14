@@ -87,22 +87,47 @@ function order(req: AuthRequest, allowed: Record<string, string>, fallback: stri
 }
 
 // ── Anggota ───────────────────────────────────────────────────────────────────
+// Usia "hidup" dari tanggal lahir (sama dengan liveAge() di klien); tanpa tanggal
+// lahir pakai snapshot data.age.
+const AGE_SQL = `(CASE WHEN birth_date IS NOT NULL THEN date_part('year', age(current_date, birth_date))::int
+  WHEN data->>'age' ~ '^[0-9]{1,3}$' THEN (data->>'age')::int ELSE 0 END)`;
+// Sama dengan normPelkat() di src/app/utils/pelkatUtils.ts.
+const PELKAT_SQL = `regexp_replace(replace(upper(coalesce(data->>'pelkatStatus', '')), 'PELKAT', ''), '[^A-Z0-9]', '', 'g')`;
+export function normPelkat(v: unknown): string {
+  return String(v || '').toUpperCase().replace(/PELKAT/g, '').replace(/[^A-Z0-9]/g, '');
+}
+const AGE_GROUP: Record<string, string> = {
+  anak: `${AGE_SQL} < 13`,
+  pemuda: `${AGE_SQL} >= 13 AND ${AGE_SQL} < 25`,
+  dewasa: `${AGE_SQL} >= 25 AND ${AGE_SQL} < 60`,
+  lansia: `${AGE_SQL} >= 60`,
+};
+const PERIOD_FIELD = new Set(['joinDate', 'baptismDate', 'sidiDate', 'birthDate']);
+
 const MEMBER_SORT: Record<string, string> = {
   name: 'lower(full_name)',
+  fullName: 'lower(full_name)',
   memberNumber: 'member_number',
   birthDate: 'birth_date',
   updatedAt: 'updated_at',
+  gender: 'gender',
+  age: AGE_SQL,
+  sectorId: 'sector_id',
+  position: `lower(data->>'position')`,
+  pelkatStatus: PELKAT_SQL,
+  membershipStatus: 'membership_status',
 };
 
 router.get('/members', requirePermission('members'), async (req: AuthRequest, res: Response) => {
   try {
-    const { page, pageSize, offset } = parsePagination(req, 25, 200);
+    const { page, pageSize, offset } = parsePagination(req, 25, 1000);
     const w = new Where();
     if (!applyScope(w, await sectorScope(req), 'sector_id')) { emptyPage(res, page, pageSize); return; }
     const search = q(req.query.q);
     if (search) {
       const like = `%${escapeLike(search.toLowerCase())}%`;
-      w.add(`(lower(full_name) LIKE ? OR lower(coalesce(member_number, '')) LIKE ? OR lower(coalesce(family_code, '')) LIKE ?)`, like, like, like);
+      w.add(`(lower(full_name) LIKE ? OR lower(coalesce(member_number, '')) LIKE ? OR lower(coalesce(family_code, '')) LIKE ? OR coalesce(phone, '') LIKE ?)`,
+        like, like, like, `%${escapeLike(search)}%`);
     }
     const sectorId = q(req.query.sectorId); if (sectorId) w.add('sector_id = ?', sectorId);
     const familyId = q(req.query.familyId); if (familyId) w.add('family_id = ?', familyId);
@@ -110,6 +135,16 @@ router.get('/members', requirePermission('members'), async (req: AuthRequest, re
     const gender = q(req.query.gender); if (gender) w.add('gender = ?', gender);
     const month = Number(q(req.query.birthMonth));
     if (Number.isInteger(month) && month >= 1 && month <= 12) w.add('EXTRACT(MONTH FROM birth_date) = ?', month);
+    const pelkat = q(req.query.pelkat); if (pelkat) w.add(`${PELKAT_SQL} = ?`, normPelkat(pelkat));
+    const ageGroup = q(req.query.ageGroup); if (ageGroup && AGE_GROUP[ageGroup]) w.add(AGE_GROUP[ageGroup]);
+    const periodField = q(req.query.periodField);
+    const from = q(req.query.periodFrom), to = q(req.query.periodTo);
+    if (periodField && PERIOD_FIELD.has(periodField) && (from || to)) {
+      const col = `jemaat.try_date(data->>'${periodField}')`;
+      w.add(`${col} IS NOT NULL`);
+      if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) w.add(`${col} >= ?::date`, from);
+      if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) w.add(`${col} <= ?::date`, to);
+    }
 
     const pool = getPool();
     const [rows, count] = await Promise.all([
@@ -181,26 +216,41 @@ router.get('/members/:id', requirePermission('members'), async (req: AuthRequest
 // ── Keluarga ──────────────────────────────────────────────────────────────────
 const FAMILY_SORT: Record<string, string> = {
   headName: 'lower(f.head_name)',
+  headOfFamily: 'lower(f.head_name)',
+  sectorId: 'f.sector_id',
+  address: `lower(f.data->>'address')`,
   updatedAt: 'f.updated_at',
   memberCount: 'member_count',
+};
+const MEMBER_COUNT_SQL = '(SELECT COUNT(*)::int FROM jemaat.members m WHERE m.family_id = f.id)';
+// Sama dengan filter "Jumlah anggota" di FamilyDatabase.tsx.
+const FAMILY_SIZE: Record<string, string> = {
+  single: `${MEMBER_COUNT_SQL} = 1`,
+  small: `${MEMBER_COUNT_SQL} BETWEEN 2 AND 3`,
+  medium: `${MEMBER_COUNT_SQL} BETWEEN 4 AND 5`,
+  large: `${MEMBER_COUNT_SQL} >= 6`,
 };
 
 router.get('/families', requirePermission('families'), async (req: AuthRequest, res: Response) => {
   try {
-    const { page, pageSize, offset } = parsePagination(req, 25, 200);
+    const { page, pageSize, offset } = parsePagination(req, 25, 1000);
     const w = new Where();
     if (!applyScope(w, await sectorScope(req), 'f.sector_id')) { emptyPage(res, page, pageSize); return; }
     const search = q(req.query.q);
     if (search) {
+      // Nama kepala keluarga, kode KK, alamat, atau nama salah satu anggotanya.
       const like = `%${escapeLike(search.toLowerCase())}%`;
-      w.add(`(lower(coalesce(f.head_name, '')) LIKE ? OR lower(coalesce(f.data->>'familyCode', '')) LIKE ?)`, like, like);
+      w.add(`(lower(coalesce(f.head_name, '')) LIKE ? OR lower(coalesce(f.data->>'familyCode', '')) LIKE ?
+              OR lower(coalesce(f.data->>'address', '')) LIKE ?
+              OR EXISTS (SELECT 1 FROM jemaat.members m WHERE m.family_id = f.id AND lower(m.full_name) LIKE ?))`, like, like, like, like);
     }
     const sectorId = q(req.query.sectorId); if (sectorId) w.add('f.sector_id = ?', sectorId);
+    const size = q(req.query.size); if (size && FAMILY_SIZE[size]) w.add(FAMILY_SIZE[size]);
     const pool = getPool();
     const orderSql = order(req, FAMILY_SORT, 'headName').replace('id ASC', 'f.id ASC');
     const [rows, count] = await Promise.all([
       pool.query(
-        `SELECT f.data, (SELECT COUNT(*)::int FROM jemaat.members m WHERE m.family_id = f.id) AS member_count
+        `SELECT f.data, ${MEMBER_COUNT_SQL} AS member_count
            FROM jemaat.families f ${w.sql()} ORDER BY ${orderSql}
           LIMIT ${pageSize} OFFSET ${offset}`, w.params),
       pool.query(`SELECT COUNT(*)::int AS n FROM jemaat.families f ${w.sql()}`, w.params),

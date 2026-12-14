@@ -100,5 +100,10 @@ jemaatRouter.get('/', async (_req, res: Response) => {
   res.json({ data: r.rows });
 });
 
-const part: ServerModulePart = { schemaSql, router, jemaatRouter, backupTables: [T] };
+// Contoh migrasi: perubahan skema setelah rilis ditambahkan sebagai versi baru.
+const migrations = [
+  { version: 1, name: 'index urutan tampil', sql: `CREATE INDEX IF NOT EXISTS idx_tautan_penting_order ON ${T} (sort_order, lower(title))` },
+];
+
+const part: ServerModulePart = { schemaSql, router, jemaatRouter, backupTables: [T], migrations };
 export default part;

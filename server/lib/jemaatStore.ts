@@ -88,6 +88,15 @@ CREATE INDEX IF NOT EXISTS idx_jemaat_members_phone ON jemaat.members (phone);
 CREATE INDEX IF NOT EXISTS idx_jemaat_members_birth_md
   ON jemaat.members (EXTRACT(MONTH FROM birth_date), EXTRACT(DAY FROM birth_date));
 
+-- Tanggal dari teks bebas di data JSON (mis. joinDate); NULL kalau tidak valid.
+CREATE OR REPLACE FUNCTION jemaat.try_date(t TEXT) RETURNS DATE
+LANGUAGE plpgsql IMMUTABLE AS $fn$
+BEGIN
+  IF t IS NULL OR t !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN RETURN NULL; END IF;
+  RETURN substr(t, 1, 10)::date;
+EXCEPTION WHEN others THEN RETURN NULL;
+END $fn$;
+
 -- v2 login jemaat: nomor HP baku (62xxxxxxxx) untuk pencocokan OTP. Diisi
 -- otomatis oleh deriveColumns(); baris lama diisi backfillContactNorm().
 ALTER TABLE jemaat.members ADD COLUMN IF NOT EXISTS phone_norm TEXT;

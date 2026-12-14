@@ -57,7 +57,7 @@ describe('GEMAS v2 — identitas gereja & modul', () => {
     expect((await request(app).get(`/api/m/${MOD}`).set('Authorization', admin)).status).toBe(404);
     const list = await request(app).get('/api/modules').set('Authorization', admin);
     expect(list.status).toBe(200);
-    expect(list.body.data.find((m: any) => m.id === MOD)).toMatchObject({ enabled: false, group: 'A', unmet: [] });
+    expect(list.body.data.find((m: any) => m.id === MOD)).toMatchObject({ enabled: false, group: 'A', unmet: [], schemaVersion: 1, latestSchemaVersion: 1 });
     expect((await request(app).get('/api/modules').set('Authorization', majelis)).status).toBe(403);
     expect((await request(app).put(`/api/modules/${MOD}`).set('Authorization', majelis).send({ enabled: true })).status).toBe(403);
     expect((await request(app).put(`/api/modules/tidak-ada`).set('Authorization', admin).send({ enabled: true })).status).toBe(404);

@@ -12,6 +12,7 @@ interface ModuleStatus {
   jemaatWidget?: boolean;
   enabled: boolean; chosen: boolean; forcedOff: boolean; unmet: string[];
   updatedAt: string | null; updatedBy: string | null;
+  schemaVersion?: number; latestSchemaVersion?: number;
 }
 
 const GROUP_LABEL: Record<string, string> = {
@@ -71,6 +72,7 @@ export default function ModuleManagement() {
                   <p className="mt-1 text-sm text-gray-600">{m.description}</p>
                   <p className="mt-2 text-xs text-gray-400">
                     Menu: {m.menu.label}
+                    {!!m.latestSchemaVersion && <> · database v{m.schemaVersion ?? 0}/{m.latestSchemaVersion}</>}
                     {m.updatedAt && <> · terakhir diubah {new Date(m.updatedAt).toLocaleString('id-ID')} oleh {m.updatedBy}</>}
                   </p>
                 </div>

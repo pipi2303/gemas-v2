@@ -20,6 +20,8 @@ import { logger } from './logger.js';
 import { SERVER_MODULES } from '../../modules/registry.server.js';
 import { findModuleMeta } from '../../modules/registry.meta.js';
 import type { ModuleMeta } from '../../modules/types.js';
+import type { ModuleMigration } from '../../modules/server-types.js';
+import crypto from 'crypto';
 
 export const MODULE_FLAGS_COLLECTION = 'moduleFlags';
 
@@ -44,9 +46,14 @@ async function flags(): Promise<Map<string, FlagRecord>> {
 }
 export function invalidateModuleFlags() { cache = null; }
 
+/** Modul yang skema/migrasinya gagal saat start: dimatikan sampai diperbaiki. */
+const brokenModules = new Map<string, string>();
+
 /** Alasan prasyarat yang belum terpenuhi (kosong = boleh dinyalakan). */
 export function unmetRequirements(meta: ModuleMeta): string[] {
   const out: string[] = [];
+  const broken = brokenModules.get(meta.id);
+  if (broken) out.push(`Pembaruan database modul gagal: ${broken}. Hubungi pengembang.`);
   for (const r of meta.requires) {
     if (r === 'postgres' && isUsingInMemoryStore()) out.push('Butuh database PostgreSQL (server sedang mode in-memory).');
     if (r === 'otp') {
@@ -85,6 +92,8 @@ export async function moduleStatusList() {
       unmet: unmetRequirements(meta),
       updatedAt: rec?.updatedAt ?? null,
       updatedBy: rec?.updatedBy ?? null,
+      schemaVersion: appliedVersions.get(meta.id) ?? 0,
+      latestSchemaVersion: latestVersion(meta.id),
     });
   }
   return list;
@@ -117,13 +126,111 @@ export function requireModuleEnabled(id: string) {
   };
 }
 
-/** DDL semua modul (dijalankan saat start, walau modul mati). */
+// ── Skema & migrasi modul ───────────────────────────────────────────────────
+const MIGRATIONS_TABLE_SQL = `
+CREATE SCHEMA IF NOT EXISTS gemas_modules;
+CREATE TABLE IF NOT EXISTS gemas_modules.migrations (
+  module_id  TEXT NOT NULL,
+  version    INT  NOT NULL,
+  name       TEXT NOT NULL,
+  checksum   TEXT NOT NULL,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (module_id, version)
+);`;
+
+const appliedVersions = new Map<string, number>();
+
+function latestVersion(id: string): number {
+  const m = SERVER_MODULES.find(x => x.meta.id === id)?.part.migrations ?? [];
+  return m.reduce((max, x) => Math.max(max, x.version), 0);
+}
+
+export function migrationChecksum(m: ModuleMigration): string {
+  return crypto.createHash('sha256').update(m.sql).digest('hex').slice(0, 16);
+}
+
+/** Versi harus 1..n berurutan tanpa duplikat -- kesalahan pengembang, ditolak keras. */
+export function validateMigrations(moduleId: string, list: ModuleMigration[]): ModuleMigration[] {
+  const sorted = [...list].sort((a, b) => a.version - b.version);
+  sorted.forEach((m, i) => {
+    if (!Number.isInteger(m.version) || m.version !== i + 1) {
+      throw new Error(`Migrasi modul ${moduleId}: versi harus 1..${sorted.length} berurutan (ditemukan ${m.version})`);
+    }
+    if (!m.sql?.trim()) throw new Error(`Migrasi modul ${moduleId} v${m.version}: SQL kosong`);
+  });
+  return sorted;
+}
+
+type Db = { query: (s: string, p?: any[]) => Promise<any>; connect: () => Promise<any> };
+
+/**
+ * Jalankan migrasi satu modul yang belum tercatat. Tiap versi = satu transaksi
+ * dengan advisory lock per modul, jadi dua container yang start bersamaan tidak
+ * menjalankan migrasi yang sama dua kali. Mengembalikan versi terakhir yang
+ * tercatat. Melempar error kalau satu versi gagal (versi sebelumnya tetap).
+ */
+export async function runModuleMigrations(pool: Db, moduleId: string, list: ModuleMigration[]): Promise<number> {
+  const migrations = validateMigrations(moduleId, list);
+  await pool.query(MIGRATIONS_TABLE_SQL);
+  const done = await pool.query(
+    `SELECT version, checksum FROM gemas_modules.migrations WHERE module_id = $1`, [moduleId]
+  );
+  const applied = new Map<number, string>(done.rows.map((r: any) => [r.version, r.checksum]));
+  for (const [v, sum] of applied) {
+    const m = migrations.find(x => x.version === v);
+    if (m && migrationChecksum(m) !== sum) {
+      logger.warn('Migrasi modul yang sudah jalan telah diubah -- tidak dijalankan ulang', { module: moduleId, version: v });
+    }
+  }
+  let current = applied.size ? Math.max(...applied.keys()) : 0;
+  for (const m of migrations) {
+    if (applied.has(m.version)) continue;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['gemas_module:' + moduleId]);
+      const again = await client.query(
+        'SELECT 1 FROM gemas_modules.migrations WHERE module_id = $1 AND version = $2', [moduleId, m.version]
+      );
+      if (!again.rows.length) {
+        await client.query(m.sql);
+        await client.query(
+          `INSERT INTO gemas_modules.migrations (module_id, version, name, checksum) VALUES ($1, $2, $3, $4)`,
+          [moduleId, m.version, m.name, migrationChecksum(m)]
+        );
+        logger.info('Migrasi modul dijalankan', { module: moduleId, version: m.version, name: m.name });
+      }
+      await client.query('COMMIT');
+      current = Math.max(current, m.version);
+    } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw new Error(`v${m.version} (${m.name}): ${err?.message ?? err}`);
+    } finally {
+      client.release();
+    }
+  }
+  return current;
+}
+
+/**
+ * DDL + migrasi semua modul (dijalankan saat start, walau modul mati).
+ * Kegagalan satu modul tidak menghentikan aplikasi: modul itu ditandai rusak
+ * dan otomatis mati (lihat unmetRequirements).
+ */
 export async function initModuleSchemas(): Promise<void> {
   if (isUsingInMemoryStore()) return;
+  const pool = getPool() as unknown as Db;
   for (const { meta, part } of SERVER_MODULES) {
-    if (!part.schemaSql) continue;
-    await getPool().query(part.schemaSql);
-    logger.info('Skema modul siap', { module: meta.id });
+    try {
+      if (part.schemaSql) await pool.query(part.schemaSql);
+      const version = part.migrations?.length ? await runModuleMigrations(pool, meta.id, part.migrations) : 0;
+      appliedVersions.set(meta.id, version);
+      brokenModules.delete(meta.id);
+      logger.info('Skema modul siap', { module: meta.id, version });
+    } catch (err: any) {
+      brokenModules.set(meta.id, err?.message ?? String(err));
+      logger.error('Skema modul gagal disiapkan -- modul dimatikan sementara', { module: meta.id, error: err?.message });
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useId } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../../lib/apiClient';
+import { useServerList, fetchAllPages, type ListParams } from '../../lib/useServerList';
 import { roleStyle } from '../../lib/familyRole';
 import { Member, Attestation } from '../types';
 import { ChurchAsset } from './AssetManagement';
@@ -2191,9 +2192,13 @@ export function MemberDatabase() {
     return { total:members.length, aktif, pindah, meninggal, tidakAktif, lakiLaki, perempuan, sudahSidi };
   },[members]);
 
+  // true bila API v2 gagal -> filter lama di browser dipakai (lihat useServerList).
+  const [serverFallback, setServerFallback] = useState(false);
+
   // ── Filtered + Sorted ─────────────────────────────────────────────────────
   const filtered = useMemo(()=>{
     let r = members;
+    if (!serverFallback) return [] as Member[];
     if(searchQ) { const q=searchQ.toLowerCase(); r=r.filter(m=>m.fullName.toLowerCase().includes(q)||m.memberNumber?.toLowerCase().includes(q)||m.familyCode?.toLowerCase().includes(q)||m.phone?.includes(q)); }
     if(sectorF!=='all') r=r.filter(m=>m.sectorId===sectorF);
     if(statusF!=='all') r=r.filter(m=>m.membershipStatus===statusF);
@@ -2229,12 +2234,30 @@ export function MemberDatabase() {
         : String(av).localeCompare(String(bv), 'id', { numeric: true });
       return sort.dir==='asc'?cmp:-cmp;
     });
-  },[members,searchQ,sectorF,statusF,genderF,pelkatF,ageF,periodeField,periodeFrom,periodeTo,sort]);
+  },[members,searchQ,sectorF,statusF,genderF,pelkatF,ageF,periodeField,periodeFrom,periodeTo,sort,serverFallback]);
 
-  const ITEMS = pageSize==='all' ? Math.max(filtered.length,1) : (view==='card' ? 12 : pageSize);
-  const totalPages = Math.max(1,Math.ceil(filtered.length/ITEMS));
+  // ── Daftar dari server (/api/v2/members): cari/filter/urut/halaman di database.
+  // `filtered` di atas hanya dipakai sebagai cadangan bila API v2 tidak tersedia.
+  const serverFilters: ListParams = {
+    q: searchQ.trim(), sectorId: sectorF, status: statusF, gender: genderF, pelkat: pelkatF, ageGroup: ageF,
+    periodField: (periodeFrom || periodeTo) ? periodeField : undefined, periodFrom: periodeFrom, periodTo: periodeTo,
+    sort: sort.col, order: sort.dir,
+  };
+  const SERVER_ITEMS = pageSize==='all' ? 1000 : (view==='card' ? 12 : pageSize);
+  const srv = useServerList<Member>('/api/v2/members', { ...serverFilters, page, pageSize: SERVER_ITEMS }, { reloadKey: members });
+  const serverMode = !srv.failed;
+  useEffect(() => { if (srv.failed) setServerFallback(true); }, [srv.failed]);
+  const filteredCount = serverMode ? srv.total : filtered.length;
+
+  const ITEMS = pageSize==='all' ? Math.max(filteredCount,1) : (view==='card' ? 12 : pageSize);
+  const totalPages = Math.max(1,Math.ceil(filteredCount/ITEMS));
   const startIdx = (page-1)*ITEMS;
-  const pageItems = filtered.slice(startIdx, startIdx+ITEMS);
+  // Data lengkap tiap anggota tetap dari AppContext (sama dengan yang diedit), urutan & halaman dari server.
+  const pageItems = serverMode
+    ? srv.rows.map(r => members.find(m => m.id === r.id) ?? r)
+    : filtered.slice(startIdx, startIdx+ITEMS);
+  // Halaman terakhir bisa hilang setelah filter/hapus: kembali ke halaman yang ada.
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
   const sortToggle = (col:string)=>setSort(s=>({col,dir:s.col===col&&s.dir==='asc'?'desc':'asc'}));
   const SortIcon = ({col}:{col:string})=>{
@@ -2301,7 +2324,13 @@ export function MemberDatabase() {
   };
 
   // ── Export ─────────────────────────────────────────────────────────────────
-  const exportExcel = () => {
+  const exportExcel = async () => {
+    // Ekspor mengikuti filter yang sedang aktif (semua halaman, bukan hanya yang tampil).
+    let exportRows: Member[] = filtered;
+    if (serverMode) {
+      try { exportRows = await fetchAllPages<Member>('/api/v2/members', serverFilters); }
+      catch (e: any) { toast.error('Gagal mengambil data untuk ekspor: ' + (e?.message || e)); return; }
+    }
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2,'0');
     const tgl = `${pad(now.getDate())}${pad(now.getMonth()+1)}${now.getFullYear()}`;
@@ -2322,7 +2351,7 @@ export function MemberDatabase() {
       'Catatan','Riwayat Lain','Tgl Bergabung','Dibuat','Diperbarui',
     ];
 
-    const rows = filtered.map((m, i) => [
+    const rows = exportRows.map((m, i) => [
       i + 1,
       m.memberNumber || '',
       m.fullName,
@@ -2601,11 +2630,11 @@ export function MemberDatabase() {
               style={{borderColor:'#fca5a5',color:'#ef4444'}}>
               <X className="w-3 h-3"/>Reset Semua
             </button>
-            <span className="ml-auto text-xs font-semibold" style={{color:'#144f6b'}}>{filtered.length} anggota ditemukan</span>
+            <span className="ml-auto text-xs font-semibold" style={{color:'#144f6b'}}>{filteredCount} anggota ditemukan</span>
           </div>
         ) : (
           <div className="px-3 pb-2 flex justify-end">
-            <span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filtered.length} anggota total</span>
+            <span style={{fontSize:'12px',color:'#94a3b8',fontWeight:500}}>{filteredCount} anggota total</span>
           </div>
         )}
       </div>
@@ -2687,7 +2716,7 @@ export function MemberDatabase() {
           {/* Pagination */}
           <div className="flex items-center justify-between px-4 py-3 border-t" style={{borderColor:'#f1f5f9'}}>
             <div className="flex items-center gap-3">
-              <span style={{fontSize:'12px',color:'#64748b'}}>Menampilkan {Math.min(filtered.length,startIdx+1)}–{Math.min(filtered.length,startIdx+ITEMS)} dari {filtered.length}</span>
+              <span style={{fontSize:'12px',color:'#64748b'}}>Menampilkan {Math.min(filteredCount,startIdx+1)}–{Math.min(filteredCount,startIdx+ITEMS)} dari {filteredCount}</span>
               <select value={pageSize} onChange={e=>{const v=e.target.value; setPageSize(v==='all'?'all':Number(v)); setPage(1);}}
                 className="px-2 py-1 rounded-lg border text-xs focus:outline-none" style={{borderColor:'#e2e8f0',color:'#64748b'}}>
                 {[25,50,100].map(n=><option key={n} value={n}>{n}</option>)}

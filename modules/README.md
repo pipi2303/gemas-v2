@@ -8,7 +8,7 @@ per gereja di **Admin Sistem → Modul & Fitur**, tanpa mengubah file inti aplik
 | File | Isi | Wajib |
 |---|---|---|
 | `meta.ts` | Identitas, kelompok, prasyarat, menu, hak akses (`defineModuleMeta`) | Ya |
-| `server.ts` | `schemaSql`, `router` (pengurus), `jemaatRouter`, `backupTables` | Bila ada data/API |
+| `server.ts` | `schemaSql`, `router` (pengurus), `jemaatRouter`, `backupTables`, `migrations` | Bila ada data/API |
 | `client.tsx` | Halaman di aplikasi pengurus | Bila ada menu |
 | `jemaat.tsx` | Kartu di aplikasi jemaat | Opsional |
 
@@ -43,3 +43,23 @@ Contoh lengkap: `modules/tautan-penting/`.
 |---|---|
 | `/api/m/<id>/*` | login pengurus + modul menyala (404 bila mati) |
 | `/api/v2/jemaat/m/<id>/*` | modul menyala + sesi jemaat |
+
+## Mengubah skema setelah rilis (`migrations`)
+
+`schemaSql` hanya untuk bentuk awal tabel (`CREATE ... IF NOT EXISTS`). Perubahan
+sesudah modul dipakai gereja (tambah kolom, index, isi ulang data) ditulis sebagai
+migrasi bernomor di `server.ts`:
+
+```ts
+migrations: [
+  { version: 1, name: 'index urutan tampil', sql: 'CREATE INDEX ...' },
+  { version: 2, name: 'kolom ikon', sql: 'ALTER TABLE mod_x.items ADD COLUMN icon TEXT' },
+]
+```
+
+- Versi 1, 2, 3, ... berurutan; tiap versi jalan sekali per database dalam satu
+  transaksi dan dicatat di `gemas_modules.migrations`.
+- Jangan mengubah/menghapus migrasi yang sudah rilis (server memberi peringatan bila
+  isinya berubah); tambahkan versi baru.
+- Bila satu migrasi gagal, hanya modul itu yang mati sementara; alasannya tampil di
+  Admin Sistem -> Modul & Fitur. Aplikasi lain tetap jalan.
