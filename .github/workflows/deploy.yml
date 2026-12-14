@@ -149,9 +149,12 @@ jobs:
           # Login jemaat via OTP. Semua opsional: kalau secret kosong, portal jemaat mati.
           STACK_OTP_PROVIDER: ${{ secrets.STACK_OTP_PROVIDER }}
           STACK_OTP_ALLOW_CONSOLE: ${{ secrets.STACK_OTP_ALLOW_CONSOLE }}
-          STACK_FONNTE_TOKEN: ${{ secrets.STACK_FONNTE_TOKEN }}
-          STACK_OTP_WEBHOOK_URL: ${{ secrets.STACK_OTP_WEBHOOK_URL }}
-          STACK_OTP_WEBHOOK_SECRET: ${{ secrets.STACK_OTP_WEBHOOK_SECRET }}
+          STACK_SMTP_HOST: ${{ secrets.STACK_SMTP_HOST }}
+          STACK_SMTP_PORT: ${{ secrets.STACK_SMTP_PORT }}
+          STACK_SMTP_SECURE: ${{ secrets.STACK_SMTP_SECURE }}
+          STACK_SMTP_USER: ${{ secrets.STACK_SMTP_USER }}
+          STACK_SMTP_PASS: ${{ secrets.STACK_SMTP_PASS }}
+          STACK_OTP_EMAIL_FROM: ${{ secrets.STACK_OTP_EMAIL_FROM }}
           STACK_CHURCH_NAME: ${{ secrets.STACK_CHURCH_NAME }}
           # Identitas gereja & modul (server/lib/churchConfig.ts, server/lib/modules.ts). Opsional.
           STACK_CHURCH_SLUG: ${{ secrets.STACK_CHURCH_SLUG }}
@@ -179,9 +182,12 @@ jobs:
             --arg image_tag "$IMAGE_TAG" \
             --arg otp_provider "${STACK_OTP_PROVIDER:-disabled}" \
             --arg otp_allow_console "${STACK_OTP_ALLOW_CONSOLE:-false}" \
-            --arg fonnte_token "$STACK_FONNTE_TOKEN" \
-            --arg otp_webhook_url "$STACK_OTP_WEBHOOK_URL" \
-            --arg otp_webhook_secret "$STACK_OTP_WEBHOOK_SECRET" \
+            --arg smtp_host "$STACK_SMTP_HOST" \
+            --arg smtp_port "${STACK_SMTP_PORT:-587}" \
+            --arg smtp_secure "${STACK_SMTP_SECURE:-false}" \
+            --arg smtp_user "$STACK_SMTP_USER" \
+            --arg smtp_pass "$STACK_SMTP_PASS" \
+            --arg otp_email_from "$STACK_OTP_EMAIL_FROM" \
             --arg church_name "${STACK_CHURCH_NAME:-GEMAS}" \
             --arg church_slug "${STACK_CHURCH_SLUG:-gemas}" \
             --arg church_short_name "$STACK_CHURCH_SHORT_NAME" \
@@ -202,9 +208,12 @@ jobs:
                 {name: "IMAGE_TAG", value: $image_tag},
                 {name: "OTP_PROVIDER", value: $otp_provider},
                 {name: "OTP_ALLOW_CONSOLE", value: $otp_allow_console},
-                {name: "FONNTE_TOKEN", value: $fonnte_token},
-                {name: "OTP_WEBHOOK_URL", value: $otp_webhook_url},
-                {name: "OTP_WEBHOOK_SECRET", value: $otp_webhook_secret},
+                {name: "SMTP_HOST", value: $smtp_host},
+                {name: "SMTP_PORT", value: $smtp_port},
+                {name: "SMTP_SECURE", value: $smtp_secure},
+                {name: "SMTP_USER", value: $smtp_user},
+                {name: "SMTP_PASS", value: $smtp_pass},
+                {name: "OTP_EMAIL_FROM", value: $otp_email_from},
                 {name: "CHURCH_NAME", value: $church_name},
                 {name: "CHURCH_SLUG", value: $church_slug},
                 {name: "CHURCH_SHORT_NAME", value: $church_short_name},
