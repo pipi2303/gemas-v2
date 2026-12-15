@@ -45,6 +45,8 @@ import { toast } from 'sonner';
 
 export function UserManagement() {
   const { users, addUser, updateUser, deleteUser, currentUser, customRoles, sectors } = useApp();
+  const isRoleSectorScoped = (role: string) =>
+    role === 'Ketua Sektor' || !!customRoles.find(r => r.name === role && (r as any).isSectorScoped);
   const { sorted: sortedUsers, sortKey, sortDir, requestSort } = useSortable(users);
   const allRoleNames: string[] = ['Admin', 'Majelis', 'Ketua Sektor', 'Operator', ...customRoles.map(r => r.name)];
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -97,7 +99,7 @@ export function UserManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const assignedSectorId = formData.role === 'Ketua Sektor' ? (formData.assignedSectorId || undefined) : undefined;
+    const assignedSectorId = isRoleSectorScoped(formData.role) ? (formData.assignedSectorId || undefined) : undefined;
 
     if (formMode === 'add') {
       addUser({ ...formData, assignedSectorId } as any);
@@ -408,7 +410,7 @@ export function UserManagement() {
                   </Select>
                 </div>
 
-                {formData.role === 'Ketua Sektor' && (
+                {isRoleSectorScoped(formData.role) && (
                   <div>
                     <Label>Sektor yang Dikelola *</Label>
                     <Select

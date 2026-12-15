@@ -81,7 +81,7 @@ const ROLE_COLORS = [
   { value: '#0d9488', label: 'Teal'    },
 ];
 
-const EMPTY_ROLE_FORM = { name: '', description: '', tanggung: '', warna: '#144f6b' };
+const EMPTY_ROLE_FORM = { name: '', description: '', tanggung: '', warna: '#144f6b', isSectorScoped: false };
 const EMPTY_USER_FORM = { name: '', username: '', password: '', email: '', role: 'Operator' as UserRole };
 
 // ─── SortTh ──────────────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ export function RolesManagement() {
     setRoleModalMode('edit');
     setEditingBuiltIn(false);
     setEditRoleId(role.id);
-    setRoleForm({ name: role.name, description: role.description, tanggung: role.tanggung, warna: role.warna });
+    setRoleForm({ name: role.name, description: role.description, tanggung: role.tanggung, warna: role.warna, isSectorScoped: role.isSectorScoped ?? false });
     // Expand ke page-keyed penuh — kalau role ini masih format lama (kunci nama
     // modul), getPagePermission jatuh-balik ke izin modul induknya per submenu,
     // supaya editor menampilkan hak akses yang benar & role lama tidak terlihat
@@ -216,7 +216,7 @@ export function RolesManagement() {
       if (others.includes(name.toLowerCase())) { setRoleFormError('Nama role sudah ada.'); return; }
       updateCustomRole(editRoleId, {
         name, description: roleForm.description.trim(), tanggung: roleForm.tanggung.trim(),
-        warna: roleForm.warna, modulePermissions: roleModulePerms as Record<string, string[]>,
+        warna: roleForm.warna, isSectorScoped: roleForm.isSectorScoped, modulePermissions: roleModulePerms as Record<string, string[]>,
       });
     } else {
       if (allRoleNames.map(n => n.toLowerCase()).includes(name.toLowerCase())) {
@@ -224,7 +224,7 @@ export function RolesManagement() {
       }
       addCustomRole({
         name, description: roleForm.description.trim(), tanggung: roleForm.tanggung.trim(),
-        warna: roleForm.warna, modulePermissions: roleModulePerms as Record<string, string[]>,
+        warna: roleForm.warna, isSectorScoped: roleForm.isSectorScoped, modulePermissions: roleModulePerms as Record<string, string[]>,
       });
     }
     setShowRoleModal(false);
@@ -698,6 +698,15 @@ export function RolesManagement() {
                   ))}
                 </div>
               </div>
+
+              {!editingBuiltIn && (
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" checked={roleForm.isSectorScoped}
+                  onChange={e => setRoleForm(prev => ({ ...prev, isSectorScoped: e.target.checked }))}
+                  className="w-4 h-4 rounded" />
+                <span className="text-sm font-medium text-gray-700">Batasi data per sektor (seperti Ketua Sektor)</span>
+              </label>
+              )}
 
               {/* Hak Akses per Modul — hanya untuk custom role, granular sampai level submenu */}
               {!editingBuiltIn && (

@@ -11,7 +11,7 @@
 // Hak akses: sama dengan v1 (requirePermission per koleksi).
 // ============================================================
 import { Router, Response, NextFunction } from 'express';
-import { getPool, getOne, isUsingInMemoryStore } from '../lib/db.js';
+import { getPool, getOne, getAll, isUsingInMemoryStore } from '../lib/db.js';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/checkPermission.js';
 import { parsePagination, paginationMeta } from '../lib/pagination.js';
@@ -39,8 +39,14 @@ router.use((_req: AuthRequest, res: Response, next: NextFunction) => {
  *   undefined = tidak dibatasi; null = tidak boleh melihat apa pun; string = sektor.
  */
 async function sectorScope(req: AuthRequest): Promise<string | null | undefined> {
-  if (req.user?.role !== 'Ketua Sektor') return undefined;
-  const account = req.user.userId ? await getOne<any>('users', req.user.userId).catch(() => null) : null;
+  const role = req.user?.role;
+  if (!role) return undefined;
+  const isScoped = role === 'Ketua Sektor' || (
+    !['Admin', 'Majelis', 'Operator'].includes(role) &&
+    await getAll<any>('customRoles').then((rs: any[]) => !!rs.find((r: any) => r.name === role && r.isSectorScoped)).catch(() => false)
+  );
+  if (!isScoped) return undefined;
+  const account = req.user!.userId ? await getOne<any>('users', req.user!.userId).catch(() => null) : null;
   return account?.assignedSectorId ? String(account.assignedSectorId) : null;
 }
 

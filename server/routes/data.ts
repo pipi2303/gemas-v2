@@ -1196,7 +1196,7 @@ async function blockNotificationOwnershipViolation(collection: string, id: strin
 // fix ini cuma menutup jalur bypass lewat panggilan API langsung, sama
 // seperti scopeBySectorForKetuaSektor() di atas untuk members/families.
 async function scopeAnnouncementsForKetuaSektor(items: any[], user: { userId?: string; role?: string } | undefined): Promise<any[]> {
-  if (user?.role !== 'Ketua Sektor') return items;
+  if (!user?.role || !await isSectorScopedRole(user.role)) return items;
   const account = user.userId ? await getOne<any>('users', user.userId).catch(() => null) : null;
   const assignedSectorId = account?.assignedSectorId;
   return items.filter((a: any) => !a.targetSectors || a.targetSectors.length === 0 || (!!assignedSectorId && a.targetSectors.includes(assignedSectorId)));
@@ -1263,8 +1263,15 @@ async function blockMasterDataDeletionInUse(id: string): Promise<string | null> 
 // sensusSnapshots/consolidatedReportSnapshots -- itu artefak laporan yang
 // sudah dipublikasikan (mis. oleh Majelis/Admin), beda konteks dari data
 // mentah jemaat/keluarga.
+async function isSectorScopedRole(role: string): Promise<boolean> {
+  if (role === 'Ketua Sektor') return true;
+  if (BUILTIN_ROLE_NAMES.includes(role)) return false;
+  const allRoles = await getAll<any>('customRoles').catch(() => []);
+  return !!(allRoles as any[]).find((r: any) => r.name === role && r.isSectorScoped);
+}
+
 async function scopeBySectorForKetuaSektor(collection: string, items: any[], user: { userId?: string; role?: string } | undefined): Promise<any[]> {
-  if (user?.role !== 'Ketua Sektor') return items;
+  if (!user?.role || !await isSectorScopedRole(user.role)) return items;
   if (collection !== 'members' && collection !== 'families') return items;
   const account = user.userId ? await getOne<any>('users', user.userId).catch(() => null) : null;
   const assignedSectorId = account?.assignedSectorId;
