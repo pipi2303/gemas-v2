@@ -26,6 +26,7 @@ RUN npm ci --omit=dev && npm install tsx pg
 COPY --from=builder /app/dist ./dist
 COPY server ./server
 COPY scripts ./scripts
+COPY modules ./modules
 
 RUN chown -R nodejs:nodejs /app
 USER nodejs
