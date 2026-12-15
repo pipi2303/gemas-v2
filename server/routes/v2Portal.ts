@@ -22,7 +22,7 @@ import { logger } from '../lib/logger.js';
 
 const router = Router();
 
-interface PortalRequest extends Request { jemaat?: JemaatSession }
+export interface PortalRequest extends Request { jemaat?: JemaatSession }
 
 router.use((_req: Request, res: Response, next: NextFunction) => {
   if (isUsingInMemoryStore()) {

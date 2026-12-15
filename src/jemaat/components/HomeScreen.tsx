@@ -1,6 +1,8 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Cake, ChevronDown, Home, LogOut, User, Users } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Cake, ChevronDown, Heart, Home, LogOut, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
+
+const OfferingScreen = lazy(() => import('./OfferingScreen'));
 import { formatTanggal, hariMenujuUlangTahun, hitungUsia, labelUlangTahun } from '../lib';
 import { Avatar, Badge, Card, Row, Spinner } from './ui';
 import PrivacyNotice from './PrivacyNotice';
@@ -24,6 +26,7 @@ interface Props {
 export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLoggedOut, onSessionExpired }: Props) {
   const { modules } = useAppConfig();
   const [tab, setTab] = useState<Tab>('beranda');
+  const [showOffering, setShowOffering] = useState(false);
   const [family, setFamily] = useState<FamilyResponse | null>(null);
   const [familyError, setFamilyError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -178,6 +181,18 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
               </ul>
             </Card>
 
+            {/* Persembahan online */}
+            <button onClick={() => setShowOffering(true)}
+              className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
+                <Heart size={20} className="text-navy-600" />
+              </div>
+              <div>
+                <p className="font-semibold text-slate-800">Persembahan</p>
+                <p className="text-xs text-slate-500">Bayar via QRIS, upload bukti</p>
+              </div>
+            </button>
+
             {/* Kartu dari modul v2 yang menyala (modules/<id>/jemaat.tsx). */}
             {JEMAAT_WIDGETS.filter(w => modules.includes(w.meta.id)).map(({ meta, Widget }) => (
               <Suspense key={meta.id} fallback={null}><Widget /></Suspense>
@@ -262,6 +277,13 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
         </div>
       </nav>
       {showPrivacy && <PrivacyNotice onClose={() => setShowPrivacy(false)} />}
+      {showOffering && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
+            <OfferingScreen onBack={() => setShowOffering(false)} onSessionExpired={onSessionExpired} />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }

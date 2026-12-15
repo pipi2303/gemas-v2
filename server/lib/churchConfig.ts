@@ -45,3 +45,8 @@ export function churchIdentity(): ChurchIdentity {
     logoUrl: process.env.CHURCH_LOGO_URL?.trim() || '/logo-gemas.png',
   };
 }
+
+/** URL gambar QRIS statis gereja — kosong = fitur persembahan online dimatikan. */
+export function qrisUrl(): string {
+  return process.env.CHURCH_QRIS_URL?.trim() || '';
+}

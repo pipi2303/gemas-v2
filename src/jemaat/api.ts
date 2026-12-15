@@ -75,6 +75,21 @@ export interface FamilyResponse {
   members: FamilyMember[];
 }
 
+export interface OfferingConfig {
+  qrisUrl: string;
+  jenis: string[];
+}
+
+export interface JemaatOffering {
+  id: string;
+  jenis: string;
+  nominal: number;
+  catatan: string | null;
+  status: 'pending' | 'verified' | 'rejected';
+  created_at: string;
+  note_admin: string | null;
+}
+
 export interface RequestOtpResponse {
   ok: true;
   message: string;
@@ -94,4 +109,8 @@ export const api = {
   switchMember: (memberId: string) =>
     call<{ ok: true; activeMemberId: string }>('/me/switch', { method: 'POST', body: JSON.stringify({ memberId }) }),
   logout: () => call<{ ok: true }>('/auth/logout', { method: 'POST' }),
+  offeringConfig: () => call<OfferingConfig>('/offerings/config'),
+  offeringHistory: () => call<JemaatOffering[]>('/offerings'),
+  submitOffering: (data: { jenis: string; nominal: number; catatan?: string; bukti?: string }) =>
+    call<JemaatOffering>('/offerings', { method: 'POST', body: JSON.stringify(data) }),
 };

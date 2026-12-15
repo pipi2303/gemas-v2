@@ -54,6 +54,8 @@ services:
       FINANCE_ORG_ID: ${FINANCE_ORG_ID:-}
       # Sakelar darurat: id modul dipisah koma, dimatikan apa pun pilihan Admin.
       MODULES_FORCE_OFF: ${MODULES_FORCE_OFF:-}
+      # URL gambar QRIS statis gereja — kosong = persembahan online dimatikan
+      CHURCH_QRIS_URL: ${CHURCH_QRIS_URL:-}
     volumes:
       - gemas_v2_backups:/app/backups
     networks:

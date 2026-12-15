@@ -8,7 +8,8 @@ import {
   DollarSign, Plus, X, Calendar, CreditCard, User, FileText,
   Pencil, Trash2, Filter, Download, TrendingUp, Search,
   ChevronLeft, ChevronRight, Printer, ArrowUpRight, QrCode, Wallet,
-  ArrowUp, ArrowDown, ArrowUpDown, Landmark, Loader2, CheckCircle2, BadgeCheck, Maximize2
+  ArrowUp, ArrowDown, ArrowUpDown, Landmark, Loader2, CheckCircle2, BadgeCheck, Maximize2,
+  Clock, XCircle
 } from 'lucide-react';
 import { useSortable } from '../../hooks/useSortable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
@@ -166,7 +167,10 @@ export function OfferingsQRIS() {
   const { widths: monthlyColW, startResize: monthlyStartResize } = useResizableColumns('offerings-qris-monthly-recap', monthlyRecapDefaultWidths);
 
   const now = new Date();
-  const [activeTab, setActiveTab] = useState<'list' | 'stats' | 'monthly'>('list');
+  const [activeTab, setActiveTab] = useState<'list' | 'stats' | 'monthly' | 'online'>('list');
+  const [onlineOfferings, setOnlineOfferings] = useState<any[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineError, setOnlineError] = useState('');
   const [filterYear, setFilterYear] = useState(now.getFullYear());
   const [filterMonth, setFilterMonth] = useState<number>(-1); // -1 = all
   const [filterType, setFilterType] = useState('all');
@@ -429,6 +433,26 @@ export function OfferingsQRIS() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [depositOpen, depositRange.startDate, depositRange.endDate, depositResult]);
 
+  // ── Online offerings ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (activeTab !== 'online') return;
+    setOnlineLoading(true); setOnlineError('');
+    fetch('/api/v2/offerings', { credentials: 'same-origin' })
+      .then(r => r.ok ? r.json() : r.json().then((e: any) => Promise.reject(e?.error || 'Gagal')))
+      .then(setOnlineOfferings)
+      .catch((e: any) => setOnlineError(String(e)))
+      .finally(() => setOnlineLoading(false));
+  }, [activeTab]);
+
+  async function handleOnlineAction(id: string, action: 'verify' | 'reject', note?: string) {
+    const url = `/api/v2/offerings/${id}/${action}`;
+    const res = await fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    if (!res.ok) { toast.error('Gagal memperbarui'); return; }
+    const updated = await res.json();
+    setOnlineOfferings(list => list.map(o => o.id === id ? updated : o));
+    toast.success(action === 'verify' ? 'Persembahan diverifikasi' : 'Persembahan ditolak');
+  }
+
   // ── Print ────────────────────────────────────────────────────────────────────
   const handlePrint = () => {
     const w = window.open('', '_blank', 'width=900,height=700');
@@ -503,11 +527,11 @@ export function OfferingsQRIS() {
       {/* ── TOOLBAR ── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-2 p-1 rounded-xl" style={{ background: '#f1f5f9' }}>
-          {(['list','stats','monthly'] as const).map((t, i) => (
+          {(['list','stats','monthly','online'] as const).map((t, i) => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={tabCls(t)}
               style={activeTab === t ? { background: '#FFEFB2' } : {}}>
-              {['Daftar Transaksi','Statistik','Rekap Bulanan'][i]}
+              {['Daftar Transaksi','Statistik','Rekap Bulanan','Online'][i]}
             </button>
           ))}
         </div>
@@ -886,6 +910,56 @@ export function OfferingsQRIS() {
               </LVTable>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── TAB: ONLINE ── */}
+      {activeTab === 'online' && (
+        <div className="rounded-2xl border bg-white overflow-hidden" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+          <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: '#f1f5f9' }}>
+            <p className="text-sm font-semibold text-slate-700">Persembahan Online dari Jemaat</p>
+            <span className="text-xs text-slate-400">{onlineOfferings.filter(o => o.status === 'pending').length} menunggu verifikasi</span>
+          </div>
+          {onlineLoading && <div className="py-10 text-center text-sm text-slate-400">Memuat…</div>}
+          {onlineError && <div className="py-6 text-center text-sm text-red-500">{onlineError}</div>}
+          {!onlineLoading && !onlineError && onlineOfferings.length === 0 && (
+            <div className="py-10 text-center text-sm text-slate-400">Belum ada persembahan online.</div>
+          )}
+          {!onlineLoading && onlineOfferings.map(o => (
+            <div key={o.id} className="flex items-start gap-3 px-4 py-3 border-b last:border-0" style={{ borderColor: '#f8fafc' }}>
+              <div className="flex-1 min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-medium text-slate-800">{o.member_name || o.member_id}</span>
+                  <span className="text-xs text-slate-500">· {o.jenis} · {formatRp(o.nominal)}</span>
+                </div>
+                <p className="text-xs text-slate-400">{new Date(o.created_at).toLocaleString('id-ID')}</p>
+                {o.catatan && <p className="text-xs text-slate-500 italic">"{o.catatan}"</p>}
+                {o.note_admin && <p className="text-xs text-red-500">{o.note_admin}</p>}
+                {o.bukti && (
+                  <a href={o.bukti} target="_blank" rel="noopener noreferrer">
+                    <img src={o.bukti} alt="bukti" className="mt-1 max-h-24 rounded-lg border border-slate-200 object-contain" />
+                  </a>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {o.status === 'pending' && (
+                  <>
+                    <button onClick={() => handleOnlineAction(o.id, 'verify')}
+                      className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-100">
+                      <CheckCircle2 size={13} /> Verifikasi
+                    </button>
+                    <button onClick={() => { const n = prompt('Alasan penolakan:'); if (n !== null) handleOnlineAction(o.id, 'reject', n); }}
+                      className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100">
+                      <XCircle size={13} /> Tolak
+                    </button>
+                  </>
+                )}
+                {o.status === 'verified' && <span className="flex items-center gap-1 text-xs text-green-600 font-medium"><CheckCircle2 size={13}/> Terverifikasi</span>}
+                {o.status === 'rejected' && <span className="flex items-center gap-1 text-xs text-red-500 font-medium"><XCircle size={13}/> Ditolak</span>}
+                {o.status === 'pending'  && <Clock size={14} className="text-amber-400" />}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
