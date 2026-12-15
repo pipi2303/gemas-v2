@@ -100,6 +100,22 @@ export interface RequestOtpResponse {
   resendAfterSeconds: number;
 }
 
+export interface WartaItem {
+  id: string; title: string; date: string; week?: number; month?: number; year?: number;
+  sections?: { id: string; title: string; content: string; order: number }[];
+  announcements?: string[];
+}
+
+export interface WorshipScheduleItem {
+  id: string; type: string; title: string; date: string; time: string;
+  location: string; sermon_theme?: string; bible_verse?: string;
+}
+
+export interface EventItem {
+  id: string; title: string; date: string; time: string; location: string;
+  type: string; status: string; description?: string;
+}
+
 export const api = {
   requestOtp: (email: string) =>
     call<RequestOtpResponse>('/auth/request-otp', { method: 'POST', body: JSON.stringify({ email }) }),
@@ -120,4 +136,12 @@ export const api = {
     call<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify(sub) }),
   pushUnsubscribe: (endpoint: string) =>
     call<{ ok: true }>('/push/unsubscribe', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  wartas: () => call<WartaItem[]>('/wartas'),
+  worshipSchedules: () => call<WorshipScheduleItem[]>('/worship-schedules'),
+  events: () => call<EventItem[]>('/events'),
+  myRegistrations: () => call<string[]>('/events/my-registrations'),
+  registerEvent: (id: string) => call<{ ok: true }>(`/events/${id}/register`, { method: 'POST' }),
+  cancelEventRegistration: (id: string) => call<{ ok: true }>(`/events/${id}/register`, { method: 'DELETE' }),
+  requestAccountDeletion: (reason?: string) =>
+    call<{ ok: true }>('/account-deletion-request', { method: 'POST', body: JSON.stringify({ reason }) }),
 };

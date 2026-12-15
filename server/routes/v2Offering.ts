@@ -4,6 +4,8 @@ import { requireJemaat, PortalRequest } from './v2Portal.js';
 import { submitOffering, getOfferingsByMember, listOfferings, updateOfferingStatus } from '../lib/jemaatOffering.js';
 import { qrisUrl } from '../lib/churchConfig.js';
 import { logger } from '../lib/logger.js';
+import { upsert } from '../lib/db.js';
+import { sendPushToSectors } from '../lib/pushNotification.js';
 
 const JENIS = ['Mingguan', 'Syukur', 'Persepuluhan', 'Pembangunan', 'Diakonia', 'Lainnya'] as const;
 const MAX_BUKTI_BYTES = 3 * 1024 * 1024; // 3 MB base64
@@ -64,8 +66,20 @@ adminOfferingRouter.get('/', async (req: AuthRequest, res: Response) => {
 
 adminOfferingRouter.put('/:id/verify', async (req: AuthRequest, res: Response) => {
   try {
-    const row = await updateOfferingStatus(req.params.id, 'verified', req.user!.username);
+    const row = await updateOfferingStatus(String(req.params.id), 'verified', req.user!.username);
     if (!row) { res.status(404).json({ error: 'Tidak ditemukan' }); return; }
+    // Finance reconciliation: auto-create Offering record di gemas_store
+    const offeringId = `online_${row.id.slice(0, 8)}`;
+    await upsert('offerings', offeringId, {
+      id: offeringId,
+      date: new Date().toISOString().slice(0, 10),
+      type: row.jenis,
+      amount: row.nominal,
+      paymentMethod: 'QRIS',
+      memberId: row.member_id,
+      description: 'Persembahan online (diverifikasi)',
+      createdAt: new Date().toISOString(),
+    }).catch(e => logger.warn('Finance reconciliation gagal', { error: String(e) }));
     res.json(row);
   } catch (err) {
     logger.error('PUT offering/verify', { error: String(err) });
@@ -76,11 +90,27 @@ adminOfferingRouter.put('/:id/verify', async (req: AuthRequest, res: Response) =
 adminOfferingRouter.put('/:id/reject', async (req: AuthRequest, res: Response) => {
   const note = req.body?.note?.toString().trim() || 'Ditolak oleh admin';
   try {
-    const row = await updateOfferingStatus(req.params.id, 'rejected', req.user!.username, note);
+    const row = await updateOfferingStatus(String(req.params.id), 'rejected', req.user!.username, note);
     if (!row) { res.status(404).json({ error: 'Tidak ditemukan' }); return; }
     res.json(row);
   } catch (err) {
     logger.error('PUT offering/reject', { error: String(err) });
     res.status(500).json({ error: 'Gagal menolak' });
+  }
+});
+
+// ── Push broadcast dengan segmentasi sektor ───────────────────────────────────
+export const pushBroadcastRouter = Router();
+pushBroadcastRouter.use(requireAuth);
+
+pushBroadcastRouter.post('/', async (req: AuthRequest, res: Response) => {
+  const { title, body, url, sectorIds } = req.body ?? {};
+  if (!title || !body) { res.status(400).json({ error: 'title dan body wajib diisi' }); return; }
+  try {
+    const result = await sendPushToSectors({ title, body, url }, sectorIds);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    logger.error('POST /push/broadcast', { error: String(err) });
+    res.status(500).json({ error: 'Gagal mengirim notifikasi' });
   }
 });

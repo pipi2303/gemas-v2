@@ -19,7 +19,8 @@ import {
 } from '../lib/jemaatAuth.js';
 import { maskEmail } from '../lib/emailAddress.js';
 import { logger } from '../lib/logger.js';
-import { hasConsented, recordConsent, savePushSubscription, deletePushSubscription, CONSENT_VERSION } from '../lib/jemaatConsent.js';
+import { hasConsented, recordConsent, savePushSubscription, deletePushSubscription, CONSENT_VERSION, createDeletionRequest, registerForEvent, getMyRegistrations, cancelRegistration } from '../lib/jemaatConsent.js';
+import { getAll } from '../lib/db.js';
 
 const router = Router();
 
@@ -271,6 +272,96 @@ router.delete('/push/unsubscribe', requireJemaat, async (req: PortalRequest, res
     res.json({ ok: true });
   } catch (err) {
     fail(res, err, 'DELETE /jemaat/push/unsubscribe');
+  }
+});
+
+// ── Warta ─────────────────────────────────────────────────────────────────────
+router.get('/wartas', async (_req: Request, res: Response) => {
+  try {
+    const all = await getAll<any>('wartas');
+    const WARTA_FIELDS = ['id', 'title', 'date', 'week', 'month', 'year', 'sections', 'announcements'];
+    const result = all
+      .filter((w: any) => w.published)
+      .sort((a: any, b: any) => (b.date ?? '').localeCompare(a.date ?? ''))
+      .slice(0, 5)
+      .map((w: any) => Object.fromEntries(WARTA_FIELDS.filter(f => w[f] !== undefined).map(f => [f, w[f]])));
+    res.json(result);
+  } catch (err) {
+    fail(res, err, 'GET /jemaat/wartas');
+  }
+});
+
+// ── Jadwal Ibadah ─────────────────────────────────────────────────────────────
+router.get('/worship-schedules', async (_req: Request, res: Response) => {
+  try {
+    const all = await getAll<any>('worshipSchedules');
+    const today = new Date().toISOString().slice(0, 10);
+    const SCHEDULE_FIELDS = ['id', 'type', 'title', 'date', 'time', 'location', 'sermon_theme', 'bible_verse'];
+    const result = all
+      .filter((s: any) => (s.date ?? '') >= today)
+      .sort((a: any, b: any) => (a.date ?? '').localeCompare(b.date ?? ''))
+      .slice(0, 10)
+      .map((s: any) => Object.fromEntries(SCHEDULE_FIELDS.filter(f => s[f] !== undefined).map(f => [f, s[f]])));
+    res.json(result);
+  } catch (err) {
+    fail(res, err, 'GET /jemaat/worship-schedules');
+  }
+});
+
+// ── Events ────────────────────────────────────────────────────────────────────
+router.get('/events', async (_req: Request, res: Response) => {
+  try {
+    const all = await getAll<any>('events');
+    const result = all
+      .filter((e: any) => e.status === 'Akan Datang' || e.status === 'Berlangsung')
+      .sort((a: any, b: any) => (a.date ?? '').localeCompare(b.date ?? ''))
+      .slice(0, 20);
+    res.json(result);
+  } catch (err) {
+    fail(res, err, 'GET /jemaat/events');
+  }
+});
+
+router.get('/events/my-registrations', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    const ids = await getMyRegistrations(req.jemaat!.activeMemberId);
+    res.json(ids);
+  } catch (err) {
+    fail(res, err, 'GET /jemaat/events/my-registrations');
+  }
+});
+
+router.post('/events/:id/register', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    const s = req.jemaat!;
+    // get member name from DB
+    const pool = getPool();
+    const r = await pool.query(`SELECT data->>'fullName' AS name FROM jemaat.members WHERE id=$1`, [s.activeMemberId]);
+    const memberName = r.rows[0]?.name ?? undefined;
+    await registerForEvent(String(req.params.id), s.activeMemberId, memberName);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'POST /jemaat/events/:id/register');
+  }
+});
+
+router.delete('/events/:id/register', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    await cancelRegistration(String(req.params.id), req.jemaat!.activeMemberId);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'DELETE /jemaat/events/:id/register');
+  }
+});
+
+// ── UU PDP: Permintaan hapus akun ─────────────────────────────────────────────
+router.post('/account-deletion-request', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    const s = req.jemaat!;
+    await createDeletionRequest(s.email, s.activeMemberId, req.body?.reason?.toString().trim() || undefined);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'POST /jemaat/account-deletion-request');
   }
 });
 

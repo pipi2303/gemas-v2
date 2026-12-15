@@ -23,7 +23,7 @@ import letterNumbersRoutes from './routes/letterNumbers.js';
 import outgoingLettersRoutes from './routes/outgoingLetters.js';
 import incomingLettersRoutes from './routes/incomingLetters.js';
 import v2PortalRoutes, { requireJemaat } from './routes/v2Portal.js';
-import { jemaatOfferingRouter, adminOfferingRouter } from './routes/v2Offering.js';
+import { jemaatOfferingRouter, adminOfferingRouter, pushBroadcastRouter } from './routes/v2Offering.js';
 import modulesRoutes, { configHandler } from './routes/modules.js';
 import { mountStaffModuleRoutes, mountJemaatModuleRoutes } from './lib/modules.js';
 import v2JemaatRoutes from './routes/v2Jemaat.js';
@@ -183,6 +183,7 @@ export function createApp() {
   app.use('/api/v2/jemaat', v2PortalRoutes);
   app.use('/api/v2/jemaat/offerings', jemaatOfferingRouter);
   app.use('/api/v2/offerings', adminOfferingRouter);
+  app.use('/api/v2/push/broadcast', pushBroadcastRouter);
   app.use('/api/v2', v2JemaatRoutes);
 
   // Tangani seluruh request /api yang belum ter-handle agar tidak pernah jatuh ke Vite SPA index.html (<!doctype html>)

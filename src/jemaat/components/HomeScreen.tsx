@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, User, Users } from 'lucide-react';
+import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, Newspaper, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
 
 const OfferingScreen = lazy(() => import('./OfferingScreen'));
+const InfoScreen = lazy(() => import('./InfoScreen'));
 import { formatTanggal, hariMenujuUlangTahun, hitungUsia, labelUlangTahun } from '../lib';
 import { Avatar, Badge, Card, Row, Spinner } from './ui';
 import PrivacyNotice from './PrivacyNotice';
@@ -27,6 +28,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
   const { modules } = useAppConfig();
   const [tab, setTab] = useState<Tab>('beranda');
   const [showOffering, setShowOffering] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [pushState, setPushState] = useState<'unknown' | 'granted' | 'denied' | 'subscribed'>('unknown');
 
   useEffect(() => {
@@ -224,6 +226,18 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
               </div>
             </button>
 
+            {/* Info Jemaat */}
+            <button onClick={() => setShowInfo(true)}
+              className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
+                <Newspaper size={20} className="text-navy-600" />
+              </div>
+              <div>
+                <p className="font-semibold text-slate-800">Info Jemaat</p>
+                <p className="text-xs text-slate-500">Warta, jadwal ibadah, acara</p>
+              </div>
+            </button>
+
             {/* Kartu dari modul v2 yang menyala (modules/<id>/jemaat.tsx). */}
             {JEMAAT_WIDGETS.filter(w => modules.includes(w.meta.id)).map(({ meta, Widget }) => (
               <Suspense key={meta.id} fallback={null}><Widget /></Suspense>
@@ -297,6 +311,18 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
             </a>
 
             <button
+              onClick={async () => {
+                if (!window.confirm('Apakah Anda yakin ingin mengajukan permintaan hapus akun? Tim gereja akan memprosesnya sesuai UU PDP.')) return;
+                const reason = window.prompt('Alasan (opsional):') ?? undefined;
+                try { await api.requestAccountDeletion(reason || undefined); window.alert('Permintaan hapus akun berhasil dikirim.'); }
+                catch (e) { window.alert((e as Error).message); }
+              }}
+              className="text-xs text-red-500 underline underline-offset-2 w-full text-center py-1"
+            >
+              Minta hapus akun
+            </button>
+
+            <button
               onClick={logout}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-medium text-red-600 ring-1 ring-slate-200"
             >
@@ -330,6 +356,13 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
         <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
           <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
             <OfferingScreen onBack={() => setShowOffering(false)} onSessionExpired={onSessionExpired} />
+          </Suspense>
+        </div>
+      )}
+      {showInfo && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
+            <InfoScreen onBack={() => setShowInfo(false)} onSessionExpired={onSessionExpired} />
           </Suspense>
         </div>
       )}

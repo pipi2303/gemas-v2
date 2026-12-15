@@ -36,6 +36,7 @@
 1	src/app/components/OfferingsQRIS.tsx | TS2362 | The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 1	src/app/components/OfferingsQRIS.tsx | TS2363 | The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 1	src/app/components/OfferingsQRIS.tsx | TS2538 | Type 'unknown' cannot be used as an index type.
+1	src/app/components/RolesManagement.tsx | TS2339 | Property 'isSectorScoped' does not exist on type 'CustomRole'.
 1	src/app/components/RolesManagement.tsx | TS2345 | Argument of type '"isActive"' is not assignable to parameter of type 'never'.
 3	src/app/components/SacramentDatabase.tsx | TS2345 | Argument of type 'any' is not assignable to parameter of type 'never'.
 1	src/app/components/UserManagement.tsx | TS2345 | Argument of type '"email"' is not assignable to parameter of type 'never'.
@@ -59,5 +60,9 @@
 3	src/app/components/finance/FinanceTransaction.tsx | TS2347 | Untyped function calls may not accept type arguments.
 1	src/app/utils/financeReportExport.ts | TS2339 | Property 'getNumberOfPages' does not exist on type '{ events: PubSub; scaleFactor: number; pageSize: { width: number; getWidth: () => number; height: number; ge
 1	src/hooks/useResizableColumns.ts | TS2503 | Cannot find namespace 'React'.
+3	src/jemaat/components/OfferingScreen.tsx | TS2322 | Type '{ children: any[]; className: string; }' is not assignable to type '{ title?: string; children: ReactNode; action?: ReactNode; }'.
+1	src/jemaat/components/OfferingScreen.tsx | TS2322 | Type '{ children: any[]; key: any; className: string; }' is not assignable to type '{ title?: string; children: ReactNode; action?: ReactNode; }'.
+1	src/jemaat/components/OfferingScreen.tsx | TS2322 | Type '{ size: number; }' is not assignable to type '{ label?: string; }'.
+1	src/jemaat/components/OfferingScreen.tsx | TS2503 | Cannot find namespace 'React'.
 1	src/lib/useDraggable.ts | TS2503 | Cannot find namespace 'React'.
 1	src/main.tsx | TS5097 | An import path can only end with a '.tsx' extension when 'allowImportingTsExtensions' is enabled.
