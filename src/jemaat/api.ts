@@ -59,6 +59,8 @@ export interface MeResponse {
   profile: Profile;
   sector: { id: string; name: string | null } | null;
   family: { id: string; headName: string | null } | null;
+  hasConsented?: boolean;
+  consentVersion?: string;
 }
 
 export interface FamilyMember {
@@ -113,4 +115,9 @@ export const api = {
   offeringHistory: () => call<JemaatOffering[]>('/offerings'),
   submitOffering: (data: { jenis: string; nominal: number; catatan?: string; bukti?: string }) =>
     call<JemaatOffering>('/offerings', { method: 'POST', body: JSON.stringify(data) }),
+  recordConsent: () => call<{ ok: true }>('/consent', { method: 'POST' }),
+  pushSubscribe: (sub: PushSubscriptionJSON) =>
+    call<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify(sub) }),
+  pushUnsubscribe: (endpoint: string) =>
+    call<{ ok: true }>('/push/unsubscribe', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
 };

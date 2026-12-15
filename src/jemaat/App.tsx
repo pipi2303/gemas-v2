@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, MeResponse } from './api';
 import LoginScreen from './components/LoginScreen';
 import HomeScreen from './components/HomeScreen';
+import PrivacyNotice from './components/PrivacyNotice';
 import { Spinner, OfflineBanner } from './components/ui';
 import { saveCache, loadCache, clearCache } from './offlineCache';
 
@@ -42,7 +43,19 @@ export default function App() {
         <div className="flex flex-1 items-center justify-center"><Spinner label="Memuat…" /></div>
       )}
       {state.kind === 'login' && <LoginScreen onLoggedIn={load} />}
-      {state.kind === 'ready' && (
+      {state.kind === 'ready' && !state.me.hasConsented && (
+        <PrivacyNotice
+          forceConsent
+          onConsent={async () => {
+            await api.recordConsent().catch(() => {});
+            const me = await api.me().catch(() => ({ ...state.me, hasConsented: true }));
+            saveCache('me', me);
+            setState({ kind: 'ready', me });
+          }}
+          onClose={() => {}}
+        />
+      )}
+      {state.kind === 'ready' && state.me.hasConsented !== false && (
         <HomeScreen
           me={state.me}
           offlineSince={state.offlineSince}

@@ -19,6 +19,7 @@ import {
 } from '../lib/jemaatAuth.js';
 import { maskEmail } from '../lib/emailAddress.js';
 import { logger } from '../lib/logger.js';
+import { hasConsented, recordConsent, savePushSubscription, deletePushSubscription, CONSENT_VERSION } from '../lib/jemaatConsent.js';
 
 const router = Router();
 
@@ -153,11 +154,14 @@ router.get('/me', requireJemaat, async (req: PortalRequest, res: Response) => {
       [s.activeMemberId]
     );
     const row = r.rows[0];
+    const consented = await hasConsented(s.email).catch(() => true);
     res.json({
       ...sessionSummary(s),
       profile: pick(row.data, PROFILE_FIELDS),
       sector: row.sector_id ? { id: row.sector_id, name: row.sector_name } : null,
       family: row.family_id ? { id: row.family_id, headName: row.head_name } : null,
+      hasConsented: consented,
+      consentVersion: CONSENT_VERSION,
     });
   } catch (err) {
     fail(res, err, 'GET /jemaat/me');
@@ -189,6 +193,84 @@ router.post('/me/switch', requireJemaat, async (req: PortalRequest, res: Respons
     res.json({ ok: true, ...sessionSummary(s) });
   } catch (err) {
     fail(res, err, 'POST /jemaat/me/switch');
+  }
+});
+
+// ── UU PDP: consent ───────────────────────────────────────────────────────────
+router.post('/consent', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    const ip = req.headers['x-forwarded-for']?.toString().split(',')[0] || req.socket.remoteAddress || '';
+    await recordConsent(req.jemaat!.email, ip);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'POST /jemaat/consent');
+  }
+});
+
+// ── UU PDP: data export ───────────────────────────────────────────────────────
+router.get('/me/export', requireJemaat, async (req: PortalRequest, res: Response) => {
+  try {
+    const pool = getPool();
+    const s = req.jemaat!;
+    const [memberR, offeringsR, sessionsR] = await Promise.all([
+      pool.query(
+        `SELECT m.data, m.family_id, m.sector_id,
+                s.name AS sector_name,
+                f.head_name, f.data->>'familyCode' AS family_code,
+                (SELECT json_agg(json_build_object(
+                  'fullName', fm.data->>'fullName', 'familyRole', fm.data->>'familyRole',
+                  'gender', fm.data->>'gender', 'birthDate', fm.data->>'birthDate'
+                )) FROM jemaat.members fm WHERE fm.family_id = m.family_id) AS family_members
+           FROM jemaat.members m
+           LEFT JOIN jemaat.sectors s ON s.id = m.sector_id
+           LEFT JOIN jemaat.families f ON f.id = m.family_id
+          WHERE m.id = $1`, [s.activeMemberId]),
+      pool.query(
+        `SELECT jenis, nominal, catatan, status, created_at, verified_at
+           FROM jemaat.offerings WHERE member_id=$1 ORDER BY created_at DESC`, [s.activeMemberId]),
+      pool.query(
+        `SELECT created_at, last_seen_at, revoked_at
+           FROM jemaat.portal_sessions WHERE email=$1 ORDER BY created_at DESC LIMIT 20`, [s.email]),
+    ]);
+    const row = memberR.rows[0];
+    res.setHeader('Content-Disposition', 'attachment; filename="data-saya-gemas.json"');
+    res.json({
+      exportedAt: new Date().toISOString(),
+      profile: row ? pick(row.data, PROFILE_FIELDS) : {},
+      sector: row?.sector_id ? { id: row.sector_id, name: row.sector_name } : null,
+      family: row?.family_id ? { code: row.family_code, headName: row.head_name, members: row.family_members } : null,
+      offerings: offeringsR.rows,
+      sessions: sessionsR.rows,
+    });
+  } catch (err) {
+    fail(res, err, 'GET /jemaat/me/export');
+  }
+});
+
+// ── Web Push: subscribe / unsubscribe ─────────────────────────────────────────
+router.post('/push/subscribe', requireJemaat, async (req: PortalRequest, res: Response) => {
+  const { endpoint, keys } = req.body ?? {};
+  if (!endpoint || !keys?.p256dh || !keys?.auth) { res.status(400).json({ error: 'Subscription tidak valid' }); return; }
+  try {
+    await savePushSubscription({
+      memberId: req.jemaat!.activeMemberId,
+      email: req.jemaat!.email,
+      endpoint, p256dh: keys.p256dh, auth: keys.auth,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'POST /jemaat/push/subscribe');
+  }
+});
+
+router.delete('/push/unsubscribe', requireJemaat, async (req: PortalRequest, res: Response) => {
+  const { endpoint } = req.body ?? {};
+  if (!endpoint) { res.status(400).json({ error: 'Endpoint wajib diisi' }); return; }
+  try {
+    await deletePushSubscription(endpoint);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, 'DELETE /jemaat/push/unsubscribe');
   }
 });
 

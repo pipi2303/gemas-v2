@@ -23,6 +23,7 @@ export async function publicConfig() {
   return {
     church: { slug: id.slug, name, shortName: id.shortName === id.name ? name : id.shortName, logoUrl: id.logoUrl },
     modules: await enabledModuleIds(),
+    vapidPublicKey: process.env.VAPID_PUBLIC_KEY?.trim() || '',
   };
 }
 

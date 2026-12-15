@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { Cake, ChevronDown, Heart, Home, LogOut, User, Users } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
 
 const OfferingScreen = lazy(() => import('./OfferingScreen'));
@@ -27,6 +27,37 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
   const { modules } = useAppConfig();
   const [tab, setTab] = useState<Tab>('beranda');
   const [showOffering, setShowOffering] = useState(false);
+  const [pushState, setPushState] = useState<'unknown' | 'granted' | 'denied' | 'subscribed'>('unknown');
+
+  useEffect(() => {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+    if (Notification.permission === 'denied') { setPushState('denied'); return; }
+    navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => {
+      setPushState(sub ? 'subscribed' : (Notification.permission === 'granted' ? 'granted' : 'unknown'));
+    }).catch(() => {});
+  }, []);
+
+  const handlePushToggle = useCallback(async () => {
+    if (pushState === 'subscribed') {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await sub.unsubscribe(); await api.pushUnsubscribe(sub.endpoint).catch(() => {}); }
+      setPushState('unknown');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { setPushState('denied'); return; }
+    const cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+    const vapidKey = cfg.vapidPublicKey as string | undefined;
+    if (!vapidKey) { setPushState('granted'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: vapidKey,
+    });
+    await api.pushSubscribe(sub.toJSON()).catch(() => {});
+    setPushState('subscribed');
+  }, [pushState]);
   const [family, setFamily] = useState<FamilyResponse | null>(null);
   const [familyError, setFamilyError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -247,6 +278,24 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
               Ada data yang keliru atau belum lengkap? Sampaikan ke sekretariat gereja atau ketua sektor Anda.{' '}
               <button onClick={() => setShowPrivacy(true)} className="font-medium text-navy-600 underline underline-offset-2">Pemberitahuan privasi</button>
             </p>
+
+            {/* Notifikasi push */}
+            {'Notification' in window && pushState !== 'denied' && (
+              <button onClick={handlePushToggle}
+                className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm ring-1 ring-slate-200">
+                {pushState === 'subscribed'
+                  ? <><BellOff size={18} className="text-slate-500" /><span className="flex-1 text-left text-slate-700">Nonaktifkan notifikasi</span></>
+                  : <><Bell size={18} className="text-navy-600" /><span className="flex-1 text-left text-slate-700">Aktifkan notifikasi</span></>}
+              </button>
+            )}
+
+            {/* Download data pribadi (UU PDP) */}
+            <a href="/api/v2/jemaat/me/export" download="data-saya-gemas.json"
+              className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm ring-1 ring-slate-200">
+              <Download size={18} className="text-slate-500" />
+              <span className="flex-1 text-left text-slate-700">Unduh data saya</span>
+            </a>
+
             <button
               onClick={logout}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-medium text-red-600 ring-1 ring-slate-200"

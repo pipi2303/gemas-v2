@@ -5,6 +5,7 @@ import { handleFinanceInMemoryQuery, initFinanceInMemorySeed } from './financeIn
 import { isRelationalCollection, relGetAll, relGetOne, relUpsert, relRemove, relCounts, relDeleteAll, JEMAAT_SCHEMA_SQL, migrateJemaatFromStore, RELATIONAL_COLLECTIONS, backfillContactNorm } from './jemaatStore.js';
 import { JEMAAT_AUTH_SCHEMA_SQL } from './jemaatAuth.js';
 import { JEMAAT_OFFERING_SCHEMA_SQL } from './jemaatOffering.js';
+import { JEMAAT_CONSENT_SCHEMA_SQL } from './jemaatConsent.js';
 
 const { Pool } = pg;
 
@@ -377,6 +378,7 @@ export async function initSchema() {
   if (filled > 0) console.log(`[DB] phone_norm/email_norm diisi untuk ${filled} anggota`);
   await p.query(JEMAAT_AUTH_SCHEMA_SQL);
   await p.query(JEMAAT_OFFERING_SCHEMA_SQL);
+  await p.query(JEMAAT_CONSENT_SCHEMA_SQL);
   // Tabel modul (modules/<id>/server.ts) -- dibuat walau modulnya mati.
   const { initModuleSchemas } = await import('./modules.js');
   await initModuleSchemas();

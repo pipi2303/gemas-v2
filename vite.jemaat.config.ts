@@ -29,6 +29,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // didaftarkan manual di src/jemaat/main.tsx
+      strategies: 'injectManifest',
+      srcDir: '.',
+      filename: 'sw.ts',
       manifest: {
         id: '/jemaat/',
         // Cadangan build; server menimpanya dengan identitas gereja (server/lib/branding.ts).
@@ -48,19 +51,8 @@ export default defineConfig({
           { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html}'],
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
-        cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            // Ikon & logo bersama (di luar /jemaat/).
-            urlPattern: ({ url }) => url.pathname.startsWith('/icons/') || url.pathname.startsWith('/logo-'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'jemaat-static', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 } },
-          },
-        ],
       },
       devOptions: { enabled: false },
     }),

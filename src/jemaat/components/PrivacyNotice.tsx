@@ -14,7 +14,11 @@ import { useAppConfig } from '../../lib/appConfig';
 
 const VERSI = 'Desember 2026';
 
-export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
+export default function PrivacyNotice({ onClose, forceConsent, onConsent }: {
+  onClose: () => void;
+  forceConsent?: boolean;
+  onConsent?: () => void;
+}) {
   const { church } = useAppConfig();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -28,7 +32,7 @@ export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
         <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-5 py-4">
           <ShieldCheck className="text-navy-600" size={22} aria-hidden />
           <h1 id="privasi-judul" className="flex-1 text-lg font-semibold text-slate-800">Pemberitahuan Privasi</h1>
-          <button onClick={onClose} aria-label="Tutup" className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
+          {!forceConsent && <button onClick={onClose} aria-label="Tutup" className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button>}
         </header>
         <div className="safe-bottom flex-1 space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-slate-700">
           <Section title="Siapa yang mengelola data Anda">
@@ -72,6 +76,15 @@ export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
           </Section>
 
           <p className="text-xs text-slate-400">Versi {VERSI}</p>
+
+          {forceConsent && (
+            <button
+              onClick={onConsent}
+              className="w-full rounded-xl bg-navy-600 py-3 font-semibold text-white"
+            >
+              Saya Setuju & Lanjutkan
+            </button>
+          )}
         </div>
       </div>
     </div>
