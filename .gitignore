@@ -19,3 +19,4 @@ archive/
 # fix_*.mjs. Lihat UU No. 27/2022 tentang Pelindungan Data Pribadi.
 master_members.json
 aset_migration_data.json
+.claude/
