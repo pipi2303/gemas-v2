@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { getAllPushSubscriptions, getPushSubscriptionsBySectors, deletePushSubscription } from './jemaatConsent.js';
 import { logger } from './logger.js';
 
