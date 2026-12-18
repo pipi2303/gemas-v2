@@ -119,6 +119,21 @@ export async function sendOtp(email: string, code: string, minutes: number): Pro
   throw new Error('Login jemaat belum diaktifkan');
 }
 
+/** Kirim email generic (bukan OTP) via SMTP yang sama. Tidak melempar di console/disabled. */
+export async function sendEmail(to: string, subject: string, text: string, html: string): Promise<boolean> {
+  if (otpProvider() !== 'smtp') {
+    logger.info('sendEmail (non-smtp)', { to, subject });
+    return false;
+  }
+  try {
+    await smtp().sendMail({ from: process.env.OTP_EMAIL_FROM || process.env.SMTP_USER, to, subject, text, html });
+    return true;
+  } catch (err) {
+    logger.error('sendEmail gagal', { to, subject, error: String((err as any)?.message) });
+    return false;
+  }
+}
+
 /** Hanya untuk test: kode OTP terakhir yang "dikirim" ke email ini. */
 export function lastOtpForTests(email: string): string | undefined {
   if (process.env.NODE_ENV !== 'test') return undefined;

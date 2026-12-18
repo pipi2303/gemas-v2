@@ -6,6 +6,7 @@ import { isRelationalCollection, relGetAll, relGetOne, relUpsert, relRemove, rel
 import { JEMAAT_AUTH_SCHEMA_SQL } from './jemaatAuth.js';
 import { JEMAAT_OFFERING_SCHEMA_SQL } from './jemaatOffering.js';
 import { JEMAAT_CONSENT_SCHEMA_SQL } from './jemaatConsent.js';
+import { SERVICE_SCHEDULING_SCHEMA_SQL } from './serviceScheduling.js';
 
 const { Pool } = pg;
 
@@ -379,6 +380,7 @@ export async function initSchema() {
   await p.query(JEMAAT_AUTH_SCHEMA_SQL);
   await p.query(JEMAAT_OFFERING_SCHEMA_SQL);
   await p.query(JEMAAT_CONSENT_SCHEMA_SQL);
+  await p.query(SERVICE_SCHEDULING_SCHEMA_SQL);
   // Tabel modul (modules/<id>/server.ts) -- dibuat walau modulnya mati.
   const { initModuleSchemas } = await import('./modules.js');
   await initModuleSchemas();

@@ -1,9 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, Newspaper, User, Users } from 'lucide-react';
+import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, Newspaper, Handshake, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
 
 const OfferingScreen = lazy(() => import('./OfferingScreen'));
 const InfoScreen = lazy(() => import('./InfoScreen'));
+const ScheduleScreen = lazy(() => import('./ScheduleScreen'));
+const ConfirmByToken = lazy(() => import('./ScheduleScreen').then(m => ({ default: m.ConfirmByToken })));
 import { formatTanggal, hariMenujuUlangTahun, hitungUsia, labelUlangTahun } from '../lib';
 import { Avatar, Badge, Card, Row, Spinner } from './ui';
 import PrivacyNotice from './PrivacyNotice';
@@ -29,6 +31,11 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
   const [tab, setTab] = useState<Tab>('beranda');
   const [showOffering, setShowOffering] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [confirmToken, setConfirmToken] = useState<string | null>(() => {
+    const p = new URLSearchParams(window.location.search);
+    return p.get('confirmToken');
+  });
   const [pushState, setPushState] = useState<'unknown' | 'granted' | 'denied' | 'subscribed'>('unknown');
 
   useEffect(() => {
@@ -238,6 +245,18 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
               </div>
             </button>
 
+            {/* Jadwal Pelayanan Saya */}
+            <button onClick={() => setShowSchedule(true)}
+              className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
+                <Handshake size={20} className="text-navy-600" />
+              </div>
+              <div>
+                <p className="font-semibold text-slate-800">Jadwal Pelayanan</p>
+                <p className="text-xs text-slate-500">Konfirmasi jadwal tugas ibadah</p>
+              </div>
+            </button>
+
             {/* Kartu dari modul v2 yang menyala (modules/<id>/jemaat.tsx). */}
             {JEMAAT_WIDGETS.filter(w => modules.includes(w.meta.id)).map(({ meta, Widget }) => (
               <Suspense key={meta.id} fallback={null}><Widget /></Suspense>
@@ -363,6 +382,23 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
         <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
           <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
             <InfoScreen onBack={() => setShowInfo(false)} onSessionExpired={onSessionExpired} />
+          </Suspense>
+        </div>
+      )}
+      {showSchedule && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
+            <ScheduleScreen onBack={() => setShowSchedule(false)} onSessionExpired={onSessionExpired} />
+          </Suspense>
+        </div>
+      )}
+      {confirmToken && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-slate-50">
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner /></div>}>
+            <ConfirmByToken token={confirmToken} onDone={() => {
+              setConfirmToken(null);
+              window.history.replaceState({}, '', window.location.pathname);
+            }} />
           </Suspense>
         </div>
       )}

@@ -1,9 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, Clock, MapPin, User, Plus, Search, X, Church, BookOpen,
   ChevronLeft, ChevronRight, Edit2, Trash2, Eye, FileText, Users,
   Music, Mic2, Piano, Video, Filter, LayoutGrid, List, Star, AlertCircle,
-  CheckCircle, PlayCircle, XCircle, Printer, Download, CalendarPlus, UserCheck
+  CheckCircle, PlayCircle, XCircle, Printer, Download, CalendarPlus, UserCheck,
+  Send, CircleDot
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { WorshipSchedule, WorshipType } from '../types';
@@ -182,6 +183,48 @@ export function WorshipSchedules() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<WorshipSchedule | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [officerDrafts, setOfficerDrafts] = useState<Record<string, string>>({}); // teks pencarian/manual sementara per kategori
+  const [confirmations, setConfirmations] = useState<Record<string, any[]>>({}); // scheduleId → []
+  const [sendingConfirm, setSendingConfirm] = useState(false);
+
+  useEffect(() => {
+    if (!showDetail) return;
+    fetch(`/api/v2/service-schedules/${showDetail.id}/confirmations`, { credentials: 'same-origin' })
+      .then(r => r.ok ? r.json() : [])
+      .then((data: any[]) => setConfirmations(c => ({ ...c, [showDetail.id]: data })))
+      .catch(() => {});
+  }, [showDetail?.id]);
+
+  async function sendConfirmations(schedule: WorshipSchedule) {
+    const officers = getAllOfficerNames(schedule);
+    const groups = getDisplayOfficerGroups(schedule);
+    const officerList = groups.flatMap(g => g.names.map(n => ({ name: n, category: g.category })));
+    if (officerList.length === 0) { toast.error('Tidak ada petugas di jadwal ini'); return; }
+    setSendingConfirm(true);
+    try {
+      const res = await fetch(`/api/v2/service-schedules/${schedule.id}/send-confirmations`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scheduleTitle: schedule.title,
+          scheduleDate: schedule.date,
+          scheduleTime: schedule.time,
+          officers: officerList,
+          clientOrigin: window.location.origin,
+        }),
+      });
+      const data = await res.json();
+      const sent = (data.results || []).filter((r: any) => r.sent).length;
+      const noEmail = (data.results || []).filter((r: any) => !r.sent).length;
+      toast.success(`Undangan terkirim ke ${sent} petugas${noEmail > 0 ? `, ${noEmail} tidak ditemukan/email kosong` : ''}`);
+      // refresh confirmations
+      fetch(`/api/v2/service-schedules/${schedule.id}/confirmations`, { credentials: 'same-origin' })
+        .then(r => r.json()).then((d: any[]) => setConfirmations(c => ({ ...c, [schedule.id]: d }))).catch(() => {});
+    } catch {
+      toast.error('Gagal mengirim undangan');
+    } finally {
+      setSendingConfirm(false);
+    }
+  }
 
 
   // ─── Derived data ─────────────────────────────────────────────────────────
@@ -876,6 +919,45 @@ export function WorshipSchedules() {
                 <div className="mt-5 p-4 bg-gray-50 rounded-lg border border-gray-200">
                   <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Deskripsi / Catatan</h4>
                   <p className="text-sm text-gray-700 leading-relaxed">{showDetail.description}</p>
+                </div>
+              )}
+
+              {/* Status Konfirmasi Petugas */}
+              {can('worship-schedules', 'edit') && (
+                <div className="mt-5 p-4 bg-blue-50 rounded-lg border border-blue-100">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Status Konfirmasi Petugas</h4>
+                    <button
+                      disabled={sendingConfirm}
+                      onClick={() => sendConfirmations(showDetail)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#144f6b] text-white rounded-lg text-xs font-medium hover:bg-[#0f3a52] disabled:opacity-40 transition-colors"
+                    >
+                      <Send className="w-3 h-3" />
+                      {sendingConfirm ? 'Mengirim…' : 'Kirim Undangan'}
+                    </button>
+                  </div>
+                  {!(confirmations[showDetail.id]?.length) ? (
+                    <p className="text-xs text-gray-400 italic">Belum ada undangan dikirim. Klik "Kirim Undangan" untuk mengirim ke semua petugas.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {confirmations[showDetail.id].map((c: any) => (
+                        <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                          <div className="min-w-0">
+                            <span className="font-medium text-slate-800">{c.officer_name}</span>
+                            <span className="text-xs text-slate-400 ml-1">({c.officer_category})</span>
+                            {!c.member_email && <span className="text-xs text-amber-600 ml-1">· email kosong</span>}
+                          </div>
+                          <span className={`shrink-0 flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
+                            c.status === 'confirmed' ? 'bg-green-100 text-green-700' :
+                            c.status === 'declined'  ? 'bg-red-100 text-red-600' :
+                            'bg-amber-100 text-amber-700'}`}>
+                            <CircleDot className="w-2.5 h-2.5" />
+                            {c.status === 'confirmed' ? 'Hadir' : c.status === 'declined' ? 'Tidak hadir' : 'Menunggu'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

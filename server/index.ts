@@ -17,6 +17,9 @@ import { createApp } from './app.js';
 import { encryptData } from './routes/backup.js';
 import { runAssetDepreciationJob } from './lib/financeAssetIntegration.js';
 import { dumpFinanceSchema } from './lib/financeBackup.js';
+import { getPendingReminders, markReminderSent } from './lib/serviceScheduling.js';
+import { sendEmail } from './lib/otpSender.js';
+import { churchIdentity } from './lib/churchConfig.js';
 
 // ── Validate environment variables ───────────────────────────────────────────
 function validateEnv() {
@@ -221,6 +224,28 @@ async function startServer() {
   cron.schedule('0 3 1 * *', () => { void runAssetDepreciationJob(getPool()); }, {
     timezone: 'Asia/Jakarta',
   });
+
+  // Reminder H-1 jadwal pelayan — setiap hari pukul 09:00 WIB
+  cron.schedule('0 9 * * *', async () => {
+    if (isUsingInMemoryStore()) return;
+    const church = churchIdentity().name;
+    const origin = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || '';
+    try {
+      const reminders = await getPendingReminders();
+      for (const r of reminders) {
+        if (!r.member_email) continue;
+        const url = `${origin}/jemaat/?confirmToken=${r.token}`;
+        const subject = `[${church}] Pengingat: Besok Anda bertugas sebagai ${r.officer_category}`;
+        const text = `Yth. ${r.officer_name},\n\nIni adalah pengingat bahwa besok Anda bertugas sebagai ${r.officer_category} pada:\n  ${r.schedule_title}\n  ${r.schedule_date}${r.schedule_time ? ' pukul ' + r.schedule_time : ''}\n\nKonfirmasi: ${url}\n\n-- ${church}`;
+        const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px"><p>Yth. <b>${r.officer_name}</b>,</p><p>Pengingat: besok Anda bertugas sebagai <b>${r.officer_category}</b> pada <b>${r.schedule_title}</b> (${r.schedule_date}${r.schedule_time ? ' · ' + r.schedule_time : ''}).</p><p><a href="${url}">Konfirmasi kehadiran</a></p><p style="color:#64748b;font-size:13px">-- ${church}</p></div>`;
+        const sent = await sendEmail(r.member_email, subject, text, html);
+        if (sent) await markReminderSent(r.id);
+      }
+      if (reminders.length > 0) logger.info('Reminder jadwal pelayan terkirim', { count: reminders.length });
+    } catch (err) {
+      logger.error('Cron reminder jadwal pelayan gagal', { error: String((err as any)?.message) });
+    }
+  }, { timezone: 'Asia/Jakarta' });
 
   const server = app.listen(PORT, '0.0.0.0', () => {
     logger.info(`GEMAS server running on http://0.0.0.0:${PORT}`, { port: PORT, env: process.env.NODE_ENV });

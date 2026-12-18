@@ -144,4 +144,27 @@ export const api = {
   cancelEventRegistration: (id: string) => call<{ ok: true }>(`/events/${id}/register`, { method: 'DELETE' }),
   requestAccountDeletion: (reason?: string) =>
     call<{ ok: true }>('/account-deletion-request', { method: 'POST', body: JSON.stringify({ reason }) }),
+  mySchedules: () => call<ServiceConfirmation[]>('/my-schedules'),
+  confirmSchedule: (token: string, action: 'confirmed' | 'declined', notes?: string) =>
+    fetch(`/api/v2/service-confirm/${token}`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, notes }),
+    }).then(r => r.json() as Promise<{ ok: true; status: string }>),
+  getConfirmInfo: (token: string) =>
+    fetch(`/api/v2/service-confirm/${token}`, { credentials: 'same-origin' })
+      .then(r => r.json() as Promise<ServiceConfirmation>),
 };
+
+export interface ServiceConfirmation {
+  id?: string;
+  schedule_title: string;
+  schedule_date: string;
+  schedule_time: string | null;
+  officer_name: string;
+  officer_category: string;
+  status: 'pending' | 'confirmed' | 'declined';
+  responded_at: string | null;
+  notes: string | null;
+  token?: string;
+}
