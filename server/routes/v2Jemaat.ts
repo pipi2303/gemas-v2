@@ -19,6 +19,7 @@ import { revokeSessionsByEmail, revokeSession } from '../lib/jemaatAuth.js';
 import { maskEmail } from '../lib/emailAddress.js';
 import { recordAuditEntry } from '../lib/auditLog.js';
 import { logger } from '../lib/logger.js';
+import { otpProvider, otpUnavailableReason, sendEmail } from '../lib/otpSender.js';
 
 const router = Router();
 
@@ -378,6 +379,35 @@ router.post('/jemaat-sessions/revoke', requirePermission('members'), async (req:
     });
   }
   res.json({ ok: true, revoked });
+});
+
+// ── SMTP status & test (Admin only) ──────────────────────────────────────────
+router.get('/smtp-status', requireRole('Admin'), (_req: AuthRequest, res: Response) => {
+  const provider = otpProvider();
+  const reason = otpUnavailableReason();
+  res.json({
+    provider,
+    configured: !reason,
+    reason,
+    host: process.env.SMTP_HOST?.trim() || null,
+    port: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : (provider === 'smtp' ? 587 : null),
+    user: process.env.SMTP_USER?.trim() || null,
+    from: process.env.OTP_EMAIL_FROM?.trim() || null,
+  });
+});
+
+router.post('/smtp-test', requireRole('Admin'), async (req: AuthRequest, res: Response) => {
+  const to = String(req.body?.to ?? '').trim();
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    res.status(400).json({ error: 'Alamat email tidak valid' }); return;
+  }
+  const church = process.env.CHURCH_NAME || 'GEMAS';
+  const subject = `[${church}] Email tes dari SMTP`;
+  const text = `Ini adalah email tes dari sistem ${church}. Kalau Anda menerima ini, konfigurasi SMTP sudah benar.`;
+  const html = `<div style="font-family:system-ui,Arial,sans-serif;padding:24px;max-width:480px"><p>Ini adalah email tes dari sistem <b>${church}</b>.</p><p style="color:#16a34a;font-weight:600">✓ Konfigurasi SMTP sudah benar.</p></div>`;
+  const sent = await sendEmail(to, subject, text, html);
+  if (sent) res.json({ ok: true });
+  else res.status(503).json({ error: 'SMTP belum dikonfigurasi atau gagal mengirim. Cek log server.' });
 });
 
 export default router;

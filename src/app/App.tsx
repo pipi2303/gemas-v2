@@ -26,6 +26,7 @@ const MinistryManagement = React.lazy(() => import('./components/MinistryManagem
 const EventCalendar = React.lazy(() => import('./components/EventCalendar').then(m => ({ default: m.EventCalendar })));
 const ModuleManagement = React.lazy(() => import('./components/ModuleManagement'));
 const JemaatSessions = React.lazy(() => import('./components/JemaatSessions'));
+const SmtpSettings = React.lazy(() => import('./components/SmtpSettings'));
 const PrayerRequests = React.lazy(() => import('./components/PrayerRequests').then(m => ({ default: m.PrayerRequests })));
 const UserManagement = React.lazy(() => import('./components/UserManagement').then(m => ({ default: m.UserManagement })));
 const ActivityLog = React.lazy(() => import('./components/ActivityLog').then(m => ({ default: m.ActivityLog })));
@@ -233,6 +234,8 @@ function AppContent() {
         return <ModuleManagement />;
       case 'jemaat-sessions':
         return <JemaatSessions />;
+      case 'smtp-settings':
+        return <SmtpSettings />;
 
       default: {
         // Halaman modul v2 (id 'm-...'), hanya bila modulnya menyala.
