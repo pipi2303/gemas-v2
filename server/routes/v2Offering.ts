@@ -4,17 +4,29 @@ import { requireJemaat, PortalRequest } from './v2Portal.js';
 import { submitOffering, getOfferingsByMember, listOfferings, updateOfferingStatus } from '../lib/jemaatOffering.js';
 import { qrisUrl } from '../lib/churchConfig.js';
 import { logger } from '../lib/logger.js';
-import { upsert } from '../lib/db.js';
+import { upsert, getOne } from '../lib/db.js';
 import { sendPushToSectors } from '../lib/pushNotification.js';
 
 const JENIS = ['Mingguan', 'Syukur', 'Persepuluhan', 'Pembangunan', 'Diakonia', 'Lainnya'] as const;
 const MAX_BUKTI_BYTES = 3 * 1024 * 1024; // 3 MB base64
+const MAX_QRIS_BYTES = 500 * 1024; // 500 KB per gambar QRIS
+const QRIS_CONFIG_ID = 'qris-config';
+
+/** Ambil map jenis → URL/base64 dari DB, fallback ke env CHURCH_QRIS_URL untuk semua jenis. */
+async function getQrisMap(): Promise<Record<string, string>> {
+  const rec = await getOne<{ qrisMap?: Record<string, string> }>('qrisSettings', QRIS_CONFIG_ID).catch(() => null);
+  if (rec?.qrisMap && Object.keys(rec.qrisMap).length > 0) return rec.qrisMap;
+  const fallback = qrisUrl();
+  if (!fallback) return {};
+  return Object.fromEntries(JENIS.map(j => [j, fallback]));
+}
 
 // ── Jemaat portal (/api/v2/jemaat/offerings) ─────────────────────────────────
 export const jemaatOfferingRouter = Router();
 
-jemaatOfferingRouter.get('/config', requireJemaat, (_req: PortalRequest, res: Response) => {
-  res.json({ qrisUrl: qrisUrl(), jenis: JENIS });
+jemaatOfferingRouter.get('/config', requireJemaat, async (_req: PortalRequest, res: Response) => {
+  const qrisMap = await getQrisMap().catch(() => ({}));
+  res.json({ qrisMap, jenis: JENIS });
 });
 
 jemaatOfferingRouter.get('/', requireJemaat, async (req: PortalRequest, res: Response) => {
@@ -96,6 +108,39 @@ adminOfferingRouter.put('/:id/reject', async (req: AuthRequest, res: Response) =
   } catch (err) {
     logger.error('PUT offering/reject', { error: String(err) });
     res.status(500).json({ error: 'Gagal menolak' });
+  }
+});
+
+// ── Admin: QRIS config (/api/v2/qris-config) ─────────────────────────────────
+export const qrisConfigRouter = Router();
+qrisConfigRouter.use(requireAuth);
+
+qrisConfigRouter.get('/', async (_req: AuthRequest, res: Response) => {
+  try {
+    const map = await getQrisMap();
+    res.json({ qrisMap: map, jenis: JENIS });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal mengambil konfigurasi QRIS' });
+  }
+});
+
+qrisConfigRouter.put('/', async (req: AuthRequest, res: Response) => {
+  const { qrisMap } = req.body ?? {};
+  if (!qrisMap || typeof qrisMap !== 'object') {
+    res.status(400).json({ error: 'qrisMap wajib diisi (object jenis→url/base64)' }); return;
+  }
+  // Validasi ukuran tiap gambar
+  for (const [jenis, val] of Object.entries(qrisMap)) {
+    if (typeof val === 'string' && val.length > MAX_QRIS_BYTES * 1.4) {
+      res.status(400).json({ error: `Gambar QRIS "${jenis}" terlalu besar (maks 500 KB)` }); return;
+    }
+  }
+  try {
+    await upsert('qrisSettings', QRIS_CONFIG_ID, { id: QRIS_CONFIG_ID, qrisMap });
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error('PUT qris-config', { error: String(err) });
+    res.status(500).json({ error: 'Gagal menyimpan konfigurasi QRIS' });
   }
 });
 

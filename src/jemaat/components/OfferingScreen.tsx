@@ -67,7 +67,8 @@ export default function OfferingScreen({ onBack, onSessionExpired }: Props) {
 
   const nomVal = Number(nominal.replace(/\D/g, ''));
   const nomValid = nomVal >= 1000;
-  const qrisUrl = config?.qrisUrl;
+  // QRIS per jenis: pakai qrisMap[jenis] kalau ada, fallback ke qrisUrl lama
+  const qrisUrl = config?.qrisMap?.[jenis] || config?.qrisUrl || null;
 
   return (
     <div className="flex flex-1 flex-col bg-slate-50">

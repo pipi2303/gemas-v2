@@ -78,7 +78,8 @@ export interface FamilyResponse {
 }
 
 export interface OfferingConfig {
-  qrisUrl: string;
+  qrisUrl?: string;         // legacy fallback
+  qrisMap?: Record<string, string>; // per jenis
   jenis: string[];
 }
 

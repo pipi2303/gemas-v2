@@ -23,7 +23,7 @@ import letterNumbersRoutes from './routes/letterNumbers.js';
 import outgoingLettersRoutes from './routes/outgoingLetters.js';
 import incomingLettersRoutes from './routes/incomingLetters.js';
 import v2PortalRoutes, { requireJemaat } from './routes/v2Portal.js';
-import { jemaatOfferingRouter, adminOfferingRouter, pushBroadcastRouter } from './routes/v2Offering.js';
+import { jemaatOfferingRouter, adminOfferingRouter, pushBroadcastRouter, qrisConfigRouter } from './routes/v2Offering.js';
 import { adminServiceScheduleRouter, jemaatScheduleRouter, publicConfirmRouter } from './routes/v2ServiceSchedule.js';
 import modulesRoutes, { configHandler } from './routes/modules.js';
 import { mountStaffModuleRoutes, mountJemaatModuleRoutes } from './lib/modules.js';
@@ -185,6 +185,7 @@ export function createApp() {
   app.use('/api/v2/jemaat/offerings', jemaatOfferingRouter);
   app.use('/api/v2/jemaat/my-schedules', jemaatScheduleRouter);
   app.use('/api/v2/offerings', adminOfferingRouter);
+  app.use('/api/v2/qris-config', qrisConfigRouter);
   app.use('/api/v2/service-schedules', adminServiceScheduleRouter);
   app.use('/api/v2/service-confirm', publicConfirmRouter);
   app.use('/api/v2/push/broadcast', pushBroadcastRouter);
