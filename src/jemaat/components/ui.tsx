@@ -1,4 +1,4 @@
-import { useEffect, useState, ReactNode } from 'react';
+import { useEffect, useState, type Attributes, ReactNode } from 'react';
 import { WifiOff } from 'lucide-react';
 import { inisial } from '../lib';
 
@@ -41,9 +41,9 @@ export function Avatar({ name, size = 48, tone = 'light' }: { name?: string | nu
   );
 }
 
-export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
+export function Card({ title, children, action, className = '' }: Attributes & { title?: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between">
           {title && <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>}

@@ -63,6 +63,7 @@ export default defineConfig({
     sourcemap: false,
   },
   server: {
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.gemas-local/**'] },
     port: 5174,
     proxy: { '/api': 'http://localhost:3000', '/icons': 'http://localhost:3000', '/logo-': 'http://localhost:3000' },
   },

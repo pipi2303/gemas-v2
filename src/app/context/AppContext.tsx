@@ -1,3 +1,4 @@
+import { collectionEnabled, useAppConfig } from '../../lib/appConfig';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { api, apiSave, apiRemove, setToken, clearToken, getToken } from '../../lib/apiClient';
@@ -459,6 +460,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Data demo modul Peribadahan & Kegiatan: hanya isi koleksi yang benar-benar kosong.
     const seedDemoCollection = async <T extends { id: string }>(collection: string, items: T[]) => {
+      if (!collectionEnabled(collection)) return [];
       const existing = asArray<T>(await api.get<T[]>(`/api/data/${collection}`).catch(() => [] as T[]));
       if (existing.length > 0) return existing;
       await Promise.all(items.map(item => apiSave(collection, item.id, item)));
@@ -600,7 +602,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMasterDataItems(finalMasterData);
 
     // ChurchAssets: load dari DB, seed jika kosong
-    {
+    if (collectionEnabled('churchAssets')) {
       const INITIAL_ASSETS: ChurchAsset[] = [
         { id:'a01',assetCode:'AST-001',name:'Tanah Gereja (1.500 m²)',category:'Tanah',description:'Tanah milik gereja seluas 1.500 m²',location:'Jl. Anggrek No. 12, Jakarta Selatan',condition:'Baik',acquisitionDate:'2000-01-15',acquisitionValue:3_500_000_000,acquisitionMethod:'Pembelian',usefulLifeYears:0,responsiblePerson:'Pdt. Budi Santoso',serialNumber:'SHM-00142',vendor:'-',createdAt:'2024-01-01T00:00:00Z',updatedAt:'2024-01-01T00:00:00Z' },
         { id:'a02',assetCode:'AST-002',name:'Gedung Gereja Utama',category:'Bangunan',description:'Gedung gereja 2 lantai kapasitas 500 jemaat',location:'Gedung Utama – Lantai 1 & 2',condition:'Baik',acquisitionDate:'2005-06-01',acquisitionValue:2_500_000_000,acquisitionMethod:'Pembangunan',usefulLifeYears:50,responsiblePerson:'Pdt. Budi Santoso',serialNumber:'IMB-20050601',vendor:'CV Bangun Jaya',createdAt:'2024-01-01T00:00:00Z',updatedAt:'2024-01-01T00:00:00Z' },
@@ -690,7 +692,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     // ReminderSettings: load dari DB, seed 5 default jika kosong
-    {
+    if (collectionEnabled('reminderSettings')) {
       const loaded = reminderSettingsLoaded;
       if (loaded.length === 0) {
         const DEFAULTS: ReminderSetting[] = [
@@ -708,7 +710,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     // FiscalYearSettings: load dari DB, seed 2 tahun default jika kosong
-    {
+    if (collectionEnabled('fiscalYearSettings')) {
       const loaded = fiscalYearSettingsLoaded;
       if (loaded.length === 0) {
         const DEFAULTS: FiscalYearSetting[] = [
@@ -723,7 +725,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     // Rooms: load dari DB, seed 3 ruangan default jika kosong
-    {
+    if (collectionEnabled('rooms')) {
       const loaded = roomsLoaded;
       if (loaded.length === 0) {
         const DEFAULTS: Room[] = [
@@ -1028,8 +1030,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // PAGE_MODULE di dalam permissions.ts kalau perlu); Custom Role dicek per submenu
   // lewat getPagePermission(), yang otomatis fallback ke izin modul lama kalau role
   // itu belum pernah disimpan ulang sejak fitur granular submenu ini ada.
+  const {disabledPages} = useAppConfig();
   const can = useCallback((page: string, permission: PermissionKey): boolean => {
-    if (!currentUser) return false;
+    if (!currentUser || disabledPages?.includes(page)) return false;
     if (BUILT_IN_ROLES.includes(currentUser.role)) {
       return buildCan(permMatrix, currentUser.role as UserRole)(page, permission);
     }
@@ -1040,7 +1043,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       return false;
     }
-  }, [currentUser, permMatrix, customRoles]);
+  }, [currentUser, permMatrix, customRoles, disabledPages]);
 
   // ── Master Data ──────────────────────────────────────────────────────────────
   const DEFAULT_MASTER_DATA: Omit<MasterDataItem, 'id' | 'createdAt'>[] = [
@@ -2504,7 +2507,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    return results;
+    return results.filter(result => !disabledPages?.includes(result.page));
   };
 
   const churchName = useMemo(

@@ -7,6 +7,9 @@
 import { useSyncExternalStore } from 'react';
 
 export interface AppConfig {
+  plan?: string;
+  disabledPages?: string[];
+  disabledCollections?: string[];
   church: { slug: string; name: string; shortName: string; logoUrl: string };
   modules: string[]; // id modul yang menyala
 }
@@ -41,7 +44,8 @@ export async function loadAppConfig(timeoutMs = 4000): Promise<AppConfig> {
     const res = await fetch('/api/config', { credentials: 'same-origin', signal: AbortSignal.timeout(timeoutMs) });
     if (res.ok) {
       const cfg = (await res.json()) as AppConfig;
-      if (cfg?.church?.name) set({ church: cfg.church, modules: Array.isArray(cfg.modules) ? cfg.modules : [] });
+      if (cfg?.church?.name) set({ church: cfg.church, plan: cfg.plan, disabledPages:cfg.disabledPages,
+        disabledCollections:cfg.disabledCollections, modules: Array.isArray(cfg.modules) ? cfg.modules : [] });
     }
   } catch { /* offline */ }
   return current;
@@ -59,6 +63,13 @@ export function defaultChurchName(): string {
 /** "GPIB Bahtera Kasih" -> "Bahtera Kasih" (untuk kop "JEMAAT ..."). */
 export function jemaatNameOf(churchName: string): string {
   return churchName.replace(/^GPIB\s+(Jemaat\s+)?/i, '').trim() || churchName;
+}
+
+export function featureEnabled(id: string): boolean {
+  return !current.disabledPages?.includes(id);
+}
+export function collectionEnabled(id: string): boolean {
+  return !current.disabledCollections?.includes(id);
 }
 
 export function isModuleEnabled(id: string): boolean {

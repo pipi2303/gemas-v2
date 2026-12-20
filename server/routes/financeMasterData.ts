@@ -1,3 +1,4 @@
+import { enabled } from '../lib/featureAccess.js';
 // ============================================================
 // FINANCE ADD-ON MODULE — Fase 1: Master Data & Periode Fiskal
 // ============================================================
@@ -828,7 +829,7 @@ router.get('/search', requireAuth, requireRealDb, requireAnyFinancePermission('v
       });
     }
 
-    res.json({ success: true, data });
+    res.json({ success: true, data: data.filter(item => enabled(item.page)) });
   } catch (err) {
     logger.error('GET finance search', { message: String(err) });
     res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Gagal mencari data Finance Add-on' } });

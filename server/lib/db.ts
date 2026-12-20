@@ -356,6 +356,7 @@ export async function initSchema() {
       await initFinanceSchema(p);
       console.log('[DB] Finance Add-on schema initialized successfully');
     } catch (financeErr: any) {
+      if (process.env.GEMAS_LAB_SOCKET) throw financeErr;
       console.warn('[DB] Finance Add-on schema initialization failed: ' + financeErr.message);
     }
   } catch (err: any) {

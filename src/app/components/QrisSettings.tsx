@@ -1,5 +1,5 @@
 // Admin Sistem → Pengaturan QRIS: upload gambar QRIS per jenis persembahan.
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { QrCode, Upload, X, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../../lib/apiClient';
@@ -19,7 +19,7 @@ export default function QrisSettings() {
       .finally(() => setLoading(false));
   }, []);
 
-  function handleFile(jenis: string, e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFile(jenis: string, e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 500 * 1024) { toast.error(`Ukuran gambar maks 500 KB`); return; }

@@ -90,6 +90,7 @@ export const getGlobalDirty = () => _globalDirty;
 
 function AppContent() {
   const { currentUser, dbReady, can } = useApp();
+  const config = useAppConfig();
   const [currentPage, setCurrentPage] = useState('dashboard');
 
   // Reset to dashboard setiap kali user login
@@ -135,6 +136,13 @@ function AppContent() {
   }
 
   const renderPage = () => {
+    if (config.disabledPages?.includes(currentPage)) return (
+      <section className="mx-auto max-w-lg p-8">
+        <h2 className="text-xl font-bold">Fitur belum tersedia</h2>
+        <p className="mt-2">Gereja ini memakai paket {config.plan}. Hubungi pengelola GEMAS untuk meningkatkan paket atau meminta akses.</p>
+        <p className="mt-2">Pilih menu lain untuk melanjutkan.</p>
+      </section>
+    );
     switch (currentPage) {
       case 'dashboard':
         return <Dashboard onNavigate={navigate} />;

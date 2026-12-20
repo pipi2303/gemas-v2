@@ -1,0 +1,18 @@
+name: gemas-v2-lab
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gemas_v2_lab
+      POSTGRES_USER: lab_owner
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?}
+    ports:
+      - "127.0.0.1:55495:5432"
+    volumes:
+      - lab_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lab_owner", "-d", "gemas_v2_lab"]
+      interval: 2s
+      retries: 15
+volumes:
+  lab_data:

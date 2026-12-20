@@ -10,7 +10,13 @@
     "start": "node dist/server.cjs",
     "test": "vitest run",
     "lint": "esbuild server/index.ts --bundle --platform=node --format=cjs --packages=external --outfile=/dev/null",
-    "typecheck": "bash scripts/typecheck-ratchet.sh"
+    "typecheck": "bash scripts/typecheck-ratchet.sh",
+    "lab:db": "node platform/setup.mjs && docker compose --env-file .gemas-local/local.env -f platform/compose.yml up -d --wait",
+    "lab:build": "vite build --outDir .gemas-local/web && vite build -c vite.jemaat.config.ts --outDir ../../.gemas-local/web/jemaat",
+    "lab": "node platform/server.mjs",
+    "lab:test": "node --test platform/isolation.test.mjs",
+    "lab:billing": "node --test platform/billing.test.mjs",
+    "lab:features": "node --test platform/features.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "1.1.6",
@@ -37,6 +43,7 @@
     "lucide-react": "0.487.0",
     "node-cron": "^4.6.0",
     "nodemailer": "^6.10.1",
+    "otpauth": "^9.6.0",
     "pg": "^8.13.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",

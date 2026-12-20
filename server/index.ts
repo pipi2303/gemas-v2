@@ -1,3 +1,4 @@
+import { enabled } from './lib/featureAccess.js';
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
@@ -69,7 +70,10 @@ async function migratePlaintextPasswords() {
 }
 
 // ── Automated backup (JSON export ke disk) ────────────────────────────────────
-const BACKUP_DIR = path.resolve(process.cwd(), 'backups');
+const workerSocket = process.env.GEMAS_LAB_SOCKET;
+const BACKUP_DIR = workerSocket
+  ? path.resolve('.gemas-local/backups', process.env.CHURCH_SLUG!)
+  : path.resolve(process.cwd(), 'backups');
 
 async function runBackup() {
   try {
@@ -170,7 +174,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(process.cwd(), 'dist');
+    const distPath = path.resolve(workerSocket ? '.gemas-local/web' : 'dist');
     // Manifest & index.html disajikan dengan nama gereja deployment ini (lihat
     // server/lib/branding.ts), jadi express.static tidak boleh menyajikan
     // index.html/manifest mentahnya.
@@ -199,6 +203,7 @@ async function startServer() {
 
   // ── Initialize database schema and background jobs ───────────────────────────
   await initSchema();
+  if (workerSocket && isUsingInMemoryStore()) throw new Error('Database tenant tidak tersedia');
   await migratePlaintextPasswords();
 
   // Backup otomatis setiap hari jam 02:00 WIB
@@ -221,13 +226,14 @@ async function startServer() {
       .catch(err => logger.error('Retensi data login jemaat gagal', { message: String(err) }));
   }, { timezone: 'Asia/Jakarta' });
 
-  cron.schedule('0 3 1 * *', () => { void runAssetDepreciationJob(getPool()); }, {
+  cron.schedule('0 3 1 * *', () => { if (enabled('assets') && enabled('finance-ledger')) void runAssetDepreciationJob(getPool()); }, {
     timezone: 'Asia/Jakarta',
   });
 
   // Reminder H-1 jadwal pelayan — setiap hari pukul 09:00 WIB
   cron.schedule('0 9 * * *', async () => {
     if (isUsingInMemoryStore()) return;
+    if (!enabled('worship-schedules') || !enabled('portal')) return;
     const church = churchIdentity().name;
     const origin = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || '';
     try {
@@ -247,7 +253,9 @@ async function startServer() {
     }
   }, { timezone: 'Asia/Jakarta' });
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
+  const server = workerSocket
+    ? app.listen(workerSocket, () => process.send?.('ready'))
+    : app.listen(PORT, '0.0.0.0', () => {
     logger.info(`GEMAS server running on http://0.0.0.0:${PORT}`, { port: PORT, env: process.env.NODE_ENV });
   });
 
@@ -260,6 +268,12 @@ async function startServer() {
     setTimeout(() => process.exit(1), 10_000);
   }
 
+  if (workerSocket) {
+    const report = () => { if (process.connected) process.send?.({ rss: process.memoryUsage().rss }); };
+    setInterval(report, 15000).unref();
+    process.on('message', msg => { if (msg === 'stats') report(); });
+    process.on('disconnect', shutdown);
+  }
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 }

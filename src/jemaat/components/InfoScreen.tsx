@@ -1,3 +1,4 @@
+import { featureEnabled } from '../../lib/appConfig';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { api, ApiError, EventItem, WartaItem, WorshipScheduleItem } from '../api';
@@ -19,7 +20,8 @@ function formatTgl(d?: string) {
 }
 
 export default function InfoScreen({ onBack, onSessionExpired }: Props) {
-  const [subTab, setSubTab] = useState<SubTab>('warta');
+  const available = (['warta','jadwal','acara'] as SubTab[]).filter(k => featureEnabled(({warta:'e-warta',jadwal:'worship-schedules',acara:'events'})[k]));
+  const [subTab, setSubTab] = useState<SubTab>(available[0]);
   const [wartas, setWartas] = useState<WartaItem[] | null>(null);
   const [schedules, setSchedules] = useState<WorshipScheduleItem[] | null>(null);
   const [events, setEvents] = useState<EventItem[] | null>(null);
@@ -33,7 +35,7 @@ export default function InfoScreen({ onBack, onSessionExpired }: Props) {
   }, [onSessionExpired]);
 
   useEffect(() => {
-    if (wartas !== null) return;
+    if (!featureEnabled('e-warta') || wartas !== null) return;
     api.wartas()
       .then(d => { saveCache('wartas', d); setWartas(d); })
       .catch(e => {
@@ -43,7 +45,7 @@ export default function InfoScreen({ onBack, onSessionExpired }: Props) {
   }, [wartas, handleErr]);
 
   useEffect(() => {
-    if (schedules !== null) return;
+    if (!featureEnabled('worship-schedules') || schedules !== null) return;
     api.worshipSchedules()
       .then(d => { saveCache('worship-schedules', d); setSchedules(d); })
       .catch(e => {
@@ -53,7 +55,7 @@ export default function InfoScreen({ onBack, onSessionExpired }: Props) {
   }, [schedules, handleErr]);
 
   useEffect(() => {
-    if (events !== null) return;
+    if (!featureEnabled('events') || events !== null) return;
     Promise.all([api.events(), api.myRegistrations()])
       .then(([evts, regs]) => { saveCache('events', evts); setEvents(evts); setMyRegs(regs); })
       .catch(e => {
@@ -86,7 +88,7 @@ export default function InfoScreen({ onBack, onSessionExpired }: Props) {
           <h1 className="text-lg font-semibold">Info Jemaat</h1>
         </div>
         <div className="mt-4 flex gap-2">
-          {(['warta', 'jadwal', 'acara'] as SubTab[]).map(t => (
+          {available.map(t => (
             <button
               key={t}
               onClick={() => setSubTab(t)}

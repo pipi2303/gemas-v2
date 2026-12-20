@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Blocks, Lock, Smartphone } from 'lucide-react';
 import { api } from '../../lib/apiClient';
-import { loadAppConfig } from '../../lib/appConfig';
+import { loadAppConfig, useAppConfig } from '../../lib/appConfig';
 
 interface ModuleStatus {
   id: string; name: string; description: string; version: string;
@@ -22,6 +22,7 @@ const GROUP_LABEL: Record<string, string> = {
 };
 
 export default function ModuleManagement() {
+  const { plan, disabledPages } = useAppConfig();
   const [mods, setMods] = useState<ModuleStatus[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -53,6 +54,10 @@ export default function ModuleManagement() {
         </p>
       </div>
 
+      {plan && <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <b>Paket {plan}</b>
+        {!!disabledPages?.length && <p className="mt-1 text-sm">Sebagian fitur dibatasi. Hubungi pengelola GEMAS untuk meningkatkan paket atau meminta akses khusus.</p>}
+      </div>}
       {mods === null && <p className="text-sm text-gray-500">Memuat…</p>}
       {mods?.length === 0 && <p className="text-sm text-gray-500">Belum ada modul terpasang.</p>}
 

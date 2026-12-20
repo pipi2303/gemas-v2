@@ -3,6 +3,7 @@ import-excel.py — Import data jemaat dari Excel ke GEMAS production
 Jalankan: python3 scripts/import-excel.py
 """
 
+import os
 import sys
 import json
 from datetime import datetime, date
@@ -22,7 +23,9 @@ except ImportError:
     import requests
 
 # ── Konfigurasi ───────────────────────────────────────────────────────────────
-BASE_URL   = "https://gemas.raksadigital.com"
+BASE_URL = os.environ.get("GEMAS_BASE_URL", "").rstrip("/")
+if not BASE_URL:
+    sys.exit("GEMAS_BASE_URL wajib diisi untuk impor GEMAS v2")
 USERNAME   = "nikky"
 PASSWORD   = "Nikky123"
 EXCEL_FILE = "/Users/p1k3/Downloads/database_jemaat_28052026_080304.xlsx"

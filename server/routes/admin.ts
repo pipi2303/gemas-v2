@@ -201,6 +201,7 @@ router.post('/members/import', requireAuth, requireRole('Admin'), async (req: Au
     logger.info('Members imported', { user: req.user!.username, imported: toInsert.length, duplicates });
     res.json({ ok: true, imported: toInsert.length, duplicates, ...syncResult });
   } catch (err) {
+    if (err instanceof Error && 'code' in err && err.code === 'P3195') { res.status(409).json({ error: err.message }); return; }
     logger.error('Batch import error', { user: req.user?.username, message: String(err) });
     res.status(500).json({ ok: false, error: String(err) });
   }

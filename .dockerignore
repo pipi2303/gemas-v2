@@ -1,0 +1,6 @@
+.gemas-local/
+.git/
+node_modules/
+.env*
+master_members.json
+aset_migration_data.json

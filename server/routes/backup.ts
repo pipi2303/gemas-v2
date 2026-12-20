@@ -1,3 +1,4 @@
+import { blockedCollection, partialFinance } from '../lib/featureAccess.js';
 import { Router, Response } from 'express';
 import crypto from 'crypto';
 import { getAllCollectionCounts, truncateAll, getPool, isUsingInMemoryStore } from '../lib/db.js';
@@ -52,7 +53,7 @@ const router = Router();
 router.get('/counts', requireAuth, requireRole('Admin'), async (_req: AuthRequest, res: Response) => {
   try {
     const counts = await getAllCollectionCounts();
-    res.json(counts);
+    res.json(Object.fromEntries(Object.entries(counts).filter(([key]) => !blockedCollection(key))));
   } catch (err) {
     logger.error('Backup counts error', { message: String(err) });
     res.status(500).json({ error: 'Gagal mengambil data' });
@@ -72,6 +73,7 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
 
     const grouped: Record<string, unknown[]> = {};
     for (const row of result.rows) {
+      if (blockedCollection(row.collection)) continue;
       if (!grouped[row.collection]) grouped[row.collection] = [];
       grouped[row.collection].push(JSON.parse(row.data));
     }
@@ -84,11 +86,11 @@ router.get('/export', requireAuth, requireRole('Admin'), async (req: AuthRequest
     // Audit gap fix (2026-10-02): export manual ini SEBELUMNYA juga hanya
     // mencakup gemas_store, sama seperti backup harian otomatis di server/
     // index.ts -- lihat komentar lengkap di server/lib/financeBackup.ts.
-    const financeSchema = await dumpFinanceSchema(getPool());
+    const financeSchema = partialFinance ? undefined : await dumpFinanceSchema(getPool());
 
     const filename = `gemas-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const collectionCount = Object.keys(grouped).length;
-    const financeTableCount = Object.keys(financeSchema).length;
+    const financeTableCount = Object.keys(financeSchema ?? {}).length;
     logger.info('Data exported', { user: req.user!.username, collections: collectionCount, financeTables: financeTableCount });
     const payload = JSON.stringify({ exportedAt: new Date().toISOString(), data: grouped, financeSchema });
     const encrypted = encryptData(payload);
@@ -193,6 +195,10 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
   const skippedModules = Object.keys(data).filter(c => c.startsWith(MODULE_BACKUP_PREFIX) && (isUsingInMemoryStore() || !isModuleBackupCollection(c)));
   const collections = Object.keys(data).filter(c => !PROTECTED.includes(c) && !isLegacyFinanceCollection(c) && !skippedModules.includes(c));
 
+  if (collections.some(blockedCollection) || (financeSchema && partialFinance)) {
+    return res.status(403).json({code:'FEATURE_DISABLED',error:'Backup berisi fitur di luar akses gereja. Pemulihan dibatalkan.'});
+  }
+
   // ATOMICITY FIX -- sebelumnya tiap query pakai getPool().query() langsung
   // (pool, bukan satu koneksi tetap), jadi BEGIN/DELETE/INSERT.../COMMIT bisa
   // saja dieksekusi di koneksi pool yang berbeda-beda -- artinya BEGIN/COMMIT
@@ -275,6 +281,10 @@ router.post('/restore', requireAuth, requireRole('Admin'), async (req: AuthReque
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (err instanceof Error && 'code' in err && err.code === 'P3195') {
+      res.status(409).json({ error: err.message + '. Pemulihan dibatalkan.' })
+      return
+    }
     logger.error('Restore error', { message: String(err) });
     res.status(500).json({ error: 'Gagal restore data' });
   } finally {

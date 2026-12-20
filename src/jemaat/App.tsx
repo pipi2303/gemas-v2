@@ -1,3 +1,4 @@
+import { featureEnabled } from '../lib/appConfig';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, MeResponse } from './api';
 import LoginScreen from './components/LoginScreen';
@@ -34,7 +35,8 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (featureEnabled('portal')) void load(); }, [load]);
+  if (!featureEnabled('portal')) return <p className="p-8 text-center">Portal jemaat belum tersedia. Hubungi pengurus gereja.</p>;
 
   return (
     <div className="mx-auto flex min-h-full max-w-md flex-col bg-cream-50">

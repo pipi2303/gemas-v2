@@ -39,6 +39,7 @@ export function getJwtSecret(): string {
 }
 
 function secret(): string {
+  if (process.env.GEMAS_LAB_SOCKET && process.env.GEMAS_STAFF_SECRET) return process.env.GEMAS_STAFF_SECRET;
   return getJwtSecret();
 }
 

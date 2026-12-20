@@ -1,9 +1,9 @@
-// Backup seluruh data gemas-bk production lewat API /api/backup/export
-// Pakai: node backup_production.mjs <password> [url]
+// Backup seluruh data GEMAS v2 lewat API /api/backup/export
+// Pakai: node backup_production.mjs <password> <url>
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-const [pw, url = 'https://bahterakasih.raksadigital.com'] = process.argv.slice(2);
-if (!pw) { console.error('Pakai: node backup_production.mjs <password>'); process.exit(1); }
+const [pw, url] = process.argv.slice(2);
+if (!pw || !url) { console.error('Pakai: node backup_production.mjs <password> <url>'); process.exit(1); }
 const t = AbortSignal.timeout(60000);
 console.log('Login ke', url, '...');
 const l = await fetch(url + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'pipi', password: pw }), signal: t });

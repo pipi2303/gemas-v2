@@ -1756,6 +1756,7 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
     res.json({ ok: true });
   } catch (err) {
     if (err instanceof LedgerLockedError) { res.status(403).json({ error: err.message }); return; }
+    if (err instanceof Error && 'code' in err && err.code === 'P3195') { res.status(409).json({ error: err.message }); return; }
     logger.error(`PUT ${collection}/${id}`, { message: String(err) });
     res.status(500).json({ error: 'Gagal menyimpan data' });
   }
@@ -1873,6 +1874,7 @@ router.post('/:collection', requireAuth, requirePermission(), async (req: AuthRe
     res.json({ ok: true, id: data.id });
   } catch (err) {
     if (err instanceof LedgerLockedError) { res.status(403).json({ error: err.message }); return; }
+    if (err instanceof Error && 'code' in err && err.code === 'P3195') { res.status(409).json({ error: err.message }); return; }
     logger.error(`POST ${collection}`, { message: String(err) });
     res.status(500).json({ error: 'Gagal membuat data' });
   }

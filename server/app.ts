@@ -1,3 +1,4 @@
+import { enforceFeatures } from './lib/featureAccess.js';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -137,6 +138,7 @@ export function createApp() {
     }
   });
 
+  app.use('/api', enforceFeatures);
   app.use('/api/auth', authRoutes);
   app.use('/api/data', dataRoutes);
   app.use('/api/backup', backupRoutes);

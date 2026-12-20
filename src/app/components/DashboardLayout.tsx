@@ -565,7 +565,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
 
           {/* Navigation Menu List */}
           <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 space-y-0.5 pb-6">
-            {/* Dashboard Single Item */}
+            {!appConfig.disabledPages?.includes('dashboard') && (
             <button
               onClick={() => onNavigate('dashboard')}
               onMouseEnter={e => {
@@ -598,7 +598,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
                   Dashboard Utama
                 </span>
               )}
-            </button>
+            </button>)}
 
             {/* Menu Sections with Filtered Items & Categories */}
             {menuSections.map(section => {

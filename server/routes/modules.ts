@@ -1,3 +1,4 @@
+import { disabledPages, disabledCollections, enabled } from '../lib/featureAccess.js';
 // GEMAS v2 — /api/config (publik) dan /api/modules (Admin: Modul & Fitur)
 import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth.js';
@@ -23,7 +24,10 @@ export async function publicConfig() {
   return {
     church: { slug: id.slug, name, shortName: id.shortName === id.name ? name : id.shortName, logoUrl: id.logoUrl },
     modules: await enabledModuleIds(),
-    vapidPublicKey: process.env.VAPID_PUBLIC_KEY?.trim() || '',
+    ...(process.env.GEMAS_LAB_SOCKET ? {
+      plan: process.env.GEMAS_PLAN, disabledPages: [...disabledPages], disabledCollections: disabledCollections()
+    } : {}),
+    vapidPublicKey: enabled('push') ? process.env.VAPID_PUBLIC_KEY?.trim() || '' : '',
   };
 }
 

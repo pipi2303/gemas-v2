@@ -11,7 +11,7 @@ import { Avatar, Badge, Card, Row, Spinner } from './ui';
 import PrivacyNotice from './PrivacyNotice';
 import { saveCache, loadCache, labelWaktu } from '../offlineCache';
 import { CloudOff } from 'lucide-react';
-import { useAppConfig } from '../../lib/appConfig';
+import { useAppConfig, featureEnabled } from '../../lib/appConfig';
 import { JEMAAT_WIDGETS } from '../../../modules/registry.jemaat';
 
 type Tab = 'beranda' | 'keluarga' | 'profil';
@@ -222,7 +222,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
             </Card>
 
             {/* Persembahan online */}
-            <button onClick={() => setShowOffering(true)}
+            {featureEnabled('offerings') && <button onClick={() => setShowOffering(true)}
               className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
                 <Heart size={20} className="text-navy-600" />
@@ -231,10 +231,10 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
                 <p className="font-semibold text-slate-800">Persembahan</p>
                 <p className="text-xs text-slate-500">Bayar via QRIS, upload bukti</p>
               </div>
-            </button>
+            </button>}
 
             {/* Info Jemaat */}
-            <button onClick={() => setShowInfo(true)}
+            {['e-warta','worship-schedules','events'].some(featureEnabled) && <button onClick={() => setShowInfo(true)}
               className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
                 <Newspaper size={20} className="text-navy-600" />
@@ -243,10 +243,10 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
                 <p className="font-semibold text-slate-800">Info Jemaat</p>
                 <p className="text-xs text-slate-500">Warta, jadwal ibadah, acara</p>
               </div>
-            </button>
+            </button>}
 
             {/* Jadwal Pelayanan Saya */}
-            <button onClick={() => setShowSchedule(true)}
+            {featureEnabled('worship-schedules') && <button onClick={() => setShowSchedule(true)}
               className="flex w-full items-center gap-4 rounded-2xl bg-white px-4 py-4 text-left ring-1 ring-slate-200 hover:ring-navy-400 transition-all">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50">
                 <Handshake size={20} className="text-navy-600" />
@@ -255,7 +255,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
                 <p className="font-semibold text-slate-800">Jadwal Pelayanan</p>
                 <p className="text-xs text-slate-500">Konfirmasi jadwal tugas ibadah</p>
               </div>
-            </button>
+            </button>}
 
             {/* Kartu dari modul v2 yang menyala (modules/<id>/jemaat.tsx). */}
             {JEMAAT_WIDGETS.filter(w => modules.includes(w.meta.id)).map(({ meta, Widget }) => (
@@ -313,7 +313,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
             </p>
 
             {/* Notifikasi push */}
-            {'Notification' in window && pushState !== 'denied' && (
+            {featureEnabled('push') && 'Notification' in window && pushState !== 'denied' && (
               <button onClick={handlePushToggle}
                 className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm ring-1 ring-slate-200">
                 {pushState === 'subscribed'

@@ -1676,7 +1676,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (page: string) => void 
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
-          {QUICK_NAV.map(item => {
+          {QUICK_NAV.filter(item => can(item.page, 'view')).map(item => {
             const Icon = item.icon;
             return (
               <button key={item.page} onClick={() => nav(item.page)}

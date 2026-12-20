@@ -1,3 +1,4 @@
+import { collectionEnabled, loadAppConfig } from './appConfig';
 import { toast } from 'sonner';
 
 export function getToken(): string | null {
@@ -36,6 +37,11 @@ function extractErrorMessage(payload: any, fallback: string): string {
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const collection = /^\/api\/data\/([a-zA-Z0-9_-]+)(?:\/|$|\?)/.exec(url)?.[1];
+  if (collection && !collectionEnabled(collection)) {
+    if (method === 'GET' && url === '/api/data/' + collection) return [] as T;
+    throw new Error('Fitur tidak tersedia untuk gereja ini.');
+  }
   const token = getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -108,6 +114,10 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     } catch { /* SSR/non-browser guard, aman diabaikan */ }
   }
 
+  if (res.status === 403 && payload?.code === 'FEATURE_DISABLED') {
+    void loadAppConfig()
+    toast.info('Hubungi pengelola GEMAS untuk menyesuaikan akses paket.', {id:'feature-disabled'})
+  }
   if (!res.ok) {
     throw new Error(extractErrorMessage(payload, `HTTP ${res.status}`));
   }
@@ -124,6 +134,7 @@ export const api = {
 
 /** Fire-and-forget upsert — tidak block UI */
 export function apiSave(collection: string, id: string, data: unknown) {
+  if (!collectionEnabled(collection)) return;
   const token = getToken();
   if (!token) return; // Jangan request jika belum login
   api.put(`/api/data/${collection}/${id}`, data)

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GEMAS · Super Admin</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/shell.css">
+<body>
+<aside id="sidebar" hidden>
+<div class="brand"><img src="mark.svg" alt="">GEMAS<button id="closeMenu" aria-label="Tutup menu" data-icon="X"></button></div>
+<nav aria-label="Menu utama">
+<small>Platform</small>
+<button id="overviewTab" data-icon="LayoutDashboard" aria-pressed="true">Ringkasan</button>
+<button id="homeTab" data-icon="Church" aria-pressed="false">Gereja</button>
+<button id="plansTab" data-icon="Layers" aria-pressed="false">Paket layanan</button>
+<button id="billingTab" data-icon="WalletCards" aria-pressed="false">Tagihan</button>
+<small>Operasional</small>
+<button id="resourcesTab" data-icon="Server" aria-pressed="false">Kesehatan gereja</button>
+<button id="noticesTab" data-icon="Bell" aria-pressed="false">Pusat notifikasi</button>
+<button id="securityTab" data-icon="ShieldCheck" aria-pressed="false">Keamanan</button>
+<button id="auditTab" data-icon="ClipboardList" aria-pressed="false">Audit</button>
+</nav>
+<div class="sideFoot"><div class="profile"><b>SA</b><div><span id="staffName">Super Admin</span><p id="staffRole">GEMAS v2</p></div></div>
+<button id="logout" data-icon="LogOut" hidden>Keluar</button></div>
+</aside>
+<button id="shade" aria-label="Tutup navigasi" hidden></button>
+<header id="toolbar" hidden>
+<button id="toggleMenu" data-icon="Menu" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar"></button>
+<button id="quickFind" data-icon="Search" aria-label="Cari gereja atau menu"><span>Cari gereja atau menu</span><kbd>⌘ K</kbd></button>
+<span class="lab">Lab lokal</span>
+<button id="alerts" data-icon="Bell" aria-label="Pusat notifikasi"><span id="noticeBadge" hidden></span></button>
+</header>
+<main>
+<form id="login" hidden>
+<div class="brand"><img src="mark.svg" alt="">GEMAS</div><h1>Masuk ke Super Admin</h1><p>Gunakan kata sandi untuk lingkungan lokal.</p>
+<label>Nama pengguna<input name="username" value="owner" required autocomplete="username"></label>
+<label class="passSlot">Kata sandi<input autofocus type="password" name="password" autocomplete="current-password" required>
+<button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
+<label>Kode 2FA jika aktif<input name="code" autocomplete="one-time-code" placeholder="Kode aplikasi atau pemulihan"></label>
+<button class="primary">Masuk</button>
+</form>
+<section id="dashboard" hidden>
+<section id="overview" hidden>
+<div class="bar"><div><h1>Ringkasan platform</h1><p id="stamp"></p></div><div class="actions"><button id="refreshOverview" data-icon="RefreshCw" aria-label="Perbarui ringkasan" title="Perbarui ringkasan"></button><button class="primary" id="quickAdd" data-icon="Plus">Tambah gereja</button></div></div>
+<div id="overviewStats"></div>
+<div class="insights">
+<article id="trendCard">
+<div class="bar"><h2 id="trendTitle">Pertumbuhan gereja</h2><select id="period" aria-label="Periode grafik"><option value="2">2 jam terakhir</option><option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option><option value="180">6 bulan terakhir</option></select></div>
+<div class="segments"><button id="growth" aria-pressed="true">Pendaftaran</button><button id="cash" aria-pressed="false">Penerimaan</button></div>
+<div id="trend" aria-label="Grafik pertumbuhan" role="group"></div>
+<p id="trendNote"></p></article>
+<article id="statusCard"><h2>Status gereja</h2><div id="ring"></div><div id="legend"></div></article>
+</div>
+<div class="billGrid">
+<article id="attention" tabindex="-1"><h2>Perlu perhatian</h2><div id="issues"></div></article>
+<article><div class="bar"><h2>Aktivitas terbaru</h2><button id="openAudit" class="inline">Lihat audit</button></div><div id="recent"></div></article>
+<article><h2>Gereja aktif per paket</h2><div id="distribution"></div></article>
+<article><div class="bar"><h2>Kapasitas &amp; backup</h2><button id="openResources" class="inline">Pantau kesehatan</button></div><div id="capacity"></div></article>
+</div>
+</section>
+<section id="resources" hidden>
+<div class="bar"><h1>Kesehatan gereja</h1><button id="refreshResources" data-icon="RefreshCw">Perbarui</button></div>
+<p id="runtime"></p>
+<div id="healthCards" aria-label="Status gereja"></div>
+<p id="healthGuide">Peringatan mulai 80% kuota, sisa akses 7 hari atau usia backup 7 hari. Sinyal aplikasi terhenti 45 detik dianggap kritis.</p>
+<p id="healthError" role="alert"></p>
+<article class="ledger"><div class="bar">
+<input type="search" id="resourceQuery" aria-label="Cari gereja" placeholder="Cari nama atau subdomain">
+<select id="resourceFilter" aria-label="Filter kesehatan"><option value="">Semua gereja</option><option value="critical">Kritis</option><option value="warning">Perlu perhatian</option><option value="good">Sehat</option><option value="idle">Tidak dipantau</option><option value="quota">Masalah kuota</option><option value="database">Masalah database</option><option value="access">Akses &amp; tagihan</option><option value="backup">Masalah backup</option><option value="app">Gangguan aplikasi</option><option value="online">Aplikasi berjalan</option><option value="none">Aktif tanpa backup</option><option value="offline">Terputus</option></select></div>
+<p id="opsNotice" role="status"></p><div id="resourceRows"></div></article>
+</section>
+<section id="notices" hidden>
+<div class="bar"><h1>Pusat notifikasi</h1><button id="noticeRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="noticeTime"></p><p id="noticeError" role="alert"></p>
+<article class="ledger">
+<div class="bar"><h2 id="noticeTotals">Memeriksa notifikasi…</h2><button id="noticeRead" disabled>Tandai halaman ini dibaca</button></div>
+<div class="filters">
+<input id="noticeSearch" type="search" placeholder="Cari gereja, subdomain atau invoice" aria-label="Cari notifikasi">
+<select id="noticeMode" aria-label="Status notifikasi"><option value="active">Semua aktif</option><option value="unread">Belum dibaca</option><option value="critical">Kritis</option><option value="read">Sudah dibaca</option><option value="resolved">Selesai · 100 terakhir</option></select>
+<select id="noticeArea" aria-label="Kategori notifikasi"><option value="">Semua kategori</option></select>
+</div>
+<div id="noticeRows"></div>
+<div class="bar"><button id="noticePrev">Sebelumnya</button><p id="noticeRange" role="status"></p><button id="noticeNext">Berikutnya</button></div>
+</article>
+</section>
+<section id="security" hidden>
+<div class="bar"><h1>Keamanan</h1><button id="securityRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="securityIdentity"></p>
+<article class="ledger">
+<div class="bar"><h2>Perlindungan akun</h2><button id="changePass">Ganti kata sandi</button></div>
+<div class="bar secLine"><div><b id="mfaStatus"></b><p id="mfaInfo"></p></div><button id="mfaToggle"></button></div>
+</article>
+<article class="ledger" id="accountPanel" hidden>
+<div class="bar"><h2>Tim Super Admin</h2><button class="primary" id="accountAdd" data-icon="Plus">Tambah akun</button></div>
+<p>Admin mengelola gereja, paket, backup dan tagihan. Keuangan mengelola penagihan. Auditor hanya membaca data. Hanya Pemilik dapat mengatur akun dan memulihkan database.</p>
+<div id="accountList"></div>
+</article>
+<article class="ledger"><div class="bar"><h2>Sesi aktif</h2><button id="securityAudit">Buka audit</button></div>
+<p>Sesi berakhir dua jam setelah login. Keluar dari menu samping untuk mengakhiri sesi ini.</p><div id="sessionList"></div></article>
+</section>
+<section id="audit" hidden>
+<div class="bar"><h1>Audit platform</h1><button id="refreshAudit" data-icon="RefreshCw">Perbarui</button></div>
+<article class="ledger">
+<form id="auditFilter" class="filters">
+<input id="auditQuery" type="search" placeholder="Gereja, pelaku atau aktivitas" aria-label="Cari audit">
+<select id="auditOutcome" aria-label="Hasil aktivitas"><option value="">Semua hasil</option><option value="failed">Gagal</option></select>
+<button class="primary">Cari</button></form>
+<div id="auditRows"></div><button id="nextAudit" hidden>Muat lebih banyak</button>
+</article>
+</section>
+<section id="billing" hidden>
+<div class="bar"><h1>Langganan &amp; tagihan</h1><button id="reloadBills" data-icon="RefreshCw">Perbarui</button></div>
+<p>Lab lokal · Pembayaran dicatat manual. Pengingat hanya tampil di sini.</p>
+<div id="metrics"></div>
+<div class="billGrid">
+<article><h2>Penerimaan bulanan</h2><p>Pembayaran yang tercatat dalam enam bulan terakhir (WIB)</p><div id="chart"></div></article>
+<article><h2>Pengingat jatuh tempo</h2><div id="reminders"></div></article>
+</div>
+<article class="ledger">
+<div class="bar"><h2>Invoice &amp; riwayat pembayaran</h2>
+<select id="billStatus" aria-label="Status invoice"><option value="">Semua status</option><option value="open">Belum lunas</option><option value="late">Terlambat</option><option value="paid">Lunas</option><option value="void">Dibatalkan</option></select></div>
+<input type="search" placeholder="Cari gereja, nomor invoice atau referensi" id="findBill" aria-label="Cari invoice">
+<div id="invoices"></div></article>
+<article class="ledger"><div class="bar"><h2>Langganan per gereja</h2><input type="search" id="findSub" placeholder="Cari gereja" aria-label="Cari langganan"></div>
+<p>Penagihan tersedia untuk gereja aktif dengan harga paket di atas Rp0.</p><div id="subscriptions"></div></article>
+</section>
+<section id="catalog" hidden>
+<div class="bar"><h1>Paket layanan</h1><button id="newPlan" class="primary" data-icon="Plus">Buat paket</button></div>
+<p>Harga bulanan dalam rupiah. Perubahan harga berlaku untuk invoice berikutnya.</p>
+<div id="cards"></div>
+<article id="comparison"><div class="bar"><div><h2>Matriks fitur</h2><p>Bandingkan akses efektif setiap paket. Pilih nama paket untuk mengubahnya.</p></div><input id="compareSearch" type="search" placeholder="Cari fitur" aria-label="Cari fitur paket"></div>
+<div id="matrix" tabindex="0"></div></article>
+<details><summary id="archivedCount">Arsip</summary><div id="archive"></div></details>
+</section>
+<section id="home">
+<div class="bar"><h1>Manajemen gereja</h1><button class="primary" id="add" data-icon="Plus">Tambah gereja</button></div>
+<div id="stats"></div>
+<div class="layout">
+<article><div class="bar"><h2>Daftar gereja</h2><input id="search" aria-label="Cari gereja dalam daftar" type="search" placeholder="Cari nama atau alamat" aria-label="Cari gereja"></div>
+<div class="filters"><select id="filter" aria-label="Filter paket"><option value="">Semua paket</option><option value="starter">Starter</option><option value="plus">Plus</option></select>
+<select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="active">Aktif</option><option value="suspended">Nonaktif</option><option value="expired">Kedaluwarsa</option><option value="other">Lainnya</option></select></div>
+<div class="bar" id="onSuccess" hidden><p role="status" id="onResult"></p><button id="dismissResult" aria-label="Tutup informasi">Tutup</button></div>
+<div id="rows"></div><div id="pages" hidden>
+<p id="range" aria-live="polite"></p><div class="actions"><button id="prevPage">Sebelumnya</button><button id="nextPage">Berikutnya</button></div></div></article>
+<article><h2>Aktivitas terbaru</h2><div id="events"></div></article>
+</div>
+</section></section>
+<p role="alert" id="message"></p>
+</main>
+<dialog id="onboarding" aria-labelledby="onTitle">
+<form id="create" novalidate>
+<div class="bar"><h2 id="onTitle">Tambah gereja</h2><button type="button" id="cancel">Batal</button></div>
+<ol id="steps"><li>Gereja</li><li>Paket</li><li>Admin</li><li>Tinjau</li></ol>
+<h3 tabindex="-1" id="stepTitle"></h3>
+<div class="onStage">
+<label>Nama gereja<input name="name" required minlength="2" maxlength="80" placeholder="Gereja Demo"></label>
+<label>Subdomain<input name="slug" pattern="[a-z][a-z0-9\-]{0,30}[a-z0-9]" maxlength="32" required placeholder="demo" autocapitalize="none"></label>
+<p id="preview"></p>
+<p>Gunakan 2–32 karakter. Awali dengan huruf kecil, lalu gunakan huruf kecil, angka atau tanda hubung. Akhiri dengan huruf atau angka.</p>
+</div>
+<div class="onStage" hidden>
+<label>Paket layanan<select name="plan" required></select></label>
+<div class="onBox"><b id="planCost"></b><p id="onQuota"></p><p id="onCount"></p>
+<button type="button" id="onFeatures">Atur fitur &amp; pratinjau</button></div>
+<label>Penagihan<select name="mode"><option value="manual">Manual</option><option value="monthly">Langganan bulanan</option></select></label>
+<label id="manualEnd">Aktif sampai (WIB, opsional)<input type="date" name="until" min="2000-01-01"></label>
+<label id="trialLength">Masa uji coba (0–90 hari)<input type="number" name="days" min="0" max="90" required value="14"></label>
+<p id="onTerms"></p>
+</div>
+<div class="onStage" hidden>
+<label>Nama administrator<input name="adminName" required minlength="2" maxlength="80" autocomplete="off"></label>
+<label>Kata sandi sementara untuk akun admin<input type="password" name="adminPassword" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<p>Gunakan minimal 12 karakter dan maksimal 72 byte. Sampaikan kata sandi melalui saluran pribadi. Admin wajib menggantinya saat pertama masuk.</p>
+</div>
+<div class="onStage" hidden><dl id="onReview"></dl><p id="onSummary"></p></div>
+<p role="alert" id="error"></p>
+<div class="bar"><button type="button" id="prevStep">Kembali</button><button class="primary" id="nextStep">Lanjut</button></div>
+</form>
+</dialog>
+<dialog id="detail" aria-labelledby="church">
+<div class="bar"><div><span class="tenantLabel">GEREJA · 360°</span><h2 id="church"></h2><p id="domain"></p></div><button type="button" id="back">Tutup</button></div>
+<div id="tenantTabs" role="group" aria-label="Detail gereja">
+<button data-view="profile">Ringkasan</button><button data-view="staff">Pengurus</button><button data-view="settings">Paket &amp; fitur</button><button data-view="payments">Tagihan</button><button data-view="copies">Backup</button><button data-view="activity">Aktivitas</button>
+</div>
+<p role="alert" id="detailError"></p>
+<div id="profile">
+<div id="tenantMetrics"></div>
+<h3>Pemakaian kuota</h3><div id="tenantQuota"></div>
+<div id="tenantNotes"></div>
+<div class="facts"><div>Terdaftar<b id="since"></b></div><div>Database<b id="size"></b></div></div>
+</div>
+<div id="staff" hidden><label>Cari pengurus<input type="search" id="staffQuery" placeholder="Nama, username atau peran"></label><p id="staffTotal"></p><div id="staffList"></div></div>
+<form id="settings" hidden>
+<fieldset>
+<legend>Paket layanan</legend>
+<label>Pilih paket<select name="plan" required></select></label>
+<p id="usage"></p>
+<label>Aktif sampai (WIB)<input type="date" name="until" min="2000-01-01"></label>
+<p>Kosongkan untuk akses tanpa tanggal berakhir.</p>
+<input type="checkbox" hidden name="links">
+<button type="button" id="tenantFeatures" class="featureButton">Atur pengecualian &amp; pratinjau</button>
+<p id="hint"></p>
+<div id="brand">
+<label>Nama singkat aplikasi<input name="short_name" maxlength="24"></label>
+<label>Logo halaman login (PNG hingga 64 KiB)<input type="file" name="logo" accept="image/png"></label>
+<label id="removeLogo"><input type="checkbox" name="remove">Hapus logo khusus</label>
+</div>
+</fieldset>
+<p>Perubahan akan memulai ulang aplikasi gereja aktif. Data dan pilihan modul tetap tersimpan.</p>
+<button class="primary" id="save">Simpan perubahan</button>
+</form>
+<div id="payments" hidden><div class="bar"><div><h3 id="subState"></h3><p id="subPrice"></p></div><button id="tenantSub"></button></div><h3>Riwayat invoice</h3><div id="tenantInvoices"></div></div>
+<div id="copies" hidden><div class="bar"><h3 id="copyCount"></h3><button id="manageCopies">Kelola backup</button></div><div id="copyList"></div></div>
+<div id="activity" hidden><h3>Aktivitas platform</h3><p>Maksimal 50 aktivitas terbaru untuk gereja ini.</p><div id="history"></div></div>
+</dialog>
+<dialog id="editor">
+<form id="planForm">
+<div class="bar"><h2 id="editorTitle">Buat paket</h2><button type="button" id="dismiss">Tutup</button></div>
+<label>Nama paket<input name="title" required minlength="2" maxlength="42" placeholder="Profesional"></label>
+<label>Kode unik<input name="id" required pattern="[a-z][a-z0-9\-]{1,30}" placeholder="profesional"></label>
+<p>Gunakan huruf kecil, angka dan tanda hubung. Kode bersifat tetap.</p>
+<label>Harga bulanan (Rp)<input name="price" type="number" min="0" max="2000000000" required value="0"></label>
+<div class="pair"><label>Kuota jemaat<input name="members" type="number" min="1" max="10000000" placeholder="Tanpa batas"></label>
+<label>Kuota pengurus<input name="users" type="number" min="1" max="10000000" placeholder="Tanpa batas"></label></div>
+<p>Kuota pengurus termasuk admin. Kosongkan kuota untuk menghapus batas.</p>
+<input type="checkbox" name="links" hidden><input type="checkbox" name="branding" hidden>
+<button id="planFeatures" class="featureButton" type="button">Atur fitur &amp; pratinjau</button>
+<p id="planSummary"></p>
+<label class="check" id="archiveOption"><input type="checkbox" name="archived">Arsipkan untuk pendaftaran baru</label>
+<p id="impact"></p><p id="planError" role="alert"></p>
+<button class="primary" id="submitPlan">Simpan paket</button>
+</form>
+</dialog>
+<dialog id="billingDialog">
+<form id="billingForm">
+<div class="bar"><h2 id="billTitle"></h2><button type="button" id="billClose">Tutup</button></div>
+<div id="billBody"></div>
+<p role="alert" id="billError"></p>
+<div class="bar"><button type="button" id="printBill">Cetak invoice</button><button class="primary" id="billSubmit"></button></div>
+</form></dialog>
+<dialog id="vault">
+<div class="bar"><h2>Backup database</h2><button id="closeVault">Tutup</button></div>
+<h3 id="vaultName"></h3><p id="vaultHint"></p>
+<button class="primary" id="snapshot">Buat backup</button>
+<p role="alert" id="vaultError"></p><p id="vaultStatus" role="status"></p>
+<div id="snapshots"></div>
+<form id="recover" hidden>
+<h3>Pulihkan database</h3><p id="warning"></p>
+<label id="confirmLabel" for="confirmSlug"></label><input id="confirmSlug" required autocomplete="off">
+<div class="bar"><button type="button" id="abortRestore">Batal</button><button class="danger" id="restoreNow">Pulihkan</button></div>
+</form></dialog>
+<dialog id="securityDialog" aria-labelledby="secTitle">
+<form id="secForm">
+<div class="bar"><h2 id="secTitle"></h2><button id="secClose" type="button">Tutup</button></div>
+<p id="secNote"></p><code id="secSecret" hidden></code>
+<label>Nama pengguna<input name="username" required minlength="3" maxlength="32" pattern="[a-z][a-z0-9_.\-]{2,31}" autocomplete="off"></label>
+<label>Peran<select name="role"><option value="viewer">Auditor</option><option value="finance">Keuangan</option><option value="admin">Admin</option></select></label>
+<label>Status<select name="enabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>
+<label>Kata sandi baru<input name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+<label>Kata sandi Anda saat ini<input name="current" type="password" required autocomplete="current-password"></label>
+<label>Kode verifikasi<input name="code" required autocomplete="one-time-code"></label>
+<p id="secError" role="alert"></p><button class="primary" id="secSubmit">Simpan</button>
+</form></dialog>
+<dialog id="finder"><div class="bar"><h2>Pencarian cepat</h2><button id="closeFind" aria-label="Tutup pencarian" data-icon="X"></button></div>
+<input id="findAll" type="search" placeholder="Cari gereja atau menu" aria-label="Cari gereja atau menu" autocomplete="off">
+<div id="matches"></div></dialog>
+<dialog id="featureDialog" aria-labelledby="featureTitle">
+<div class="bar"><h2 id="featureTitle">Atur fitur</h2><button id="cancelFeatures">Batal</button></div>
+<p id="featureIntro"></p>
+<div class="filters"><input type="search" id="featureQuery" aria-label="Cari fitur" placeholder="Cari fitur atau kelompok">
+<select id="featureMode" aria-label="Tampilan fitur"><option value="">Semua fitur</option><option value="on">Pratinjau akses</option><option value="off">Tidak tersedia</option><option value="blocked">Prasyarat belum aktif</option></select>
+<button id="inherit">Ikuti semua pengaturan paket</button></div>
+<div id="featureRows"></div>
+<div class="bar" id="featureFoot"><p id="totalFeatures" role="status"></p><button id="applyFeatures" class="primary">Terapkan ke formulir</button></div>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body></html>

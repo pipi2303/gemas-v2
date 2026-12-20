@@ -20,3 +20,5 @@ archive/
 master_members.json
 aset_migration_data.json
 .claude/
+
+.gemas-local/

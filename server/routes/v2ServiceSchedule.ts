@@ -42,7 +42,7 @@ adminServiceScheduleRouter.use(requireAuth);
 /** Ambil status konfirmasi untuk satu jadwal. */
 adminServiceScheduleRouter.get('/:scheduleId/confirmations', async (req: AuthRequest, res: Response) => {
   try {
-    res.json(await getConfirmationsBySchedule(req.params.scheduleId));
+    res.json(await getConfirmationsBySchedule(String(req.params.scheduleId)));
   } catch (err) {
     logger.error('GET service-schedule confirmations', { error: String(err) });
     res.status(500).json({ error: 'Gagal mengambil data konfirmasi' });
@@ -51,7 +51,7 @@ adminServiceScheduleRouter.get('/:scheduleId/confirmations', async (req: AuthReq
 
 /** Kirim undangan konfirmasi ke semua petugas di jadwal ini. */
 adminServiceScheduleRouter.post('/:scheduleId/send-confirmations', async (req: AuthRequest, res: Response) => {
-  const { scheduleId } = req.params;
+  const scheduleId = String(req.params.scheduleId);
   const { scheduleTitle, scheduleDate, scheduleTime, officers, clientOrigin } = req.body ?? {};
 
   if (!Array.isArray(officers) || officers.length === 0) {
