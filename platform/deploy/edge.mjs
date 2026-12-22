@@ -24,5 +24,5 @@ export function start({cert,key}){
    res.on('close',()=>{if(!res.writableFinished)proxy.destroy()})
    req.pipe(proxy)
  }))
- server.listen(8443,'0.0.0.0',()=>console.log('HTTPS admin'+suffix))
+ server.listen(8443,'0.0.0.0',()=>console.log('HTTPS '+(single?publicHost:'admin'+suffix)))
 }
