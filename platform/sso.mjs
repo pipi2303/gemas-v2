@@ -1,3 +1,4 @@
+import {tenantBase,single} from './deploy/runtime.mjs'
 import * as oidc from 'openid-client'
 import {createHash,randomBytes} from 'node:crypto'
 import {z} from 'zod'
@@ -22,7 +23,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex')
 const random=()=>randomBytes(32).toString('base64url')
 const providers=z.enum(['google','microsoft'])
 const invalid=()=>{throw Object.assign(Error('Periksa konfigurasi penyedia, akun staf aktif, atau permintaan SSO.'),{billing:true})}
-const callback=slug=>protocol+slug+suffix+'/api/auth/sso/callback'
+const callback=slug=>tenantBase(slug)+'/api/auth/sso/callback'
 export function configure(env){
  const configs=new Map()
  for(const provider of providers.options){
@@ -146,10 +147,10 @@ export async function ssoRequest(db,row,req,res){
    const url=new URL(callback(row.slug))
    url.search=new URL(req.originalUrl,url).search
    const {ticket,pairing}=await finishLogin(db,row.slug,url,req.cookies?.['__Host-gemas-state'])
-   if(!ticket)return res.redirect(303,'/#sso=pending-'+pairing)
+   if(!ticket)return res.redirect(303,(single?'/g/'+row.slug:'')+'/#sso=pending-'+pairing)
    res.cookie('__Host-gemas-ticket',ticket,{...opts,maxAge:90000})
-   return res.redirect(303,'/#sso=finish')
+   return res.redirect(303,(single?'/g/'+row.slug:'')+'/#sso=finish')
   }
  }catch{/* Provider responses and login parameters are private. */}
- return res.redirect(303,'/#sso=failed')
+ return res.redirect(303,(single?'/g/'+row.slug:'')+'/#sso=failed')
 }

@@ -1,3 +1,4 @@
+import { tenantPath } from '../lib/tenantPath';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
@@ -11,4 +12,4 @@ loadAppConfig().then(cfg => {
 
 // Service worker khusus aplikasi jemaat (scope /jemaat/). Versi baru langsung
 // dipakai pada pembukaan berikutnya; tidak ada form panjang yang bisa hilang.
-registerSW({ immediate: true });
+if (!tenantPath) registerSW({ immediate: true });

@@ -1,3 +1,4 @@
+import {tenantBase} from './deploy/runtime.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {z} from 'zod'
 import express from 'express'
@@ -65,7 +66,7 @@ export async function beginOAuth(db,input){
  WHERE c.id=$1 AND c.enabled AND c.redirect=$3 AND $4::text[] <@ c.scopes AND ${active}
  RETURNING id`,[v.client_id,v.tenant,v.redirect_uri,v.scope,v.state,v.code_challenge])).rows[0]
  if(!row)reject()
- return protocol+v.tenant+suffix+'/#oauth='+row.id
+ return tenantBase(v.tenant)+'/#oauth='+row.id
 }
 const decision=z.object({action:z.enum(['oauth-preview','oauth-allow','oauth-deny','oauth-revoke']),id:uuid}).strict()
 export async function tenantOAuth(db,slug,input,actor){

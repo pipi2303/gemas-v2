@@ -1,0 +1,7 @@
+.entry{max-width:540px;margin:6vh auto;text-align:center}
+.entry article{text-align:left;margin-bottom:22px}
+.entry h1{font-size:clamp(31px,5vw,44px)}
+.entry nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.entry nav a{margin:0}
+.entry input{min-height:48px}
+.entry [role=status]{color:#93402b}

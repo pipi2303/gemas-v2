@@ -1,3 +1,4 @@
+import { tenantFetch, storagePrefix, tenantPath } from '../../lib/tenantPath';
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useAppConfig } from '../../lib/appConfig';
@@ -20,12 +21,12 @@ export function LoginPage() {
   React.useEffect(()=>{
     if(!plan||started.current)return;
     started.current=true;
-    void fetch('/api/auth/sso/providers',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+    void tenantFetch('/api/auth/sso/providers',{cache:'no-store'}).then(r=>r.ok?r.json():null)
       .then(v=>{if(Array.isArray(v?.providers))setSSO(v)}).catch(()=>{});
     const state=window.location.hash;
     if(!state.startsWith('#sso='))return;
-    const back=sessionStorage.getItem('gemas-sso-return')||'';
-    sessionStorage.removeItem('gemas-sso-return');
+    const back=sessionStorage.getItem(storagePrefix + 'gemas-sso-return')||'';
+    sessionStorage.removeItem(storagePrefix + 'gemas-sso-return');
     history.replaceState(null,'',window.location.pathname+(/^#oauth=[a-f0-9-]{36}$/.test(back)?back:''));
     if(state==='#sso=finish'){
       setLoading(true);
@@ -150,7 +151,7 @@ export function LoginPage() {
                 <div className="pulse-ring-2" />
                 <div className="w-12 h-12 flex items-center justify-center relative z-10">
                   <img
-                    src={church.logoUrl === '/api/lab-logo' ? church.logoUrl : '/logo-gemas-outline.png'}
+                    src={church.logoUrl?.endsWith('/api/lab-logo') ? church.logoUrl : '/logo-gemas-outline.png'}
                     alt={brand}
                     className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
                   />
@@ -361,8 +362,8 @@ export function LoginPage() {
             {sso.providers.map(provider=><button type="button" key={provider} disabled={loading}
               className="mt-3 w-full border border-slate-300 rounded-xl p-3 font-semibold text-slate-700 bg-white"
               onClick={()=>{
-                sessionStorage.setItem('gemas-sso-return',window.location.hash);
-                window.location.assign('/api/auth/sso/start?provider='+encodeURIComponent(provider));
+                sessionStorage.setItem(storagePrefix + 'gemas-sso-return',window.location.hash);
+                window.location.assign(tenantPath+'/api/auth/sso/start?provider='+encodeURIComponent(provider));
               }}>Masuk dengan {provider==='google'?'Google':'Microsoft'}</button>)}
             </div>
 

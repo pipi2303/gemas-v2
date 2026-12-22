@@ -443,7 +443,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
           >
             <div className="w-9 h-9 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
               <img
-                src={appConfig.church.logoUrl === '/api/lab-logo' ? appConfig.church.logoUrl : '/logo-gemas-outline.png'}
+                src={appConfig.church.logoUrl?.endsWith('/api/lab-logo') ? appConfig.church.logoUrl : '/logo-gemas-outline.png'}
                 alt={appConfig.church.brandName || 'Logo GEMAS'}
                 className="w-full h-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.35)]"
               />

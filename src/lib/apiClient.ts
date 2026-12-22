@@ -1,19 +1,20 @@
+import { tenantFetch, storagePrefix } from './tenantPath';
 import { collectionEnabled, loadAppConfig } from './appConfig';
 import { toast } from 'sonner';
 
 export function getToken(): string | null {
-  return localStorage.getItem('token') || localStorage.getItem('gemas_token') || null;
+  return localStorage.getItem(storagePrefix + 'token') || localStorage.getItem(storagePrefix + 'gemas_token') || null;
 }
 
 export function setToken(token: string) {
-  localStorage.setItem('token', token);
-  localStorage.setItem('gemas_token', token);
+  localStorage.setItem(storagePrefix + 'token', token);
+  localStorage.setItem(storagePrefix + 'gemas_token', token);
 }
 
 export function clearToken() {
-  localStorage.removeItem('token');
-  localStorage.removeItem('gemas_token');
-  localStorage.removeItem('currentUser');
+  localStorage.removeItem(storagePrefix + 'token');
+  localStorage.removeItem(storagePrefix + 'gemas_token');
+  localStorage.removeItem(storagePrefix + 'currentUser');
 }
 
 // Bug fix (produksi bahterakasih.raksadigital.com, 2026-10-02): payload.error
@@ -52,7 +53,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await tenantFetch(url, {
       method,
       credentials: 'include', // kirim httpOnly cookie otomatis jika didukung browser
       headers,

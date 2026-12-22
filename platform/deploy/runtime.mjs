@@ -48,3 +48,8 @@ export function remoteWorker(env){
  child.kill=()=>socket.destroy()
  return child
 }
+
+export const single=deployed&&process.env.GEMAS_SINGLE_DOMAIN==='1'
+export const publicHost=zone+(port==='443'?'':':'+port)
+export const tenantBase=slug=>single?protocol+publicHost+'/g/'+slug:protocol+slug+suffix
+export const platformBase=protocol+(single?publicHost:'admin'+suffix)

@@ -1,3 +1,4 @@
+import { tenantFetch } from '../../lib/tenantPath';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { toast } from 'sonner';
@@ -437,7 +438,7 @@ export function OfferingsQRIS() {
   useEffect(() => {
     if (activeTab !== 'online') return;
     setOnlineLoading(true); setOnlineError('');
-    fetch('/api/v2/offerings', { credentials: 'same-origin' })
+    tenantFetch('/api/v2/offerings', { credentials: 'same-origin' })
       .then(r => r.ok ? r.json() : r.json().then((e: any) => Promise.reject(e?.error || 'Gagal')))
       .then(setOnlineOfferings)
       .catch((e: any) => setOnlineError(String(e)))
@@ -446,7 +447,7 @@ export function OfferingsQRIS() {
 
   async function handleOnlineAction(id: string, action: 'verify' | 'reject', note?: string) {
     const url = `/api/v2/offerings/${id}/${action}`;
-    const res = await fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    const res = await tenantFetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
     if (!res.ok) { toast.error('Gagal memperbarui'); return; }
     const updated = await res.json();
     setOnlineOfferings(list => list.map(o => o.id === id ? updated : o));

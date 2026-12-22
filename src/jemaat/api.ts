@@ -1,3 +1,4 @@
+import { tenantFetch } from '../lib/tenantPath';
 // Klien API portal jemaat. Sesi memakai cookie httpOnly yang dipasang server
 // (path /api/v2/jemaat), jadi token TIDAK disimpan di localStorage dan tidak
 // bisa dibaca skrip -- aman dari pencurian token lewat XSS.
@@ -13,7 +14,7 @@ export class ApiError extends Error {
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, {
+    res = await tenantFetch(BASE + path, {
       ...init,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
@@ -147,13 +148,13 @@ export const api = {
     call<{ ok: true }>('/account-deletion-request', { method: 'POST', body: JSON.stringify({ reason }) }),
   mySchedules: () => call<ServiceConfirmation[]>('/my-schedules'),
   confirmSchedule: (token: string, action: 'confirmed' | 'declined', notes?: string) =>
-    fetch(`/api/v2/service-confirm/${token}`, {
+    tenantFetch(`/api/v2/service-confirm/${token}`, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, notes }),
     }).then(r => r.json() as Promise<{ ok: true; status: string }>),
   getConfirmInfo: (token: string) =>
-    fetch(`/api/v2/service-confirm/${token}`, { credentials: 'same-origin' })
+    tenantFetch(`/api/v2/service-confirm/${token}`, { credentials: 'same-origin' })
       .then(r => r.json() as Promise<ServiceConfirmation>),
 };
 

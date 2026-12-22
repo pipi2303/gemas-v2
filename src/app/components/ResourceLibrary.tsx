@@ -1,3 +1,4 @@
+import { storagePrefix } from '../../lib/tenantPath';
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { toast } from 'sonner';
@@ -344,7 +345,7 @@ export function ResourceLibrary() {
   const VIEWED_KEY = 'gemas_resource_viewed_ids';
   const getViewedIds = (): Set<string> => {
     try {
-      const raw = sessionStorage.getItem(VIEWED_KEY);
+      const raw = sessionStorage.getItem(storagePrefix + VIEWED_KEY);
       return new Set(raw ? JSON.parse(raw) : []);
     } catch {
       return new Set();
@@ -354,7 +355,7 @@ export function ResourceLibrary() {
     try {
       const ids = getViewedIds();
       ids.add(id);
-      sessionStorage.setItem(VIEWED_KEY, JSON.stringify(Array.from(ids)));
+      sessionStorage.setItem(storagePrefix + VIEWED_KEY, JSON.stringify(Array.from(ids)));
     } catch {
       // sessionStorage tidak tersedia (mis. private mode) -- counter tetap
       // bertambah tiap kali, tidak fatal, hanya kehilangan dedup

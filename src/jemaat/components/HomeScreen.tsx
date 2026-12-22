@@ -1,3 +1,4 @@
+import { tenantFetch, tenantPath } from '../../lib/tenantPath';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff, Cake, ChevronDown, Download, Heart, Home, LogOut, Newspaper, Handshake, User, Users } from 'lucide-react';
 import { api, ApiError, FamilyResponse, MeResponse } from '../api';
@@ -56,7 +57,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
     }
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { setPushState('denied'); return; }
-    const cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+    const cfg = await tenantFetch('/api/config').then(r => r.json()).catch(() => ({}));
     const vapidKey = cfg.vapidPublicKey as string | undefined;
     if (!vapidKey) { setPushState('granted'); return; }
     const reg = await navigator.serviceWorker.ready;
@@ -323,7 +324,7 @@ export default function HomeScreen({ me, offlineSince, onRetry, onChanged, onLog
             )}
 
             {/* Download data pribadi (UU PDP) */}
-            <a href="/api/v2/jemaat/me/export" download="data-saya-gemas.json"
+            <a href={tenantPath+'/api/v2/jemaat/me/export'} download="data-saya-gemas.json"
               className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm ring-1 ring-slate-200">
               <Download size={18} className="text-slate-500" />
               <span className="flex-1 text-left text-slate-700">Unduh data saya</span>

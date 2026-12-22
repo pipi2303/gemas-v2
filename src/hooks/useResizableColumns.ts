@@ -1,3 +1,4 @@
+import { storagePrefix } from '../lib/tenantPath';
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 const MIN_WIDTH = 60;
@@ -11,7 +12,7 @@ const STORAGE_PREFIX = 'col-widths:';
 export function useResizableColumns(storageKey: string, defaults: Record<string, number>) {
   const [widths, setWidths] = useState<Record<string, number>>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_PREFIX + storageKey);
+      const saved = localStorage.getItem(storagePrefix + STORAGE_PREFIX + storageKey);
       return saved ? { ...defaults, ...JSON.parse(saved) } : { ...defaults };
     } catch {
       return { ...defaults };
@@ -35,7 +36,7 @@ export function useResizableColumns(storageKey: string, defaults: Record<string,
     document.body.style.cursor = '';
     document.body.style.userSelect = '';
     try {
-      localStorage.setItem(STORAGE_PREFIX + storageKey, JSON.stringify(widthsRef.current));
+      localStorage.setItem(storagePrefix + STORAGE_PREFIX + storageKey, JSON.stringify(widthsRef.current));
     } catch { /* ignore quota/private-mode errors */ }
   }, [storageKey]);
 
@@ -58,7 +59,7 @@ export function useResizableColumns(storageKey: string, defaults: Record<string,
 
   const resetWidths = useCallback(() => {
     setWidths({ ...defaults });
-    try { localStorage.removeItem(STORAGE_PREFIX + storageKey); } catch { /* ignore */ }
+    try { localStorage.removeItem(storagePrefix + STORAGE_PREFIX + storageKey); } catch { /* ignore */ }
   }, [defaults, storageKey]);
 
   return { widths, startResize, resetWidths };

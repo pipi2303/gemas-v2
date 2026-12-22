@@ -1,3 +1,4 @@
+import { storagePrefix } from '../lib/tenantPath';
 import {OAuthConsent} from './components/TenantOAuth';
 import React, { Suspense, useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
@@ -93,7 +94,7 @@ const SelfService = React.lazy(() => import('./components/SelfService'));
 function AppContent() {
   const { currentUser, dbReady, can } = useApp();
   const config = useAppConfig();
-  const [oauthId]=useState(()=>(window.location.hash==='#sso=finish'?sessionStorage.getItem('gemas-sso-return')||'':window.location.hash).match(/^#oauth=([a-f0-9-]{36})$/)?.[1]);
+  const [oauthId]=useState(()=>(window.location.hash==='#sso=finish'?sessionStorage.getItem(storagePrefix + 'gemas-sso-return')||'':window.location.hash).match(/^#oauth=([a-f0-9-]{36})$/)?.[1]);
   const [currentPage, setCurrentPage] = useState('dashboard');
 
   // Reset to dashboard setiap kali user login

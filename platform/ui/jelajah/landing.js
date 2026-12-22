@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
 const form=$('request'),fields=form.elements,activation=$('activate'),status=$('status')
+if(['/', '/register'].includes(location.pathname))$('enter').hidden=false
 const params=new URLSearchParams(location.search)
 const code=params.get('ref')||'direct'
 let token=new URLSearchParams(location.hash.slice(1)).get('trial')

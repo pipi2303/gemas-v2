@@ -3,6 +3,9 @@ const target=process.argv[2]
 const secret=name=>fs.readFileSync('/run/secrets/'+name,'utf8').trim()
 const files={edge:['cert','key'],gateway:['registry','master','owner'],broker:['bootstrap','registry'],workers:[]}
 const values=Object.fromEntries(files[target].map(key=>[key,secret(key)]))
+if(target==='gateway'&&fs.existsSync('/run/secrets/otp_smtp')){
+  process.env.GEMAS_OTP_SMTP_PASSWORD=secret('otp_smtp')
+}
 if(process.getuid()===0){
   process.setgroups([])
   process.setgid(1001)

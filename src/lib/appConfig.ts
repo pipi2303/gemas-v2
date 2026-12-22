@@ -1,3 +1,4 @@
+import { tenantFetch, storagePrefix } from './tenantPath';
 // ============================================================
 // Konfigurasi aplikasi dari server (/api/config): identitas gereja dan modul
 // yang menyala. Dimuat sekali sebelum aplikasi dirender (src/main.tsx), disimpan
@@ -22,7 +23,7 @@ const FALLBACK: AppConfig = {
 
 function readCache(): AppConfig | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(storagePrefix + CACHE_KEY);
     return raw ? (JSON.parse(raw) as AppConfig) : null;
   } catch {
     return null;
@@ -34,14 +35,14 @@ const listeners = new Set<() => void>();
 
 function set(cfg: AppConfig) {
   current = cfg;
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch { /* mode privat */ }
+  try { localStorage.setItem(storagePrefix + CACHE_KEY, JSON.stringify(cfg)); } catch { /* mode privat */ }
   listeners.forEach(l => l());
 }
 
 /** Ambil konfigurasi terbaru. Gagal/timeout -> tetap pakai cache/cadangan. */
 export async function loadAppConfig(timeoutMs = 4000): Promise<AppConfig> {
   try {
-    const res = await fetch('/api/config', { credentials: 'same-origin', signal: AbortSignal.timeout(timeoutMs) });
+    const res = await tenantFetch('/api/config', { credentials: 'same-origin', signal: AbortSignal.timeout(timeoutMs) });
     if (res.ok) {
       const cfg = (await res.json()) as AppConfig;
       if (cfg?.church?.name) set({ church: cfg.church, plan: cfg.plan, disabledPages:cfg.disabledPages,
@@ -57,7 +58,7 @@ export async function loadAppConfig(timeoutMs = 4000): Promise<AppConfig> {
     theme.content = color;
     document.head.append(theme);
   }
-  if (logoUrl === '/api/lab-logo') {
+  if (logoUrl?.endsWith('/api/lab-logo')) {
     for (const rel of ['icon', 'apple-touch-icon']) {
       const link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`) || document.createElement('link');
       link.rel = rel;

@@ -1,3 +1,4 @@
+import {platformBase} from './deploy/runtime.mjs'
 import {z} from 'zod'
 import {manageIntegration} from './integrations.mjs'
 import {protocol,suffix} from './deploy/runtime.mjs'
@@ -36,7 +37,7 @@ async function list(db,slug){
  const {rows}=await db.query(`SELECT product,id,prefix,expires,expires>now() AS active,total,blocked,used_at
  FROM integration_keys WHERE slug=$1 AND product IS NOT NULL AND digest IS NOT NULL`,[slug])
  const apps=(await catalog(db)).map(({installs,...p})=>({...p,key:rows.find(k=>k.product===p.code)}))
- return {apps,days,rpm,base:protocol+'admin'+suffix+'/api/v1'}
+ return {apps,days,rpm,base:platformBase+'/api/v1'}
 }
 
 // Called inside the platform transaction for every mutation. Never accept tenant or scopes from the client.

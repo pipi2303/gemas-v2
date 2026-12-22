@@ -58,7 +58,7 @@
 </header>
 <main>
 <form id="login" hidden>
-<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p>Gunakan kata sandi untuk lingkungan lokal.</p><p id="loginSupport" hidden></p>
+<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p>Masuk dengan akun pengelola platform.</p><p id="loginSupport" hidden></p>
 <label>Nama pengguna<input name="username" value="owner" required autocomplete="username"></label>
 <label class="passSlot">Kata sandi<input autofocus type="password" name="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
@@ -213,7 +213,7 @@
 <p id="healthGuide">Peringatan mulai 80% kuota, sisa akses 7 hari atau usia backup 7 hari. Sinyal aplikasi terhenti 45 detik dianggap kritis.</p>
 <p id="healthError" role="alert"></p>
 <article class="ledger"><div class="bar">
-<input type="search" id="resourceQuery" aria-label="Cari gereja" placeholder="Cari nama atau subdomain">
+<input type="search" id="resourceQuery" aria-label="Cari gereja" placeholder="Cari nama atau kode gereja">
 <select id="resourceFilter" aria-label="Filter kesehatan"><option value="">Semua gereja</option><option value="critical">Kritis</option><option value="warning">Perlu perhatian</option><option value="good">Sehat</option><option value="idle">Tidak dipantau</option><option value="quota">Masalah kuota</option><option value="database">Masalah database</option><option value="access">Akses &amp; tagihan</option><option value="backup">Masalah backup</option><option value="app">Gangguan aplikasi</option><option value="online">Aplikasi berjalan</option><option value="none">Aktif tanpa backup</option><option value="offline">Terputus</option></select></div>
 <p id="opsNotice" role="status"></p><div id="resourceRows"></div></article>
 </section>
@@ -223,7 +223,7 @@
 <article class="ledger">
 <div class="bar"><h2 id="noticeTotals">Memeriksa notifikasi…</h2><button id="noticeRead" disabled>Tandai halaman ini dibaca</button></div>
 <div class="filters">
-<input id="noticeSearch" type="search" placeholder="Cari gereja, subdomain atau invoice" aria-label="Cari notifikasi">
+<input id="noticeSearch" type="search" placeholder="Cari gereja, kode atau invoice" aria-label="Cari notifikasi">
 <select id="noticeMode" aria-label="Status notifikasi"><option value="active">Semua aktif</option><option value="unread">Belum dibaca</option><option value="critical">Kritis</option><option value="read">Sudah dibaca</option><option value="resolved">Selesai · 100 terakhir</option></select>
 <select id="noticeArea" aria-label="Kategori notifikasi"><option value="">Semua kategori</option></select>
 </div>
@@ -536,7 +536,7 @@
 <details><summary>Cara membaca skor dan aktivitas</summary>
 <p>Skor dimulai dari 100. Pengurangan tercantum pada tiap gereja. Risiko tinggi sampai 60, perhatian sampai 85. Skor di atas 85 perlu observasi selama 14 hari pertama. Indikator ini membantu menentukan prioritas pendampingan dan tidak menyatakan probabilitas berhenti.</p>
 <p>Hari aktif dihitung dari API pengurus terverifikasi yang berhasil pada kelompok Jemaat, Keuangan, Surat, Kegiatan, Inventaris, Pelayanan kasih dan Administrasi. Pemuatan otomatis dapat ikut terhitung. Permintaan tulis mencakup POST, PATCH, PUT dan DELETE. Tren membandingkan dua periode 14 hari. Data sebelum pengukuran tidak tersedia.</p></details>
-<div class="bar"><input type="search" id="csSearch" placeholder="Cari nama atau subdomain" aria-label="Cari gereja"><select id="csFilter" aria-label="Prioritas"><option>Semua</option><option>Tinggi</option><option>Perhatian</option><option>Observasi</option><option>Rendah</option><option>Onboarding</option><option>Reaktivasi</option><option>Evaluasi paket</option><option>Terjadwal</option><option>Jatuh tempo</option></select></div>
+<div class="bar"><input type="search" id="csSearch" placeholder="Cari nama atau kode gereja" aria-label="Cari gereja"><select id="csFilter" aria-label="Prioritas"><option>Semua</option><option>Tinggi</option><option>Perhatian</option><option>Observasi</option><option>Rendah</option><option>Onboarding</option><option>Reaktivasi</option><option>Evaluasi paket</option><option>Terjadwal</option><option>Jatuh tempo</option></select></div>
 <div id="csRows"></div><div class="bar"><button id="csPrev">Sebelumnya</button><span id="csCount"></span><button id="csNext">Berikutnya</button></div>
 </section>
 <section id="planning" hidden>

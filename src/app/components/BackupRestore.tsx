@@ -1,3 +1,4 @@
+import { tenantFetch } from '../../lib/tenantPath';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import {
@@ -164,7 +165,7 @@ export function BackupRestore() {
   const handleBackupJSON = async () => {
     setExportingJSON(true);
     try {
-      const res = await fetch('/api/backup/export', {
+      const res = await tenantFetch('/api/backup/export', {
         headers: { Authorization: `Bearer ${getToken() ?? ''}` },
         credentials: 'include',
       });

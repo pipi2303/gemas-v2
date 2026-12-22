@@ -1,3 +1,4 @@
+import {single,publicHost,tenantBase} from './deploy/runtime.mjs'
 import {trustSchema} from './trust.mjs'
 import {socSchema,guard as guardLogin} from './soc.mjs'
 import {emailSchema} from './email-mfa.mjs'
@@ -107,11 +108,28 @@ const identity=publicCache(async()=>{
 const telemetry=monitor(pool,workerStats)
 app.use(telemetry.middleware)
 app.use('/api/auth/sso',cookieParser(),rateLimit({windowMs:60000,limit:30}))
+import {resolvePath,tenantCookies} from './deploy/paths.mjs'
 const admin = 'admin'+suffix
+if(single)app.use((req,res,next)=>{
+  if(req.headers.host!==publicHost)return res.sendStatus(421)
+  const route=resolvePath(req.url)
+  if(!route)return res.sendStatus(404)
+  req.url=route.url
+  req.headers.host=route.slug+suffix
+  if(route.prefix){
+    req.headers.cookie=(req.headers.cookie||'').replace(/__Secure-gemas-(state|ticket)=/g,'__Host-gemas-$1=')
+    const set=res.setHeader.bind(res)
+    res.setHeader=(key,value)=>key.toLowerCase()==='set-cookie'?set(key,tenantCookies([value].flat(),route.prefix)):set(key,value)
+    res.locals.prefix=route.prefix
+    res.set('Cache-Control','private, no-store')
+    if(req.path.startsWith('/api/auth/sso/'))return cookieParser()(req,res,next)
+  }
+  next()
+})
 app.use(async (req,res,next)=>{
   const host = req.headers.host
   if (!host || !req.url.startsWith('/') || req.url.startsWith('//')) return res.sendStatus(400)
-  if (req.headers.origin && req.headers.origin!==protocol+host) return res.sendStatus(403)
+  if (req.headers.origin && req.headers.origin!==protocol+(single?publicHost:host)) return res.sendStatus(403)
   if (!['GET','HEAD'].includes(req.method) && !req.headers.origin && !(host===admin && req.method==='POST' && req.path==='/api/oauth/token')) return res.sendStatus(403)
   if(host===admin){
     if(await guardLogin(pool,req,res,'Platform'))return
@@ -190,6 +208,12 @@ app.use(async (req,res,next)=>{
       ])
     }
     if(res.destroyed){upstream.destroy();return}
+    if(res.locals.prefix){
+      const h=upstream.headers
+      if(h['set-cookie'])h['set-cookie']=tenantCookies(h['set-cookie'],res.locals.prefix)
+      if(h.location?.startsWith('/')&&!h.location.startsWith('//'))h.location=res.locals.prefix+h.location
+      h['cache-control']='private, no-store'
+    }
     res.writeHead(upstream.statusCode,upstream.headers)
     upstream.pipe(res)
   })
@@ -200,6 +224,18 @@ app.use(async (req,res,next)=>{
 app.use(helmet({strictTransportSecurity:false,contentSecurityPolicy:{directives:{
   'upgrade-insecure-requests':null,'default-src':["'self'"],'form-action':["'self'"]
 }}}))
+if(single){
+  app.get(['/logo-gemas.png','/logo-gemas-outline.png'],(req,res)=>res.sendFile(req.path.slice(1),{root:'.gemas-local/web'}))
+  app.get('/icons/icon-96x96.png',(_req,res)=>res.sendFile('icon-192x192.png',{root:'.gemas-local/web/icons'}))
+  app.use('/icons',express.static('.gemas-local/web/icons',{index:false}))
+  app.get(['/manifest.webmanifest','/jemaat/manifest.webmanifest'],(_req,res)=>res.status(204).end())
+  app.get(['/admin/','/index.html'],(req,res,next)=>req.path==='/admin'?next():res.redirect(302,'/admin'))
+  app.get('/admin',(_req,res)=>res.sendFile('index.html',{root:'platform/ui'}))
+  app.get(['/login','/jemaat','/app/dashboard','/forgot-password'],(_req,res)=>res.sendFile('entry.html',{root:'platform/ui'}))
+  app.get(['/','/register'],(_req,res)=>res.sendFile('jelajah/index.html',{root:'platform/ui'}))
+  app.use('/assets',express.static('.gemas-local/web/assets',{index:false}))
+  app.use('/jemaat/assets',express.static('.gemas-local/web/jemaat/assets',{index:false}))
+}
 app.use(express.static('platform/ui'))
 app.use(express.json({limit:'100kb'}),cookieParser())
 app.use('/api',(_req,res,next)=>{res.set('Cache-Control','no-store');next()})
@@ -227,7 +263,7 @@ app.post('/api/public/activate',publicLimit,async(req,res)=>{
     if(!policy||policy.archived)return res.sendStatus(409)
     await create({slug,adminPassword,adminName:lead.contact,name:lead.name,plan:lead.plan},policy,
       db=>redeem(db,token,lead,slug))
-    res.json({url:protocol+slug+suffix})
+    res.json({url:tenantBase(slug)+'/'} )
   }finally{busy.delete(slug)}
 })
 partnerRoutes(app,pool)

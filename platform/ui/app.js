@@ -27,7 +27,7 @@ import {setupSecurity,access,rights} from './security.js'
 import {resolve,ids} from './features.js'
 import {chooseFeatures,drawMatrix} from './matrix.js'
 import {icon,updateCharts} from './dashboard.js'
-const tenantSuffix=location.host.slice('admin'.length)
+const tenantAddress=slug=>location.pathname==='/admin'?location.host+'/g/'+slug+'/':slug+location.host.slice('admin'.length)
 const secureStack=location.protocol==='https:'
 if(secureStack)document.querySelector('#toolbar .lab').textContent='SaaS · HTTPS'
 const $ = id => document.getElementById(id)
@@ -160,7 +160,7 @@ function render() {
     const {slug,name,status,online,plan}=tenant
     const row=element('div','','row')
     const title=element('div','')
-    const address=slug+tenantSuffix
+    const address=tenantAddress(slug)
     const active=status==='active' && online
     const link=element(active && !tenant.expired?'a':'p',address)
     if (active && !tenant.expired) { link.href=location.protocol+'//'+address; link.target='_blank'; link.rel='noopener' }
@@ -270,7 +270,7 @@ function setupWizard(){
   let stage=0, changes={}, saving=false, lead=null
   function preview(){
     const slug=f.slug.value
-    $('preview').textContent=(slug||'demo')+tenantSuffix
+    $('preview').textContent=tenantAddress(slug||'demo')
     f.slug.setCustomValidity(slug==='admin'||tenants.some(t=>t.slug===slug)?'Subdomain ini sudah digunakan.':'')
   }
   function pricing(){
@@ -398,7 +398,7 @@ function permissions() {
   $('brandHelp').hidden=allowed.branding
   $('domainForm').hidden=!allowed['custom-domain']
   if(secureStack)fields.custom_domain.disabled=true
-  $('domainHelp').textContent=secureStack?'Gunakan subdomain HTTPS bawaan. Domain tambahan belum diaktifkan pada stack ini.':allowed['custom-domain']?'Gunakan portal.nama.localhost atau domain dalam daftar izin lab. Alamat utama tetap berlaku.':'Aktifkan Domain khusus di paket atau pengecualian gereja.'
+  $('domainHelp').textContent=secureStack?'Gunakan alamat HTTPS bawaan. Domain tambahan belum diaktifkan pada stack ini.':allowed['custom-domain']?'Gunakan portal.nama.localhost atau domain dalam daftar izin lab. Alamat utama tetap berlaku.':'Aktifkan Domain khusus di paket atau pengecualian gereja.'
   const info=[money(policy.price)+' / bulan']
   for (const [key,label] of [['members','Jemaat'],['users','Pengurus']]) {
     info.push(label+' '+(usage?.[key]??'—')+' / '+(policy[key]??'tanpa batas'))
@@ -495,7 +495,7 @@ async function openDetail(tenant,view='profile') {
   const {slug,name,plan,status,allow_links,created_at}=tenant
   const data=await api('tenants/'+slug)
   $('church').textContent=name
-  $('domain').textContent=slug+tenantSuffix+' · '+labels[status==='active'&&!tenant.online?'offline':status]+(tenant.expired?' · Kedaluwarsa':'')
+  $('domain').textContent=tenantAddress(slug)+' · '+labels[status==='active'&&!tenant.online?'offline':status]+(tenant.expired?' · Kedaluwarsa':'')
   $('since').textContent=new Date(created_at).toLocaleDateString('id-ID',{dateStyle:'medium'})
   $('size').textContent=data.bytes ? (data.bytes/1048576).toLocaleString('id-ID',{maximumFractionDigits:2})+' MiB':'—'
   $('settings').reset()
@@ -515,7 +515,7 @@ async function openDetail(tenant,view='profile') {
   let logoPreview=existingLogo
   function previewIdentity(){
     const host=fields.custom_domain.value.trim().toLowerCase()
-    $('aliasHint').textContent=!host?'Alamat utama '+slug+tenantSuffix:!validHostname(host)?'Gunakan nama host lengkap tanpa spasi, port atau garis miring.':
+    $('aliasHint').textContent=!host?'Alamat utama '+tenantAddress(slug):!validHostname(host)?'Gunakan nama host lengkap tanpa spasi, port atau garis miring.':
       localAlias(host)?'Alamat lab · http://'+host+':3195':'Memerlukan izin host di lab dan pemetaan alamat lokal.'
     $('brandPreview').style.backgroundColor=color||'#144f6b'
     $('previewName').textContent=fields.short_name.value.trim()||'GEMAS'
@@ -1393,7 +1393,7 @@ function findResults(){
     if(!target.hidden && target.textContent.toLowerCase().includes(q)) add(target.textContent,'Menu',target.dataset.icon,()=>target.click())
   }
   for(const t of tenants.filter(t=>(t.name+' '+t.slug).toLowerCase().includes(q)).slice(0,12)){
-    add(t.name,t.slug+tenantSuffix,'Church',()=>run(null,()=>openDetail(t)))
+    add(t.name,tenantAddress(t.slug),'Church',()=>run(null,()=>openDetail(t)))
   }
   if(!box.children.length) box.append(element('p','Tidak ada hasil. Coba nama atau subdomain lain.'))
 }

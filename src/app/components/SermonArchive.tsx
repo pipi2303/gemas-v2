@@ -1,3 +1,4 @@
+import { storagePrefix } from '../../lib/tenantPath';
 import React, { useMemo, useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Resource } from '../types';
@@ -103,7 +104,7 @@ export function SermonArchive() {
         const textToRead = `${selected.title}. Pelayan Firman, ${selected.author || 'Hamba Tuhan'}. Nats Alkitab, ${selected.bibleVerse || ''}. ${selected.description || ''}. ${selected.fullTranscript || ''}`;
         const utterance = new SpeechSynthesisUtterance(textToRead);
         utterance.lang = 'id-ID';
-        const rate = parseFloat(localStorage.getItem('gemas_tts_speed') || '1.0');
+        const rate = parseFloat(localStorage.getItem(storagePrefix + 'gemas_tts_speed') || '1.0');
         utterance.rate = rate;
 
         utterance.onend = () => setIsSpeaking(false);

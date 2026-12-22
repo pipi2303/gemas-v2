@@ -1,3 +1,4 @@
+import {single,platformBase} from './deploy/runtime.mjs'
 import {connectEmail,emailService} from './email-mfa.mjs'
 import {normalize} from './fair.mjs'
 import {idleCandidates,wakeQueue} from './autoscale.mjs'
@@ -147,9 +148,9 @@ async function start(row) {
       GEMAS_BRAND_COLOR:features.branding?row.brand_color||'':'',
       GEMAS_WELCOME:features.branding?row.welcome||'':'',
       CHURCH_SHORT_NAME:features.branding ? row.short_name || '' : '',
-      CHURCH_LOGO_URL:features.branding && row.logo ? '/api/lab-logo' : '',
+      CHURCH_LOGO_URL:features.branding && row.logo ? (single?'/g/'+slug:'')+'/api/lab-logo' : '',
       CHURCH_NAME:name, CHURCH_SLUG:slug, FINANCE_ORG_ID:id,
-      CLIENT_ORIGIN:[protocol+slug+suffix,
+      CLIENT_ORIGIN:[single?platformBase:protocol+slug+suffix,
         features['custom-domain'] && permittedDomain(row.custom_domain)?'http://'+row.custom_domain+':3195':''].filter(Boolean).join(','), OTP_PROVIDER:'disabled'
     }
   const child=deployed?remoteWorker(workerEnv):fork('server/index.ts',[],{execArgv:['--import','tsx'],env:workerEnv})

@@ -2,7 +2,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import pg from 'pg'
-import {suffix,database} from './platform/deploy/runtime.mjs'
+import {suffix,database,single,publicHost} from './platform/deploy/runtime.mjs'
 const db=new pg.Client({...database,password:fs.readFileSync('/run/secrets/registry','utf8').trim(),connectionTimeoutMillis:2000})
 await db.connect()
 const {rows}=await db.query("SELECT slug FROM tenants WHERE status='active'")
@@ -10,7 +10,7 @@ await db.end()
 let asleep=0
 function check(host,path){
  return new Promise((resolve,reject)=>{
-   http.get({socketPath:'/edge/http',headers:{host:host+suffix,'x-forwarded-for':'127.0.0.1','x-forwarded-proto':'https','x-forwarded-worker-probe':'1'},path,signal:AbortSignal.timeout(4000)},res=>{
+   http.get({socketPath:'/edge/http',headers:{host:single?publicHost:host+suffix,'x-forwarded-for':'127.0.0.1','x-forwarded-proto':'https','x-forwarded-worker-probe':'1'},path:single&&host!=='admin'?'/g/'+host+path:path,signal:AbortSignal.timeout(4000)},res=>{
      res.resume()
      res.on('end',()=>{
        if(res.statusCode===204&&host!=='admin'&&path==='/api/health'){asleep++;resolve()}

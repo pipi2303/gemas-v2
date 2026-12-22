@@ -1,3 +1,4 @@
+import { storagePrefix, tenantPath } from '../../lib/tenantPath';
 
 import { collectionEnabled, useAppConfig } from '../../lib/appConfig';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
@@ -352,7 +353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Load semua koleksi dari API setelah login berhasil
   async function loadAllData() {
-    if (!getToken() && !localStorage.getItem('currentUser')) return;
+    if (!getToken() && !localStorage.getItem(storagePrefix + 'currentUser')) return;
 
     const load = async <T,>(col: string, setter: React.Dispatch<React.SetStateAction<T[]>>): Promise<T[]> => {
       try {
@@ -781,8 +782,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Initialize — validasi token lalu load data
   useEffect(() => {
     const checkAuth = async () => {
-      const token = localStorage.getItem('token') || localStorage.getItem('gemas_token');
-      const storedUser = localStorage.getItem('currentUser');
+      const token = localStorage.getItem(storagePrefix + 'token') || localStorage.getItem(storagePrefix + 'gemas_token');
+      const storedUser = localStorage.getItem(storagePrefix + 'currentUser');
       
       // Hanya panggil /api/auth/me jika ada indikasi sesi / token tersimpan
       if (!token && !storedUser) {
@@ -794,7 +795,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { user } = await api.get<{ user: User }>('/api/auth/me');
         if (user) {
           setCurrentUser(user);
-          localStorage.setItem('currentUser', JSON.stringify(user));
+          localStorage.setItem(storagePrefix + 'currentUser', JSON.stringify(user));
+          if (user.mustChangePassword) return;
           try {
             const matrix = await api.get<ModulePermission[] | null>('/api/permissions');
             if (Array.isArray(matrix) && matrix.length > 0) setPermMatrix(matrix);
@@ -802,13 +804,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           await loadAllData();
         } else {
           setCurrentUser(null);
-          localStorage.removeItem('currentUser');
+          localStorage.removeItem(storagePrefix + 'currentUser');
         }
       } catch (err) {
         // Hentikan jika gagal, jangan panggil login otomatis
         console.warn('Session expired or unauthorized');
         setCurrentUser(null);
-        localStorage.removeItem('currentUser');
+        localStorage.removeItem(storagePrefix + 'currentUser');
       } finally {
         setDbReady(true);
       }
@@ -838,7 +840,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const roleChanged = user.role !== currentUser.role;
         if (roleChanged || user.isActive !== currentUser.isActive || user.name !== currentUser.name) {
           setCurrentUser(user);
-          localStorage.setItem('currentUser', JSON.stringify(user));
+          localStorage.setItem(storagePrefix + 'currentUser', JSON.stringify(user));
           if (!user.isActive || roleChanged) {
             await logout();
           }
@@ -965,7 +967,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setToken(token);
       }
       setCurrentUser(user);
-      localStorage.setItem('currentUser', JSON.stringify(user));
+      localStorage.setItem(storagePrefix + 'currentUser', JSON.stringify(user));
+      if (tenantPath) history.replaceState(null, '', tenantPath+'/app/dashboard'+location.hash);
+      if (user.mustChangePassword) return;
       try {
         const matrix = await api.get<ModulePermission[] | null>('/api/permissions');
         if (Array.isArray(matrix) && matrix.length > 0) setPermMatrix(matrix);
@@ -983,6 +987,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try { await api.post('/api/auth/logout', {}); } catch { /* ignore */ }
     clearToken();
+    if (tenantPath) history.replaceState(null, "", tenantPath+"/");
     setCurrentUser(null);
   };
 

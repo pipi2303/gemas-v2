@@ -1,3 +1,4 @@
+import { tenantPath } from './lib/tenantPath';
 
   import { createRoot } from "react-dom/client";
   import App from "./app/App.tsx";
@@ -36,7 +37,7 @@
     });
   }
 
-  registerSW({
+  if (!tenantPath) registerSW({
     onNeedReload: showUpdateToast,
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;

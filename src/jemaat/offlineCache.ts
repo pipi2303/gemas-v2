@@ -1,3 +1,4 @@
+import { storagePrefix } from '../lib/tenantPath';
 // Salinan data terakhir untuk aplikasi jemaat, supaya tetap bisa dibuka saat
 // sinyal lemah/offline. Disimpan di localStorage perangkat ini dan DIHAPUS saat
 // jemaat menekan Keluar atau sesinya berakhir (401) -- disebut juga di
@@ -6,7 +7,7 @@
 // Yang disimpan hanya jawaban /me dan /me/family yang memang sudah tampil di
 // layar; tidak ada token (sesi tetap di cookie httpOnly).
 
-const PREFIX = 'gemas-jemaat:';
+const PREFIX = storagePrefix + 'gemas-jemaat:';
 
 export interface Cached<T> { data: T; savedAt: string }
 

@@ -1,3 +1,4 @@
+import { tenantFetch } from '../../lib/tenantPath';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, Clock, MapPin, User, Plus, Search, X, Church, BookOpen,
@@ -188,7 +189,7 @@ export function WorshipSchedules() {
 
   useEffect(() => {
     if (!showDetail) return;
-    fetch(`/api/v2/service-schedules/${showDetail.id}/confirmations`, { credentials: 'same-origin' })
+    tenantFetch(`/api/v2/service-schedules/${showDetail.id}/confirmations`, { credentials: 'same-origin' })
       .then(r => r.ok ? r.json() : [])
       .then((data: any[]) => setConfirmations(c => ({ ...c, [showDetail.id]: data })))
       .catch(() => {});
@@ -201,7 +202,7 @@ export function WorshipSchedules() {
     if (officerList.length === 0) { toast.error('Tidak ada petugas di jadwal ini'); return; }
     setSendingConfirm(true);
     try {
-      const res = await fetch(`/api/v2/service-schedules/${schedule.id}/send-confirmations`, {
+      const res = await tenantFetch(`/api/v2/service-schedules/${schedule.id}/send-confirmations`, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -217,7 +218,7 @@ export function WorshipSchedules() {
       const noEmail = (data.results || []).filter((r: any) => !r.sent).length;
       toast.success(`Undangan terkirim ke ${sent} petugas${noEmail > 0 ? `, ${noEmail} tidak ditemukan/email kosong` : ''}`);
       // refresh confirmations
-      fetch(`/api/v2/service-schedules/${schedule.id}/confirmations`, { credentials: 'same-origin' })
+      tenantFetch(`/api/v2/service-schedules/${schedule.id}/confirmations`, { credentials: 'same-origin' })
         .then(r => r.json()).then((d: any[]) => setConfirmations(c => ({ ...c, [schedule.id]: d }))).catch(() => {});
     } catch {
       toast.error('Gagal mengirim undangan');
