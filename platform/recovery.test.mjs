@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {expiredCopies} from './operations.mjs'
+import {expiredCopies} from './retention.mjs'
 
 test('retensi hanya memilih salinan otomatis terverifikasi yang melampaui batas',()=>{
  const scheduled={kind:'scheduled',verified:true}

@@ -1,3 +1,5 @@
+import {expiredCopies} from './retention.mjs'
+export {expiredCopies}
 import {trafficMeter} from './fair.mjs'
 import {deployed,database,provision} from './deploy/runtime.mjs'
 import {Writable} from 'node:stream'
@@ -245,13 +247,6 @@ export async function recoverySummary(){
     FROM tenants t LEFT JOIN snapshots s ON s.tenant=t.id LEFT JOIN backup_schedules b ON b.tenant=t.id
     WHERE t.status IN ('active','suspended') GROUP BY t.id,b.tenant ORDER BY t.name`)).rows
   return {rows,free:disk.bavail*disk.bsize,total:disk.blocks*disk.bsize}
-}
-
-export function expiredCopies(copies,keep){
-  if(!Number.isInteger(keep)||keep<2||keep>90)throw Error('Retensi tidak valid')
-  const valid=copies.filter(s=>s.kind==='scheduled'&&s.verified&&!s.invalid)
-  const tested=valid.filter(s=>s.drilled).sort((a,b)=>new Date(b.drilled)-new Date(a.drilled))[0]
-  return valid.slice(keep).filter(s=>s!==tested)
 }
 
 export async function scheduledBackup(row,actor='Sistem'){
