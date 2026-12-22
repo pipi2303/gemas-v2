@@ -1,3 +1,4 @@
+import {selfServiceRouter} from './routes/selfService.js';
 import { enforceFeatures } from './lib/featureAccess.js';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
@@ -140,6 +141,7 @@ export function createApp() {
 
   app.use('/api', enforceFeatures);
   app.use('/api/auth', authRoutes);
+  if (process.env.GEMAS_LAB_SOCKET) app.use('/api/self-service', selfServiceRouter());
   app.use('/api/data', dataRoutes);
   app.use('/api/backup', backupRoutes);
   app.use('/api/permissions', permissionsRoutes);

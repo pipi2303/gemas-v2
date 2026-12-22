@@ -1,0 +1,57 @@
+name: GEMAS v2 SaaS
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm run typecheck
+      - run: node --test platform/deploy/*.test.mjs platform/{trust,soc,integrations,workflows,copilot,executive,partners,success,finance,metering,fair,autoscale,scale,releases,hardening,analytics,config,features,health,identity,monitor,notifications,payments,recovery}.test.mjs
+      - run: docker pull postgres:16-alpine
+      - run: docker build -f platform/deploy/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA -t gemas-v2-saas:$GITHUB_SHA .
+      - run: npm run saas:release -- test gemas-v2-saas:$GITHUB_SHA
+      - run: npm audit --omit=dev --audit-level=critical
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: docker save gemas-v2-saas:$GITHUB_SHA | gzip > "$RUNNER_TEMP/saas.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: saas-${{ github.sha }}
+          path: ${{ runner.temp }}/saas.tar.gz
+          retention-days: 1
+  deploy:
+    needs: candidate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.GEMAS_V2_CD == 'enabled'
+    environment: gemas-v2-qa
+    concurrency: gemas-v2-qa
+    runs-on: [self-hosted, linux, x64, gemas-v2-qa]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: saas-${{ github.sha }}
+          path: ${{ runner.temp }}/gemas
+      - name: Deploy tested image
+        working-directory: /srv/gemas-v2
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code HEAD -- platform/deploy
+          docker load -i "$RUNNER_TEMP/gemas/saas.tar.gz"
+          bash platform/deploy/release/run.sh deploy gemas-v2-saas:$GITHUB_SHA --wait-approval

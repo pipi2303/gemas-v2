@@ -1,5 +1,11 @@
 name: gemas-v2-lab
 services:
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
   postgres:
     image: postgres:16-alpine
     environment:

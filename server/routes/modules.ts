@@ -22,7 +22,12 @@ export async function publicConfig() {
   const id = churchIdentity();
   const name = await resolveChurchName();
   return {
-    church: { slug: id.slug, name, shortName: id.shortName === id.name ? name : id.shortName, logoUrl: id.logoUrl },
+    church: { slug: id.slug, name, shortName: id.shortName === id.name ? name : id.shortName, logoUrl: id.logoUrl,
+      ...(process.env.GEMAS_LAB_SOCKET && {
+        brandName: process.env.CHURCH_SHORT_NAME || undefined,
+        color: process.env.GEMAS_BRAND_COLOR || undefined,
+        welcome: process.env.GEMAS_WELCOME || undefined,
+      }) },
     modules: await enabledModuleIds(),
     ...(process.env.GEMAS_LAB_SOCKET ? {
       plan: process.env.GEMAS_PLAN, disabledPages: [...disabledPages], disabledCollections: disabledCollections()

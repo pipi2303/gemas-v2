@@ -38,12 +38,25 @@ export function brandedManifest(file: string, kind: AppKind, churchName: string)
     m.short_name = `Jemaat ${short}`.slice(0, 24);
     m.description = `Data diri, keluarga, dan informasi untuk jemaat ${churchName}`;
   }
+  if (process.env.GEMAS_LAB_SOCKET) {
+    const brand = process.env.CHURCH_SHORT_NAME;
+    if (brand) {
+      m.name = kind === 'staff' ? `${brand} - ${churchName}` : `Jemaat ${brand}`;
+      m.short_name = kind === 'staff' ? brand : `Jemaat ${brand}`.slice(0, 24);
+      m.description = `${brand} · ${churchName}`;
+    }
+    if (process.env.GEMAS_BRAND_COLOR) m.theme_color = process.env.GEMAS_BRAND_COLOR;
+    if (process.env.CHURCH_LOGO_URL === '/api/lab-logo') {
+      m.icons = [{ src: '/api/lab-logo', type: 'image/png', sizes: 'any' }];
+    }
+  }
   return JSON.stringify(m);
 }
 
 export function brandedHtml(file: string, kind: AppKind, churchName: string): string {
-  const title = kind === 'staff' ? `GEMAS - ${churchName}` : `Jemaat ${jemaatNameOf(churchName)}`;
-  return readCached(file).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  const brand = process.env.GEMAS_LAB_SOCKET && process.env.CHURCH_SHORT_NAME;
+  const title = kind === 'staff' ? `${brand || 'GEMAS'} - ${churchName}` : `Jemaat ${brand || jemaatNameOf(churchName)}`;
+  return readCached(file).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
 }
 
 export function distFile(distPath: string, ...p: string[]) {

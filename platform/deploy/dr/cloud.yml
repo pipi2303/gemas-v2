@@ -1,0 +1,9 @@
+services:
+  archive:
+    networks: [data,cloud]
+    env_file: ../../.gemas-recovery/cloud.env
+  recover:
+    network_mode: bridge
+    env_file: ../../.gemas-recovery/cloud.env
+networks:
+  cloud: {}

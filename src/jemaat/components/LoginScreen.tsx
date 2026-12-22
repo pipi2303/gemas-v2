@@ -66,7 +66,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) 
       <header className="bg-navy-600 px-6 pb-10 pt-12 text-white">
         <div className="safe-top" />
         <img src={church.logoUrl} alt="" className="mb-5 h-14 w-14 rounded-2xl bg-white object-contain p-1" />
-        <h1 className="text-2xl font-semibold leading-tight">Selamat datang,<br />Jemaat {jemaatNameOf(church.name)}</h1>
+        <h1 className="text-2xl font-semibold leading-tight">{church.welcome || 'Selamat datang,'}<br />Jemaat {jemaatNameOf(church.name)}</h1>
         <p className="mt-2 text-sm text-navy-200">Masuk dengan alamat email yang terdaftar di sekretariat gereja.</p>
       </header>
 

@@ -1,3 +1,4 @@
+import {OAuthConsent} from './components/TenantOAuth';
 import React, { Suspense, useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginPage } from './components/LoginPage';
@@ -88,9 +89,11 @@ let _globalDirty = false;
 export const setGlobalDirty = (dirty: boolean) => { _globalDirty = dirty; };
 export const getGlobalDirty = () => _globalDirty;
 
+const SelfService = React.lazy(() => import('./components/SelfService'));
 function AppContent() {
   const { currentUser, dbReady, can } = useApp();
   const config = useAppConfig();
+  const [oauthId]=useState(()=>(window.location.hash==='#sso=finish'?sessionStorage.getItem('gemas-sso-return')||'':window.location.hash).match(/^#oauth=([a-f0-9-]{36})$/)?.[1]);
   const [currentPage, setCurrentPage] = useState('dashboard');
 
   // Reset to dashboard setiap kali user login
@@ -135,7 +138,12 @@ function AppContent() {
     return <LoginPage />;
   }
 
+  if(oauthId&&config.plan){
+    if(currentUser.role!=='Admin')return <main className="p-8">Persetujuan memerlukan admin gereja. <a href="/">Kembali</a></main>;
+    return <OAuthConsent id={oauthId}/>;
+  }
   const renderPage = () => {
+    if (currentPage === 'self-service' && currentUser.role === 'Admin' && config.plan) return <SelfService />;
     if (config.disabledPages?.includes(currentPage)) return (
       <section className="mx-auto max-w-lg p-8">
         <h2 className="text-xl font-bold">Fitur belum tersedia</h2>

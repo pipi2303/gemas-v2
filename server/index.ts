@@ -13,7 +13,6 @@ import { purgeJemaatAuthData } from './lib/jemaatAuth.js';
 import { brandedManifest, brandedHtml, distFile } from './lib/branding.js';
 import { resolveChurchName } from './routes/modules.js';
 import { logger } from './lib/logger.js';
-import { createServer as createViteServer } from 'vite';
 import { createApp } from './app.js';
 import { encryptData } from './routes/backup.js';
 import { runAssetDepreciationJob } from './lib/financeAssetIntegration.js';
@@ -25,6 +24,7 @@ import { churchIdentity } from './lib/churchConfig.js';
 // ── Validate environment variables ───────────────────────────────────────────
 function validateEnv() {
   const { DATABASE_URL, CLIENT_ORIGIN, NODE_ENV } = process.env;
+  if (NODE_ENV === 'production' && !DATABASE_URL?.trim()) throw new Error('DATABASE_URL wajib di produksi');
   if (!DATABASE_URL) {
     logger.warn('DATABASE_URL is not set — running with in-memory storage fallback');
   }
@@ -70,6 +70,7 @@ async function migratePlaintextPasswords() {
 }
 
 // ── Automated backup (JSON export ke disk) ────────────────────────────────────
+import {restoreRevocations} from './lib/tokenBlacklist.js';
 const workerSocket = process.env.GEMAS_LAB_SOCKET;
 const BACKUP_DIR = workerSocket
   ? path.resolve('.gemas-local/backups', process.env.CHURCH_SLUG!)
@@ -140,6 +141,7 @@ async function runBackup() {
     });
   } catch (err) {
     logger.warn('Automated backup skipped', { message: String(err) });
+    if (workerSocket) throw err;
   }
 }
 
@@ -158,6 +160,7 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -206,10 +209,14 @@ async function startServer() {
   if (workerSocket && isUsingInMemoryStore()) throw new Error('Database tenant tidak tersedia');
   await migratePlaintextPasswords();
 
+  if (workerSocket) await restoreRevocations(getPool());
+  const tasks = new Map<string, () => Promise<unknown>>();
+  function schedule(name: string, expression: string, run: () => Promise<unknown>) {
+    if (workerSocket) tasks.set(name,run);
+    else cron.schedule(expression, async () => { await run(); }, { timezone: 'Asia/Jakarta' });
+  }
   // Backup otomatis setiap hari jam 02:00 WIB
-  cron.schedule('0 2 * * *', runBackup, {
-    timezone: 'Asia/Jakarta',
-  });
+  schedule('backup','0 2 * * *',runBackup);
 
   // Penyusutan aset otomatis: tanggal 1 tiap bulan jam 03:00 WIB (lihat
   // server/lib/financeAssetIntegration.ts) -- catch-up semua bulan yang
@@ -219,19 +226,15 @@ async function startServer() {
   // (lihat runAssetDepreciationJob) -- tidak perlu try/catch tambahan di sini.
   // Retensi data login jemaat (OTP & sesi yang sudah berakhir) setiap hari
   // 02:30 WIB -- lihat purgeJemaatAuthData() di server/lib/jemaatAuth.ts.
-  cron.schedule('30 2 * * *', () => {
-    if (isUsingInMemoryStore()) return;
-    purgeJemaatAuthData(getPool())
-      .then(r => logger.info('Retensi data login jemaat', r))
-      .catch(err => logger.error('Retensi data login jemaat gagal', { message: String(err) }));
-  }, { timezone: 'Asia/Jakarta' });
-
-  cron.schedule('0 3 1 * *', () => { if (enabled('assets') && enabled('finance-ledger')) void runAssetDepreciationJob(getPool()); }, {
-    timezone: 'Asia/Jakarta',
+  schedule('purge','30 2 * * *', async () => {
+    if (!isUsingInMemoryStore()) logger.info('Retensi data login jemaat',await purgeJemaatAuthData(getPool()));
+  });
+  schedule('assets','0 3 1 * *', async () => {
+    if (enabled('assets') && enabled('finance-ledger')) await runAssetDepreciationJob(getPool());
   });
 
   // Reminder H-1 jadwal pelayan — setiap hari pukul 09:00 WIB
-  cron.schedule('0 9 * * *', async () => {
+  schedule('reminders','0 9 * * *', async () => {
     if (isUsingInMemoryStore()) return;
     if (!enabled('worship-schedules') || !enabled('portal')) return;
     const church = churchIdentity().name;
@@ -250,8 +253,16 @@ async function startServer() {
       if (reminders.length > 0) logger.info('Reminder jadwal pelayan terkirim', { count: reminders.length });
     } catch (err) {
       logger.error('Cron reminder jadwal pelayan gagal', { error: String((err as any)?.message) });
+      if (workerSocket) throw err;
     }
-  }, { timezone: 'Asia/Jakarta' });
+  });
+  if (workerSocket) process.on('message', async (msg: any) => {
+    if (msg?.kind !== 'task' || !tasks.has(msg.task)) return;
+    let ok = false;
+    try { await tasks.get(msg.task)!(); ok = true; }
+    catch { logger.error('Tugas worker gagal', { task: msg.task }); }
+    if (process.connected) process.send?.({ kind:'task-result', id:msg.id, ok });
+  });
 
   const server = workerSocket
     ? app.listen(workerSocket, () => process.send?.('ready'))
@@ -269,7 +280,19 @@ async function startServer() {
   }
 
   if (workerSocket) {
-    const report = () => { if (process.connected) process.send?.({ rss: process.memoryUsage().rss }); };
+    let lastCpu = process.cpuUsage();
+    let lastTime = performance.now();
+    const report = () => {
+      const now = performance.now();
+      const usage = process.cpuUsage();
+      const elapsed = now - lastTime;
+      const cpu = elapsed >= 1000 ? Math.round((usage.user + usage.system - lastCpu.user - lastCpu.system) / elapsed) / 10 : null;
+      lastCpu = usage;
+      lastTime = now;
+      const db = getPool();
+      if (process.connected) process.send?.({ rss: process.memoryUsage().rss, cpu,
+        pool: { max: db.options.max, idle: db.idleCount, total: db.totalCount, waiting: db.waitingCount } });
+    };
     setInterval(report, 15000).unref();
     process.on('message', msg => { if (msg === 'stats') report(); });
     process.on('disconnect', shutdown);

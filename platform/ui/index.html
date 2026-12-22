@@ -4,21 +4,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GEMAS · Super Admin</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/mitra/partner.css">
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/shell.css">
 <body>
 <aside id="sidebar" hidden>
-<div class="brand"><img src="mark.svg" alt="">GEMAS<button id="closeMenu" aria-label="Tutup menu" data-icon="X"></button></div>
+<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span><button id="closeMenu" aria-label="Tutup menu" data-icon="X"></button></div>
 <nav aria-label="Menu utama">
 <small>Platform</small>
 <button id="overviewTab" data-icon="LayoutDashboard" aria-pressed="true">Ringkasan</button>
+<button id="integrationsTab" hidden data-icon="Cable" aria-pressed="false">Integration Hub</button>
+<button id="workflowsTab" hidden data-icon="ClipboardList" aria-pressed="false">Workflow &amp; Aturan</button>
+<button id="copilotTab" hidden data-icon="CircleHelp" aria-pressed="false">AI Copilot</button>
+<button id="executiveTab" hidden data-icon="TrendingUp" aria-pressed="false">Executive Center</button>
+<button id="analyticsTab" data-icon="TrendingUp" aria-pressed="false">Analitik SaaS</button>
+<button id="partnersTab" hidden data-icon="Users" aria-pressed="false">Mitra &amp; Reseller</button>
+<button id="marketingTab" hidden data-icon="TrendingUp" aria-pressed="false">Marketing &amp; Growth</button>
+<button id="crmTab" hidden data-icon="Users" aria-pressed="false">CRM &amp; Penjualan</button>
+<button id="successTab" hidden data-icon="CircleCheck" aria-pressed="false">Customer Success</button>
 <button id="homeTab" data-icon="Church" aria-pressed="false">Gereja</button>
 <button id="plansTab" data-icon="Layers" aria-pressed="false">Paket layanan</button>
+<button id="financeTab" hidden data-icon="Banknote" aria-pressed="false">Keuangan SaaS</button>
+<button id="planningTab" hidden data-icon="TrendingUp" aria-pressed="false">Perencanaan Keuangan</button>
+<button id="meterTab" hidden data-icon="ReceiptText" aria-pressed="false">Biaya Pemakaian</button>
 <button id="billingTab" data-icon="WalletCards" aria-pressed="false">Tagihan</button>
 <small>Operasional</small>
+<button id="releasesTab" data-icon="Cable" aria-pressed="false" hidden>Rilis &amp; DevOps</button>
+<button id="quotasTab" data-icon="HardDrive" aria-pressed="false" hidden>Kuota &amp; Pemakaian</button>
+<button id="workersTab" data-icon="Cpu" aria-pressed="false" hidden>Worker &amp; Auto Scaling</button>
+<button id="monitorTab" data-icon="Server" aria-pressed="false" hidden>Infrastruktur</button>
 <button id="resourcesTab" data-icon="Server" aria-pressed="false">Kesehatan gereja</button>
 <button id="noticesTab" data-icon="Bell" aria-pressed="false">Pusat notifikasi</button>
+<button id="recoveryTab" data-icon="Server" aria-pressed="false" hidden>Backup &amp; pemulihan</button>
+<button id="supportTab" data-icon="ClipboardList" aria-pressed="false" hidden>Meja bantuan</button>
+<button id="messagesTab" data-icon="Bell" aria-pressed="false" hidden>Pusat komunikasi</button>
+<button id="configTab" data-icon="PanelLeft" aria-pressed="false" hidden>Pengaturan platform</button>
+<button id="pamTab" data-icon="ShieldCheck" hidden aria-pressed="false">Akses sementara · PAM</button>
+<button id="trustTab" hidden data-icon="ShieldCheck" aria-pressed="false">Zero Trust &amp; Kepatuhan</button>
+<button id="socTab" hidden data-icon="ShieldCheck" aria-pressed="false">Pusat Keamanan · SOC</button>
 <button id="securityTab" data-icon="ShieldCheck" aria-pressed="false">Keamanan</button>
+<button id="govTab" data-icon="ShieldCheck" aria-pressed="false" hidden>Tata kelola data</button>
 <button id="auditTab" data-icon="ClipboardList" aria-pressed="false">Audit</button>
 </nav>
 <div class="sideFoot"><div class="profile"><b>SA</b><div><span id="staffName">Super Admin</span><p id="staffRole">GEMAS v2</p></div></div>
@@ -33,11 +58,13 @@
 </header>
 <main>
 <form id="login" hidden>
-<div class="brand"><img src="mark.svg" alt="">GEMAS</div><h1>Masuk ke Super Admin</h1><p>Gunakan kata sandi untuk lingkungan lokal.</p>
+<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p>Gunakan kata sandi untuk lingkungan lokal.</p><p id="loginSupport" hidden></p>
 <label>Nama pengguna<input name="username" value="owner" required autocomplete="username"></label>
 <label class="passSlot">Kata sandi<input autofocus type="password" name="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
-<label>Kode 2FA jika aktif<input name="code" autocomplete="one-time-code" placeholder="Kode aplikasi atau pemulihan"></label>
+<label id="loginCode" hidden>Kode verifikasi<input name="code" autocomplete="one-time-code" placeholder="Kode OTP email"></label>
+<input type="hidden" name="challenge"><p role="status" id="emailNotice"></p>
+<button type="button" id="againEmail" hidden>Kirim ulang setelah 60 detik</button>
 <button class="primary">Masuk</button>
 </form>
 <section id="dashboard" hidden>
@@ -58,6 +85,126 @@
 <article><h2>Gereja aktif per paket</h2><div id="distribution"></div></article>
 <article><div class="bar"><h2>Kapasitas &amp; backup</h2><button id="openResources" class="inline">Pantau kesehatan</button></div><div id="capacity"></div></article>
 </div>
+</section>
+<section id="integrations" hidden>
+<div class="bar"><div><h1>Integration Hub</h1><p>API publik dan webhook per tenant · Khusus Owner</p></div>
+<div class="crmTools"><button id="ihRefresh" data-icon="RefreshCw">Perbarui</button><button id="ihHook">Tambah webhook</button><button class="primary" id="ihKey">Buat kunci API</button></div></div>
+<p role="status" id="ihStatus"></p><div id="ihStats"></div>
+<div class="crmTools" id="ihTabs"><button data-page="sso">SSO Enterprise</button><button data-page="clients">OAuth 2.0</button><button data-page="market">Marketplace</button><button data-page="keys">Kunci API</button><button data-page="hooks">Webhook</button><button data-page="jobs">Pengiriman</button><button data-page="docs">Dokumentasi</button></div>
+<p id="ihNote"></p><form id="oauthForm" hidden>
+<label>Nama aplikasi<input name="appName" required minlength="2" maxlength="75"></label>
+<label>Redirect URI HTTPS<input type="url" name="redirect" placeholder="https://app.example.org/callback" required maxlength="400"></label>
+<fieldset><legend>Izin baca maksimum</legend>
+<label><input type="checkbox" name="scope" value="tenant"> Profil</label>
+<label><input type="checkbox" name="scope" value="subscription"> Langganan</label>
+<label><input type="checkbox" name="scope" value="invoices"> Invoice</label>
+<label><input type="checkbox" name="scope" value="usage"> Pemakaian</label></fieldset>
+<button class="primary">Daftarkan aplikasi</button></form>
+<section id="ihSSO" hidden>
+<div class="bar"><h2>Single Sign-On staf</h2><label>Tenant <select id="ssoTenant"></select></label></div>
+<div id="ssoPanel" hidden>
+<article>
+<h3>Penyedia identitas</h3>
+<p>Daftarkan alamat callback berikut di konsol penyedia untuk setiap gereja.</p>
+<code id="ssoCallback"></code>
+<form id="ssoPolicy">
+<label><input type="checkbox" name="google"> Google <small id="ssoGoogle"></small></label>
+<label><input type="checkbox" name="microsoft"> Microsoft Entra ID <small id="ssoMicrosoft"></small></label>
+<label><input type="checkbox" name="required"> Wajibkan SSO bagi seluruh staf selain Admin</label>
+<p>Aktifkan kewajiban setelah menguji login dan memeriksa semua tautan akun. Admin tetap dapat memakai kata sandi lokal.</p>
+<button class="primary">Simpan kebijakan</button>
+</form>
+</article>
+<h3>Identitas staf</h3>
+<p>Verifikasi pemilik identitas melalui jalur terpisah sebelum menautkan nama pengguna GEMAS. Peran mengikuti akun staf. Pencabutan menghentikan login berikutnya. Sesi yang telah terbit tetap berlaku hingga keluar atau dicabut.</p>
+<div id="ssoLinks"></div></div>
+</section>
+<div id="ihRows"></div>
+<article id="ihDocs" hidden><h2>Public API v1</h2>
+<p>Gunakan host Super Admin melalui HTTPS. Kirim header <code>Authorization: Bearer &lt;kunci&gt;</code>. Kunci menentukan tenant dan setiap izin sesuai nama endpoint.</p>
+<code>GET /api/v1/tenant</code><p>Profil, status, dan paket tenant.</p>
+<code>GET /api/v1/subscription</code><p>Langganan, uji coba, dan masa tenggang.</p>
+<code>GET /api/v1/invoices?before=123</code><p>50 invoice terbaru. Hilangkan before untuk halaman pertama, lalu pakai ID terakhir.</p>
+<code>GET /api/v1/usage</code><p>Hingga 12 periode pemakaian API aplikasi tenant. Permintaan integrasi dihitung terpisah.</p>
+<p>Respons sukses berupa <code>{"data":[...]}</code>. 400 untuk kursor salah, 401 untuk kunci atau tenant tidak aktif, 403 untuk izin kurang dan 429 saat batas tercapai. Tunggu satu menit sebelum mencoba lagi.</p>
+<a href="/api/v1/openapi.json" target="_blank" rel="noopener">Buka OpenAPI JSON ↗</a>
+<h2>Verifikasi webhook</h2><p>POST JSON memuat id, event, tenant, created dan data. Verifikasi X-Gemas-Signature dengan HMAC-SHA256 heksadesimal atas <code>X-Gemas-Time + "." + body mentah</code> memakai rahasia UTF-8. Tolak waktu Unix di luar toleransi 5 menit dan deduplikasi berdasarkan id.</p>
+<p>Balas 2xx dalam 5 detik. Pengiriman gagal diulang setelah 1, 5 dan 25 menit. Jeda menahan antrean dan melewatkan kejadian baru. Simulator local:ok dan local:fail tidak mengirim ke jaringan.</p></article>
+</section>
+<section id="workflows" hidden>
+<div class="bar"><div><h1>Workflow &amp; Aturan Bisnis</h1><p>Pemeriksaan setiap menit · WIB · Khusus Owner</p></div><div class="crmTools"><button id="wfRefresh" data-icon="RefreshCw">Perbarui</button><button class="primary" id="wfNew" data-icon="Plus">Buat aturan</button></div></div>
+<p role="status" id="wfStatus"></p>
+<div id="wfStats"></div>
+<div class="crmTools" id="wfTabs"><button data-view="rules">Aturan</button><button data-view="pending">Persetujuan</button><button data-view="task">Tugas Owner</button><button data-view="errors">Kegagalan</button><button data-view="history">Riwayat</button></div>
+<p id="wfNote"></p><div id="wfRows"></div>
+<details><summary>Cara kerja otomasi</summary>
+<p>Aturan disimpan sebagai draf. Aktifkan setelah meninjau sasaran. Setiap pemeriksaan memproses hingga 25 kejadian baru per aturan termasuk data lama yang masih cocok. Jeda menghentikan pemeriksaan dan persetujuan baru. Mengedit aturan yang dijeda membatalkan antrean persetujuan dan kegagalan lama.</p>
+<p>Tindakan yang sama hanya diproses sekali untuk pemicu dan sasaran yang sama, termasuk jika ada aturan lain. Siklus risiko mengikuti bulan WIB. Perpanjangan mengikuti tanggal akses dan agenda CRM mengikuti tanggal tindak lanjut. Penolakan menutup kejadian tersebut.</p>
+<p>Pesan hanya dipublikasikan ke portal tenant aktif yang mengizinkan pesan. Tugas Customer Success yang belum selesai tidak ditimpa. Perpanjangan dan penagihan tetap mengikuti persetujuan serta pengaturan langganan. Tidak ada perubahan paket atau transfer otomatis.</p>
+</details>
+</section>
+<section id="copilot" hidden>
+<div class="bar"><div><h1>AI Copilot</h1><p>Analisis bisnis GEMAS · Khusus Owner</p></div><div class="crmTools"><button id="aiSave" disabled>Unduh percakapan</button><button id="aiClear">Percakapan baru</button></div></div>
+<article id="aiPanel">
+<div id="aiLog" role="log" aria-label="Percakapan Copilot" aria-live="polite"></div>
+<div id="aiWelcome"><div class="aiMark" aria-hidden="true">✦</div><h2>Apa yang ingin Anda ketahui?</h2><p>Tanyakan pendapatan, risiko pelanggan, atau kinerja penjualan. Setiap jawaban menyertakan periode dan sumber data.</p><div id="aiExamples"></div></div>
+<div id="aiFooter">
+<div id="aiIdeas"></div><p id="aiStatus" role="status"></p>
+<form id="aiForm"><textarea id="aiQuestion" rows="2" required maxlength="320" placeholder="Contoh: Berapa pendapatan bulan ini?" aria-label="Pertanyaan untuk Copilot"></textarea><button id="aiSend" class="primary">Kirim ↑</button></form>
+<p>Analisis lokal · Hanya baca · Riwayat 12 pertanyaan terakhir hilang saat keluar atau memuat ulang halaman. Jangan masukkan kata sandi.</p>
+</div></article>
+<details id="aiHelp"><summary>Topik dan cara bertanya</summary>
+<p>Copilot mencocokkan pertanyaan dengan contoh bahasa Indonesia, lalu membaca laporan platform. Prediksi memakai model lokal Executive Center. Hasil prediksi bergantung pada data historis yang tersedia.</p>
+<p>Untuk keuangan dan paket, gunakan bulan ini, bulan lalu, nama bulan dan tahun, atau YYYY-MM. Tanyakan “Bagaimana bulan sebelumnya?” untuk mundur satu bulan dari jawaban terakhir.</p>
+<div id="aiTopics"></div></details>
+</section>
+<section id="executive" hidden>
+<div class="bar"><h1>Executive Command Center</h1><div class="crmTools"><button id="exAsk" class="primary">Tanya Copilot</button><button id="exReload" data-icon="RefreshCw">Perbarui</button></div></div>
+<p id="exStatus" role="status"></p>
+<div id="exHero"><div><p>RINGKASAN EKSEKUTIF</p><h2 id="exHeadline"></h2><p id="exCaption"></p></div>
+<div><label for="exDay">Laporan harian · WIB</label><select id="exDay"></select><div class="crmTools"><button id="exRead">Baca</button><button id="exExport">Unduh TXT</button></div></div></div>
+<div id="exStats"></div>
+<div class="msgGrid">
+<article><h2>Penerimaan neto</h2><p>12 bulan penuh · setelah refund dan pajak simulasi</p>
+<div id="exChart"></div><p id="exCurrent"></p><details><summary>Rincian bulanan</summary><div id="exHistory"></div></details></article>
+<article><div class="bar"><h2>Deteksi anomali</h2><button data-ex="finance">Keuangan</button></div><div id="exAnomaly"></div>
+<p>Nilai bulan penuh terakhir ditandai bila selisih dari median enam bulan sebelumnya melewati 25% dari besar median dan tiga kali simpangan absolut median yang disesuaikan.</p></article>
+</div>
+<div class="bar"><h2>Prediksi dan prioritas</h2><button data-ex="success">Customer Success</button></div>
+<div class="msgGrid"><article><h2>Risiko tidak memperpanjang</h2><p>Langganan yang berakhir dalam 30 hari tanpa periode berikutnya yang sudah dibayar.</p><div id="exChurn"></div></article>
+<article><h2>Konversi prospek baru</h2><p>Peluang menjadi tenant dalam 30 hari, per sumber dan jenis permintaan. Hanya kelompok dengan minimal lima contoh.</p><div id="exConversion"></div></article></div>
+<article><details><summary>Metode dan batas prediksi</summary>
+<p>Model Naive Bayes kategorikal dilatih lokal pada riwayat dua tahun. Risiko perpanjangan memakai paket dan urutan periode. Targetnya adalah tidak ada periode baru yang dimulai dalam tujuh hari setelah akses berakhir. Konversi memakai sumber CRM dan jenis permintaan. Sumber yang diedit dapat mengubah data historis.</p>
+<p>Pengujian memakai sekitar 20% contoh terbaru. Data latih yang hasilnya belum diketahui sebelum periode uji dikeluarkan. Minimal 30 contoh lengkap, enam contoh uji dan lima contoh latih untuk tiap hasil. Skor Brier mengukur kesalahan probabilitas. Lebih rendah lebih baik. Prediksi hanya muncul jika mengungguli rata-rata data latih. Model dilatih ulang pada seluruh contoh lengkap untuk estimasi saat ini.</p>
+</details></article>
+<article><h2>Prioritas pendampingan</h2><p>Skor berbasis aturan Customer Success untuk gereja aktif. Skor ini terpisah dari estimasi probabilitas.</p><div id="exPriority"></div></article>
+<article><div class="bar"><h2>Strategi harga paket</h2><button data-ex="plans">Paket layanan</button></div>
+<p>Rekomendasi berdasarkan akses aktif, tunggakan dan pemakaian minimal 80% kuota dasar API. Akses aktif dapat mencakup trial.</p>
+<div id="exPackages"></div>
+<div id="exScenario"><div class="crmTools"><label>Paket simulasi<select id="exPlan"></select></label><label>Perubahan harga (%)<input id="exPrice" type="number" step="1" min="-100" max="100" value="5"></label><label>Pelanggan tersisa (%)<input id="exKeep" type="number" step="1" min="0" max="100" value="100"></label></div>
+<p id="exImpact" role="status"></p><p>Simulasi memakai harga katalog dan asumsi jumlah pelanggan. Tidak mengubah paket, kontrak, atau tagihan.</p></div></article>
+<article><div class="bar"><h2>Kampanye &amp; mitra</h2><div class="crmTools"><button data-ex="marketing">Marketing</button><button data-ex="partners">Mitra</button></div></div>
+<p>Akumulasi sejak pencatatan. Biaya mencakup estimasi insentif. LTV historis adalah rata-rata penerimaan neto pelanggan berbayar.</p><div id="exChannels"></div></article>
+</section>
+<section id="analytics" hidden>
+<div class="bar"><div><h1>Analitik SaaS</h1><p id="biDate"></p></div>
+<div class="actions"><button id="biReload" data-icon="RefreshCw" aria-label="Perbarui analitik"></button><button id="biExport">Ekspor CSV</button></div></div>
+<div id="biCurrent" class="biCards"></div>
+<div class="bar"><h2 id="biRange">Performa bulanan</h2><select id="biPeriod" aria-label="Periode analitik"><option value="3">3 bulan</option><option value="6" selected>6 bulan</option><option value="12">12 bulan</option></select></div>
+<div id="biTotals" class="biCards"></div>
+<div class="biGrid">
+<article><div class="bar"><h2>Tren bulanan</h2>
+<select id="biMeasure" aria-label="Metrik grafik"><option value="revenue">Penerimaan</option><option value="registered">Pendaftaran</option><option value="customers">Pelanggan berbayar</option><option value="lost">Pelanggan hilang</option><option value="converted">Konversi trial</option></select></div>
+<div id="biChart"></div><p id="biPoint" aria-live="polite"></p></article>
+<article><h2>Kontribusi paket</h2><p>Berdasarkan nama paket pada invoice</p><div id="biPlans"></div></article>
+</div>
+<article class="ledger"><h2>Rincian bulanan</h2><p>Bulan berjalan dihitung hingga hari ini dalam WIB.</p>
+<div class="biScroll" tabindex="0"><table><thead><tr><th>Bulan</th><th>Penerimaan</th><th>Daftar</th><th>Awal</th><th>Masuk</th><th>Hilang</th><th>Akhir</th><th>Churn</th><th>Konversi trial</th></tr></thead><tbody id="biRows"></tbody></table></div>
+<details><summary>Cara membaca metrik</summary>
+<p>MRR memakai nilai invoice bulanan yang mencakup hari ini untuk gereja aktif dengan perpanjangan berjalan. ARR adalah 12 × MRR. Pembayaran di muka masuk ke penerimaan pada tanggal bayar.</p>
+<p>Awal dan akhir menghitung gereja dengan periode layanan berbayar pada akhir bulan lalu dan akhir bulan ini. Akses berbayar yang tersisa tetap dihitung meski perpanjangan dihentikan. Masuk mencakup pelanggan baru dan yang kembali. Churn adalah persentase pelanggan awal yang tidak lagi tercakup pada akhir bulan.</p>
+<p>Konversi trial menghitung gereja yang sudah mulai menggunakan layanan berbayar setelah trial, dibagi trial yang berakhir dalam periode terpilih sebelum hari ini. Angka masa lalu bisa berubah saat gereja mulai membayar. Tanda — berarti belum ada pembagi.</p>
+</details></article>
 </section>
 <section id="resources" hidden>
 <div class="bar"><h1>Kesehatan gereja</h1><button id="refreshResources" data-icon="RefreshCw">Perbarui</button></div>
@@ -84,6 +231,110 @@
 <div class="bar"><button id="noticePrev">Sebelumnya</button><p id="noticeRange" role="status"></p><button id="noticeNext">Berikutnya</button></div>
 </article>
 </section>
+<section id="config" hidden>
+<div class="bar"><div><h1>Pengaturan platform</h1><p id="cfgVersion"></p></div><button id="cfgReload" data-icon="RefreshCw">Muat ulang</button></div>
+<form id="cfgForm">
+<div id="cfgTabs" role="group" aria-label="Bagian konfigurasi">
+<button type="button" data-config="cfgGeneral">Identitas &amp; sistem</button>
+<button type="button" data-config="cfgBilling">Trial &amp; tagihan</button>
+<button type="button" data-config="cfgHealth">Peringatan</button>
+<button type="button" data-config="cfgEmail">Email lab</button>
+</div>
+<article id="cfgGeneral">
+<h2>Identitas platform</h2><p>Nama digunakan di login Super Admin, menu utama dan tampilan invoice. Branding tiap gereja tetap terpisah.</p>
+<div class="cfgGrid">
+<label>Nama platform<input name="name" required minlength="2" maxlength="32"></label>
+<label>Email bantuan di login (opsional)<input name="support" type="email" maxlength="160" placeholder="bantuan@example.org"></label>
+</div>
+<h3>Pendaftaran gereja</h3>
+<label class="cfgCheck"><input type="checkbox" name="onboarding"> Izinkan pendaftaran gereja baru</label><p>Jika dijeda, gereja yang sudah terdaftar tetap dapat digunakan.</p>
+</article>
+<article id="cfgBilling" hidden>
+<h2>Uji coba dan penerbitan invoice</h2><p>Pengaturan berlaku untuk pendaftaran dan langganan baru. Masa akses dan invoice yang sudah terbit tetap berlaku.</p>
+<div class="cfgGrid">
+<label>Trial bawaan (hari)<input type="number" name="trialDays" min="0" max="90" required></label>
+<label>Trial maksimum (hari)<input type="number" name="maxTrial" min="0" max="90" required></label>
+<label>Masa tenggang perpanjangan berbayar (0–14 hari)<input name="graceDays" type="number" min="0" max="14" required></label>
+<label>Hari sebelum akses berakhir<input type="number" name="invoiceDays" min="0" max="28" required></label>
+</div><p id="cfgExample"></p><p>Memperpanjang jendela penerbitan dapat menghasilkan invoice lebih awal pada pemeriksaan berikutnya.</p>
+</article>
+<article id="cfgHealth" hidden>
+<h2>Ambang peringatan</h2><p>Berlaku untuk Kesehatan gereja dan Pusat notifikasi pada pemeriksaan berikutnya.</p>
+<div class="cfgGrid">
+<label>Pemakaian kuota (%)<input type="number" name="quota" min="1" max="100" required></label>
+<label>Sisa akses atau trial (hari)<input type="number" name="expiryDays" min="0" max="90" required></label>
+<label>Usia backup (hari)<input type="number" name="backupDays" min="1" max="365" required></label>
+<label>Sinyal aplikasi terputus (detik)<input type="number" name="heartbeat" min="30" max="600" required></label>
+</div></article>
+<article id="cfgEmail" hidden>
+<h2>Uji email platform</h2><p>Hanya untuk simulasi lokal. Tidak ada pengiriman otomatis atau pengiriman ke internet.</p>
+<label>Metode pengujian<select name="mail"><option value="preview">Pratinjau tanpa pengiriman</option><option value="mailpit">Mailpit lokal · 127.0.0.1:11025</option></select></label>
+<div class="cfgGrid">
+<label>Alamat pengirim<input name="sender" type="email" maxlength="160" required></label>
+<label>Penerima uji<input name="recipient" type="email" maxlength="160" required></label>
+</div>
+<button id="cfgTest" type="button">Uji konfigurasi tersimpan</button><p id="cfgPreview" role="status"></p>
+</article>
+<article class="ledger">
+<div class="bar"><h2 id="cfgState">Konfigurasi tersimpan</h2><button type="button" id="cfgReset">Gunakan nilai awal</button></div>
+<p id="cfgChanges"></p>
+<div class="cfgActions"><label>Konfirmasi kata sandi pemilik<input name="current" required type="password" autocomplete="current-password"></label>
+<button id="cfgSave" class="primary" disabled>Simpan perubahan</button></div>
+<p id="cfgFeedback" role="status"></p>
+</article>
+</form></section>
+<section id="pam" hidden>
+<div class="bar"><div><h1>Akses sementara</h1><p>Privileged Access Management · Satu tenant, satu sesi, satu tindakan</p></div><button id="pamRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<form id="pamRequest" hidden>
+<h2>Ajukan izin</h2>
+<div class="pamGrid">
+<label>Tenant<select name="slug" required></select></label>
+<label>Tindakan<select name="capability"><option value="inspect">Lihat kebijakan keamanan</option><option value="revoke">Cabut seluruh sesi staf</option></select></label>
+<label>Masa akses<select name="minutes"><option>5</option><option>15</option><option>30</option></select> menit setelah persetujuan</label>
+</div>
+<label>Alasan atau nomor tiket<input name="reason" required minlength="8" maxlength="200" placeholder="Jelaskan kebutuhan akses tanpa menyertakan rahasia"></label>
+<button class="primary">Ajukan ke Owner</button>
+</form>
+<p id="pamStatus" role="status"></p>
+<h2>Permintaan dan riwayat</h2>
+<div id="pamRows"></div>
+</section>
+<section id="trust" hidden>
+<div class="bar"><div><h1>Zero Trust &amp; Kepatuhan</h1><p>Kontrol akses staf · Khusus Owner</p></div><button id="trustRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="trustStatus" role="status"></p>
+<div id="trustSummary"></div>
+<details class="ledger"><summary>Bagaimana kontrol dinilai?</summary>
+<p>Standar internal GEMAS memeriksa lima hal per tenant. Batas sesi paling lama dua jam, pengikatan browser, pembatasan risiko, SSO wajib bagi staf non-Admin, dan tidak ada insiden risiko tinggi yang terbuka.</p>
+<p>Status ini merupakan tinjauan operasional. </p>
+<p>Bila MFA email Super Admin aktif, tindakan sensitif memerlukan OTP khusus tindakan. Atur email pada menu Keamanan dan SSO di Integration Hub.</p>
+</details>
+<div class="bar"><input id="trustSearch" type="search" placeholder="Cari nama atau kode tenant" aria-label="Cari tenant"><label><input type="checkbox" id="trustGaps"> Hanya yang perlu ditinjau</label></div>
+<div id="trustRows"></div>
+</section>
+<section id="soc" hidden>
+<div class="bar"><div><h1>Pusat Keamanan · SOC</h1><p>Login Super Admin dan staf tenant · Pemantauan setiap 30 detik</p></div>
+<div class="crmTools"><button id="socRefresh" data-icon="RefreshCw">Perbarui</button><button id="socEmail">Email Owner</button></div></div>
+<p role="status" id="socStatus"></p>
+<div id="socStats"></div>
+<article id="socPolicy" class="ledger bar">
+<div><b id="socMode">Respons insiden</b><p id="socModeNote"></p></div>
+<button id="socAutomation" disabled>Kelola respons</button></article>
+
+<div class="bar"><div class="crmTools" id="socTabs">
+<button data-view="open">Insiden terbuka</button><button data-view="high">Risiko tinggi</button>
+<button data-view="holds">Karantina</button><button data-view="history">Riwayat respons</button><button data-view="blocks">Blokir aktif</button>
+<button data-view="closed">Selesai</button><button data-view="log">Aktivitas login</button></div>
+<input type="search" id="socSearch" placeholder="Cari tenant atau IP" aria-label="Cari tenant atau IP"></div>
+<p id="socNote"></p><div id="socRows"></div>
+<details class="ledger"><summary>Cara kerja deteksi dan pembatasan</summary>
+<p>Skor tertinggi per insiden memakai 10 poin per penolakan selama 10 menit (maksimal 90), tambahan 10 untuk lima penolakan dalam satu menit dan 10 untuk tiga penolakan OTP. Skor dibatasi 100. Login berhasil setelah lima penolakan mendapat skor 100 untuk diperiksa Owner.</p>
+<p>Pada skor 80, respons pertama dicatat satu kali per insiden. Dalam mode otomatis, IP publik pada tenant diblokir selama 15 menit. Login berhasil memicu tinjauan dan tidak memicu blokir baru. IP yang berhasil masuk Super Admin dalam dua jam terakhir dilindungi dari blokir otomatis.</p>
+<p>Lima kode salah membatalkan tantangan OTP. Pengguna biasa tidak menerima OTP login.</p>
+<p>Lima penolakan dalam 10 menit dari IP dan lingkup yang sama membuka satu insiden. Permintaan OTP dan pembatasan laju dihitung terpisah. Insiden tetap terbuka sampai ditutup Owner.</p>
+<p>Blokir hanya berlaku untuk login baru pada lingkup terkait. Periksa kemungkinan IP bersama sebelum memblokir. Alamat internal, loopback dan IP Anda dilindungi. Sesi yang masih aktif tidak berakhir saat IP diblokir.</p>
+<p>Email hanya dikirim untuk insiden baru saat fitur aktif. Maksimal satu pengiriman per menit, hingga tiga percobaan. Riwayat login disimpan 30 hari dan insiden selesai 90 hari.</p></details>
+</section>
+
 <section id="security" hidden>
 <div class="bar"><h1>Keamanan</h1><button id="securityRefresh" data-icon="RefreshCw">Perbarui</button></div>
 <p id="securityIdentity"></p>
@@ -91,13 +342,41 @@
 <div class="bar"><h2>Perlindungan akun</h2><button id="changePass">Ganti kata sandi</button></div>
 <div class="bar secLine"><div><b id="mfaStatus"></b><p id="mfaInfo"></p></div><button id="mfaToggle"></button></div>
 </article>
-<article class="ledger" id="accountPanel" hidden>
+<article class="ledger" id="readyPanel" hidden>
+<div class="bar"><h2>Kesiapan produksi SaaS</h2><button id="readyRefresh">Periksa ulang</button></div>
+<p id="readySummary" role="status"></p><div id="readyChecks"></div>
+</article>
+<p>OTP email hanya berlaku untuk Super Admin multi-tenant. Admin tenant (Owner bisnis) dan pengguna tenant masuk tanpa OTP email.</p>
+<article class="ledger" id="accountPanel"  hidden>
 <div class="bar"><h2>Tim Super Admin</h2><button class="primary" id="accountAdd" data-icon="Plus">Tambah akun</button></div>
 <p>Admin mengelola gereja, paket, backup dan tagihan. Keuangan mengelola penagihan. Auditor hanya membaca data. Hanya Pemilik dapat mengatur akun dan memulihkan database.</p>
 <div id="accountList"></div>
 </article>
 <article class="ledger"><div class="bar"><h2>Sesi aktif</h2><button id="securityAudit">Buka audit</button></div>
-<p>Sesi berakhir dua jam setelah login. Keluar dari menu samping untuk mengakhiri sesi ini.</p><div id="sessionList"></div></article>
+<p>Maksimal 5 sesi per akun. Sesi berakhir setelah 30 menit tanpa aktivitas atau 2 jam sejak masuk. Pembaruan otomatis tidak memperpanjang sesi.</p><div id="sessionList"></div></article>
+</section>
+<section id="gov" hidden>
+<div class="bar"><h1>Audit &amp; tata kelola data</h1><button id="govRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p>Kontrol internal GEMAS v2 · Indikator ini tidak menyatakan sertifikasi kepatuhan.</p>
+<div id="govStats"></div>
+<article class="ledger"><h2>Permintaan privasi</h2>
+<p>Verifikasi kewenangan pemohon dan selesaikan tindakan secara terpisah sebelum menandai selesai. Perubahan status hanya mencatat keputusan.</p>
+<div id="govCases"></div></article>
+<article class="ledger"><h2>Laporan audit</h2>
+<p>Maksimal 200 catatan terbaru. Aktivitas gereja hanya tersedia setelah gereja memberikan izin. Waktu menggunakan WIB.</p>
+<div class="drActions">
+<select id="govSource" aria-label="Sumber audit"></select>
+<select id="govDays" aria-label="Periode laporan"><option value="7">7 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select>
+<label><input type="checkbox" id="govSensitive"> <span id="govLabel">Hanya kegagalan</span></label>
+<button id="govShow">Tampilkan</button><button id="govPdf">Unduh PDF</button><button id="govExcel">Unduh Excel</button>
+</div><p id="govCount" role="status"></p><div id="govRows"></div></article>
+<article class="ledger"><h2>Retensi tanggapan</h2>
+<p>Teks tanggapan permintaan yang telah ditutup dibersihkan setiap jam setelah batas retensi. Status, jejak audit, data gereja dan file backup tetap tersimpan.</p>
+<form id="govPolicy"><label>Hari penyimpanan (30–730)<input type="number" id="govKeep" min="30" max="730" required></label> <button>Simpan retensi</button></form>
+<p id="govSaved" role="status"></p></article>
+<article class="ledger"><h2>Kontrol per gereja</h2>
+<p>Periksa akses metadata, verifikasi backup dan uji pemulihan terakhir.</p>
+<div id="govTenants"></div></article>
 </section>
 <section id="audit" hidden>
 <div class="bar"><h1>Audit platform</h1><button id="refreshAudit" data-icon="RefreshCw">Perbarui</button></div>
@@ -109,10 +388,211 @@
 <div id="auditRows"></div><button id="nextAudit" hidden>Muat lebih banyak</button>
 </article>
 </section>
+<section id="releases" hidden>
+<div class="bar"><h1>Rilis &amp; DevOps</h1><button id="relReload" data-icon="RefreshCw">Perbarui</button></div>
+<p role="status" id="relStatus"></p>
+<div id="relCards"></div>
+<article><h2>Image gateway aktif</h2><code id="relImage"></code>
+<p>Runner memeriksa persetujuan pemilik, mencadangkan data, lalu menguji gateway dan worker. Persetujuan berlaku 24 jam untuk satu kali eksekusi.</p></article>
+<div class="bar"><h2>Riwayat deployment</h2><select id="relFilter" aria-label="Filter riwayat rilis"><option value="">Semua rilis</option><option value="review">Perlu keputusan</option><option value="rollback">Rollback</option><option value="issues">Perlu perhatian</option></select></div>
+<div id="relList"></div>
+</section>
+<section id="quotas" hidden>
+<div class="bar"><h1>Kuota &amp; Pemakaian</h1><button id="qRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="qStatus" role="status"></p>
+<div id="qCards"></div>
+<article>
+<div class="bar"><input type="search" id="qFind" aria-label="Cari gereja atau paket" placeholder="Cari gereja atau paket">
+<select id="qFilter" aria-label="Filter status kuota"><option value="">Semua gereja aktif</option><option value="full">Batas tercapai</option><option value="near">Mendekati batas</option><option value="blocked">Ditolak dalam 5 menit</option></select></div>
+<p>Batas paket berlaku untuk API, permintaan serentak, pool worker, jemaat dan pengurus. CPU, RAM, database dan snapshot hanya dipantau. CPU 100% setara satu inti.</p>
+<div id="qRows"></div>
+</article>
+</section>
+<section id="workers" hidden>
+<div class="bar"><h1>Worker &amp; Auto Scaling</h1><button id="wrkReload" data-icon="RefreshCw">Perbarui</button></div>
+<p role="status" id="wrkStatus"></p>
+<div id="wrkCards"></div>
+<div class="msgGrid">
+<article><h2>Kebijakan otomatis</h2>
+<p id="wrkPolicy"></p>
+<form id="wrkForm" hidden>
+<label>Waktu idle (menit)<input name="minutes" type="number" min="1" max="1440" required></label>
+<label>Target worker siap<input name="warm" type="number" min="0" max="200" required></label>
+<button class="primary">Simpan kebijakan</button></form>
+<p>Jika target terlampaui, proses yang menganggur minimal satu menit dapat diistirahatkan lebih awal. Permintaan baru membangunkan proses secara otomatis.</p>
+</article>
+<article><h2>Antrean pekerjaan</h2><div id="wrkJobs"></div>
+<p>Backup, retensi autentikasi, penyusutan aset dan pengingat berjalan sesuai jadwal WIB. Hasil pekerjaan mencakup 24 jam terakhir.</p></article></div>
+<article><div class="bar"><h2>Gereja aktif</h2><input id="wrkFind" type="search" placeholder="Cari gereja" aria-label="Cari worker gereja"></div>
+<div id="wrkList"></div></article>
+</section>
+<section id="monitor" hidden>
+<div class="bar"><h1>Infrastruktur</h1><button id="monReload" data-icon="RefreshCw">Perbarui</button></div>
+<button id="monAudit">Lihat log operasi gagal</button>
+<p id="monStatus" role="status"></p>
+<div id="monIssues"></div>
+<div id="monCards"></div>
+<div class="msgGrid" id="scalePanel">
+<article><h2>Kapasitas multi-tenant</h2><div id="scalePool"></div>
+<p id="scalePressure" role="status"></p></article>
+<article><div class="bar"><h2>Simulasi kapasitas</h2>
+<select id="scaleTarget" aria-label="Jumlah tenant simulasi"><option value="100">100 tenant</option><option value="250">250 tenant</option><option value="500">500 tenant</option><option value="1000">1.000 tenant</option></select></div>
+<div id="scaleEstimate"></div>
+<p>Proyeksi linear berdasarkan rata-rata RSS worker dan pool yang terisi penuh. Belum termasuk RAM database, gateway, dan sistem. Ini bukan hasil uji beban.</p></article>
+</div>
+<div class="msgGrid">
+<article><div class="bar"><h2>Tren sistem</h2><select aria-label="Metrik tren" id="monMetric"><option value="cpu">CPU host</option><option value="ram">RAM host</option><option value="average">Respons API</option></select></div>
+<div id="monGraph"></div><p id="monRange"></p></article>
+<article><h2>PostgreSQL</h2><div id="monPg"></div></article>
+</div>
+<article class="ledger"><div class="bar"><h2>Proses gereja</h2><input id="monFind" type="search" placeholder="Cari gereja" aria-label="Cari proses gereja"></div>
+<p>CPU proses menggunakan satu inti sebagai acuan. Statistik API mencakup lima menit terakhir. Tanda — berarti data belum tersedia.</p>
+<div id="monWorkers"></div></article>
+<div class="msgGrid"><article><h2>Riwayat insiden</h2><div id="monIncidents"></div></article>
+<article><h2>Log API</h2><p>Respons 4xx, 5xx, koneksi terputus, atau durasi minimal satu detik.</p><div id="monLogs"></div></article></div>
+</section>
+<section id="recovery" hidden>
+<div class="bar"><h1>Backup &amp; pemulihan</h1><button id="drRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p>Database gereja · Terenkripsi di disk lokal · Jadwal harian dalam WIB</p>
+<div id="drStats"></div>
+<article class="ledger">
+<h2>Kapasitas disk lokal</h2><progress id="drDisk" aria-label="Ruang disk terpakai"></progress><p id="drSpace"></p>
+<p>Salinan berada di perangkat yang sama. Pemulihan memerlukan kunci dan registry lab.</p>
+</article>
+<article class="ledger"><div class="bar"><h2>Perlindungan gereja</h2><input id="drFind" placeholder="Cari gereja" aria-label="Cari gereja untuk backup"></div>
+<p>Verifikasi memeriksa integritas file. Simulasi menguji pemulihan ke database sementara tanpa menghentikan layanan.</p>
+<div id="drRows"></div><p role="status" id="drStatus"></p></article>
+</section>
+<section id="support" hidden>
+<div class="bar"><h1>Meja bantuan</h1><button id="helpReload" data-icon="RefreshCw">Perbarui tiket</button></div>
+<p>Target respons pertama · Kritis 1 jam · Tinggi 4 jam · Normal 24 jam</p>
+<div id="helpStats"></div>
+<div class="msgGrid">
+<article><h2>Antrean tiket</h2>
+<input type="search" id="helpSearch" aria-label="Cari tiket" placeholder="Nomor, gereja, judul atau petugas">
+<select id="helpFilter" aria-label="Filter tiket"><option>Aktif</option><option>Terlambat</option><option>Belum ditugaskan</option><option>Selesai</option><option>Semua</option></select>
+<div id="helpQueue"></div></article>
+<article id="helpThread"></article>
+</div>
+<article class="ledger"><h2>Basis pengetahuan</h2><p>Artikel dipublikasikan di pusat bantuan semua gereja. Gunakan judul yang sama untuk memperbarui jawaban.</p>
+<div id="helpArticles"></div>
+<form id="helpFAQ"><label>Pertanyaan<input name="title" minlength="3" maxlength="100" required></label><label>Jawaban<textarea name="body" minlength="2" maxlength="1200" required></textarea></label><button>Simpan artikel</button></form></article>
+</section>
+<section id="messages" hidden>
+<div class="bar"><h1>Pusat komunikasi</h1><button id="msgRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="msgMode"></p>
+<div class="msgGrid">
+<article><h2>Susun pesan</h2>
+<form id="msgForm">
+<label>Templat<select id="msgPreset"></select></label>
+<label>Tujuan<select id="msgTarget" required></select></label>
+<label>Kanal<select id="msgChannel"><option value="portal">Portal gereja</option><option value="email">Email uji</option><option value="whatsapp">WhatsApp uji</option></select></label>
+<label>Jadwal WIB · kosongkan untuk segera<input id="msgWhen" type="datetime-local"></label>
+<label>Judul<input id="msgTitle" required minlength="2" maxlength="100"></label>
+<label>Isi pesan<textarea id="msgBody" required minlength="2" maxlength="1500" rows="5"></textarea></label>
+<p>Variabel tersedia · {gereja} · {paket} · {kode}</p>
+<div class="bar"><button type="button" id="msgSave">Simpan templat</button><button class="primary" id="msgSubmit">Antrekan pesan</button></div>
+</form>
+<p role="status" id="msgResult"></p></article>
+<article><h2>Pratinjau penerima</h2><p id="msgSample"></p><div class="msgPreview"><h3 id="msgHeading"></h3><p id="msgText"></p></div>
+<p>Pesan hanya diproses untuk gereja yang masih aktif dan mengizinkan kanal ini. Kontak kosong akan dilewati.</p></article>
+</div>
+<article class="ledger"><h2>Riwayat pengiriman</h2><p id="msgStats"></p><div id="msgHistory"></div></article>
+</section>
+<section id="partners" hidden>
+<div class="bar"><h1>Mitra &amp; Reseller</h1><div class="crmTools"><a href="/mitra/" target="_blank" rel="noopener">Portal mitra ↗</a><button id="ptRefresh" data-icon="RefreshCw">Perbarui</button></div></div>
+<p id="ptStatus" role="status"></p>
+<div id="ptStats" class="ptCards"></div>
+<div class="bar"><input id="ptSearch" type="search" placeholder="Nama, email, kode" aria-label="Cari mitra">
+<select id="ptFilter" aria-label="Status mitra"><option>Semua</option><option>Menunggu</option><option>Aktif</option><option>Ditolak</option><option>Ditangguhkan</option><option>Pengajuan pencairan</option></select>
+<select id="ptArea" aria-label="Wilayah"></select></div>
+<div id="ptList"></div>
+</section>
+<section id="marketing" hidden>
+<div class="bar"><h1>Marketing &amp; Growth</h1><div class="crmTools"><a href="/jelajah/" target="_blank" rel="noopener">Halaman publik ↗</a><button id="grReload" data-icon="RefreshCw">Perbarui</button><button id="grLaunch" class="primary" hidden>Buat kampanye</button></div></div>
+<p id="grStatus" role="status"></p>
+<div id="grStats"></div>
+<article><div class="bar"><h2>Kampanye &amp; mitra</h2><span>Sejak pengukuran dimulai</span></div>
+<p>Setiap tautan memakai kode pelacakan. Kunjungan menghitung pemuatan halaman, termasuk kunjungan berulang. Prospek diatribusikan ke tautan pendaftaran pertama.</p>
+<div id="grCampaigns"></div>
+<p id="grInfo">CAC memakai biaya kampanye dan estimasi insentif dibagi jumlah tenant dengan penerimaan neto positif. LTV historis memakai rata-rata penerimaan setelah pajak simulasi dan refund per tenant tersebut. Insentif dihitung sekali per tenant berbayar. Tidak ada pencairan otomatis.</p></article>
+<article><div class="bar"><h2>Permintaan demo &amp; trial</h2><div class="crmTools"><select id="grFilter" aria-label="Jenis permintaan"><option>Semua</option><option>Demo</option><option>Trial</option><option>Menunggu persetujuan</option></select><button id="grCrm">Buka CRM</button></div></div>
+<p>Tindak lanjut dijadwalkan satu hari setelah pendaftaran. Verifikasi narahubung sebelum membuat undangan. Perubahan prospek membatalkan tautan yang sudah dibuat.</p>
+<div id="grRequests"></div></article>
+</section>
+<section id="crm" hidden>
+<div class="bar"><h1>CRM &amp; Penjualan</h1><div class="crmTools"><button id="crmReload" data-icon="RefreshCw">Perbarui</button><button id="crmAdd" class="primary" data-icon="Plus">Tambah prospek</button></div></div>
+<p role="status" id="crmStatus"></p><div id="crmStats"></div>
+<div class="bar"><h2>Pipeline penjualan</h2><div class="crmTools">
+<input id="crmSearch" type="search" aria-label="Cari prospek" placeholder="Gereja, kontak, penanggung jawab">
+<select id="crmFilter" aria-label="Filter prospek"><option>Semua</option><option>Terbuka</option><option>Demo mendatang</option><option>Perlu tindak lanjut</option><option>Penawaran kedaluwarsa</option><option>Menang</option><option>Kalah</option></select></div></div>
+<p>Geser kartu atau pilih Edit untuk mengubah tahap. Konversi hanya melalui onboarding. Semua jadwal dalam WIB.</p>
+<div id="crmBoard" tabindex="0" aria-label="Tahapan penjualan"></div>
+<div class="msgGrid"><article><h2>Agenda demo &amp; tindak lanjut</h2><div id="crmAgenda"></div></article><article><h2>Konversi per sumber</h2><div id="crmSources"></div><h2>Kinerja penanggung jawab</h2><div id="crmOwners"></div></article></div>
+</section>
+<section id="success" hidden>
+<div class="bar"><h1>Customer Success</h1><button id="csReload" data-icon="RefreshCw">Perbarui</button></div>
+<p id="csStatus" role="status"></p><div id="csStats"></div>
+<details><summary>Cara membaca skor dan aktivitas</summary>
+<p>Skor dimulai dari 100. Pengurangan tercantum pada tiap gereja. Risiko tinggi sampai 60, perhatian sampai 85. Skor di atas 85 perlu observasi selama 14 hari pertama. Indikator ini membantu menentukan prioritas pendampingan dan tidak menyatakan probabilitas berhenti.</p>
+<p>Hari aktif dihitung dari API pengurus terverifikasi yang berhasil pada kelompok Jemaat, Keuangan, Surat, Kegiatan, Inventaris, Pelayanan kasih dan Administrasi. Pemuatan otomatis dapat ikut terhitung. Permintaan tulis mencakup POST, PATCH, PUT dan DELETE. Tren membandingkan dua periode 14 hari. Data sebelum pengukuran tidak tersedia.</p></details>
+<div class="bar"><input type="search" id="csSearch" placeholder="Cari nama atau subdomain" aria-label="Cari gereja"><select id="csFilter" aria-label="Prioritas"><option>Semua</option><option>Tinggi</option><option>Perhatian</option><option>Observasi</option><option>Rendah</option><option>Onboarding</option><option>Reaktivasi</option><option>Evaluasi paket</option><option>Terjadwal</option><option>Jatuh tempo</option></select></div>
+<div id="csRows"></div><div class="bar"><button id="csPrev">Sebelumnya</button><span id="csCount"></span><button id="csNext">Berikutnya</button></div>
+</section>
+<section id="planning" hidden>
+<div class="bar"><h1>Perencanaan Keuangan</h1><div class="finTools"><select id="planYear" aria-label="Tahun anggaran"></select><button id="planReload">Perbarui</button></div></div>
+<p role="status" id="planStatus"></p>
+<div id="planStats"></div>
+<article><div class="bar"><h2>Anggaran operasional</h2><button id="planSave" class="primary" hidden>Simpan perubahan</button></div>
+<p id="planAlerts"></p>
+<div id="annualTools" class="bar" hidden><label>Total tahunan (Rp) <input id="annualAmount" type="number" min="0" max="12000000000000" step="1"></label><button id="planSpread">Bagi ke bulan terbuka</button></div>
+<div id="budgetGrid"></div></article>
+<article><h2>Proyeksi 12 bulan ke depan</h2>
+<p id="planBasis"></p>
+<div class="bar"><label>Pertumbuhan MRR per bulan (%) <input id="planGrowth" type="number" min="-100" max="50" step="0.1" value="0"></label><label>Penerimaan dari MRR (%) <input id="planCollection" type="number" min="0" max="100" step="1" value="100"></label></div>
+<p id="planWarning" role="status"></p><div id="forecastGrid"></div></article>
+<article><h2>Estimasi laba per tenant</h2><p id="allocationNote"></p><div id="tenantGrid"></div></article>
+</section>
+<section id="finance" hidden>
+<div class="bar"><h1>Keuangan SaaS</h1><div class="finTools"><input id="finMonth" type="month" aria-label="Bulan arus kas" min="2000-01"><button id="finReload" data-icon="RefreshCw">Perbarui</button><button id="finCsv" disabled>Unduh CSV</button></div></div>
+<p id="finStatus" role="status"></p>
+<div id="finCards"></div>
+<article id="bookPanel"></article>
+<div class="msgGrid">
+<article><h2>Arus kas bulan pilihan</h2><div id="finFlow"></div></article>
+<article><h2>Umur piutang saat ini</h2><div id="finAging"></div></article>
+</div>
+<article><div class="bar"><h2>Operasi keuangan</h2><div class="finTools"><button id="finVoucher">Buat voucher</button><button id="finExpense" class="primary">Catat pengeluaran</button></div></div>
+<div class="finTools" id="finTabs"><button data-kind="entries">Arus kas</button><button data-kind="open">Piutang</button><button data-kind="paid">Rekonsiliasi &amp; refund</button><button data-kind="vouchers">Voucher</button></div>
+<div class="bar"><input type="search" id="finFind" aria-label="Cari transaksi" placeholder="Gereja, invoice, referensi"><label id="finPendingWrap" hidden><input type="checkbox" id="finPending"> Belum dicocokkan</label></div>
+<p id="finScope"></p><div id="finList"></div>
+</article>
+</section>
+<section id="meter" hidden>
+<div class="bar"><h1>Biaya Pemakaian</h1><input type="month" aria-label="Bulan pemakaian" id="umMonth"><button id="umRefresh" data-icon="RefreshCw">Perbarui</button></div>
+<p id="umStatus" role="status"></p>
+<div id="umCards"></div>
+<article><div class="bar"><h2>Tarif API per paket</h2><select id="umPlan" aria-label="Pilih paket"></select></div>
+<p>Tarif hanya berlaku setelah persetujuan admin gereja setiap bulan. Perubahan tidak mengubah tarif yang sudah disetujui.</p>
+<form id="umForm"><div class="qInputs">
+<label>Kuota dasar (panggilan)<input name="included" type="number" min="0" max="100000000" required></label>
+<label>Isi blok (panggilan)<input name="block" type="number" min="1" max="1000000" required></label>
+<label>Tarif kelebihan / blok (Rp)<input name="rate" type="number" min="1" max="10000000" required></label>
+<label>Blok tambahan (Rp)<input name="pack" type="number" min="1" max="10000000" required></label>
+</div>
+<p id="umPreview"></p>
+<div id="umActions"><button type="submit" class="primary">Simpan tarif</button> <button type="button" id="umOff">Nonaktifkan tarif baru</button></div></form>
+</article>
+<article><div class="bar"><h2>Rincian per gereja</h2><input type="search" id="umFind" placeholder="Cari gereja" aria-label="Cari gereja"></div>
+<p>Panggilan API staf yang berhasil (2xx) dihitung sejak persetujuan. Autentikasi, portal mandiri dan pemeriksaan kesehatan dikecualikan. Setiap blok yang dimulai dihitung penuh sampai plafon. Invoice terpisah diterbitkan setelah bulan berakhir dalam WIB.</p>
+<div id="umRows"></div></article>
+</section>
 <section id="billing" hidden>
 <div class="bar"><h1>Langganan &amp; tagihan</h1><button id="reloadBills" data-icon="RefreshCw">Perbarui</button></div>
-<p>Lab lokal · Pembayaran dicatat manual. Pengingat hanya tampil di sini.</p>
+<p id="gatewayHint"></p>
 <div id="metrics"></div>
+<p id="cycleSummary"></p>
+<article class="ledger" id="upgradeQueue"><div class="bar"><h2>Pengajuan upgrade</h2><p id="upgradeCount"></p></div><div id="upgradeList"></div></article>
 <div class="billGrid">
 <article><h2>Penerimaan bulanan</h2><p>Pembayaran yang tercatat dalam enam bulan terakhir (WIB)</p><div id="chart"></div></article>
 <article><h2>Pengingat jatuh tempo</h2><div id="reminders"></div></article>
@@ -185,7 +665,7 @@
 </div>
 <p role="alert" id="detailError"></p>
 <div id="profile">
-<div id="tenantMetrics"></div>
+<p id="aliasLink"></p><div id="tenantMetrics"></div>
 <h3>Pemakaian kuota</h3><div id="tenantQuota"></div>
 <div id="tenantNotes"></div>
 <div class="facts"><div>Terdaftar<b id="since"></b></div><div>Database<b id="size"></b></div></div>
@@ -201,9 +681,23 @@
 <input type="checkbox" hidden name="links">
 <button type="button" id="tenantFeatures" class="featureButton">Atur pengecualian &amp; pratinjau</button>
 <p id="hint"></p>
+<h3>Domain khusus</h3>
+<p id="domainHelp"></p>
+<div id="domainForm">
+<label>Nama host tanpa protokol atau port<input name="custom_domain" placeholder="portal.damai.localhost" maxlength="253" autocomplete="off" autocapitalize="none"></label>
+<p id="aliasHint"></p>
+<p>Kosongkan untuk melepas alias. Domain tetap dicadangkan untuk gereja ini.</p>
+</div>
+<h3>White label</h3>
+<p id="brandHelp">Aktifkan White label di paket atau pengecualian gereja.</p>
 <div id="brand">
 <label>Nama singkat aplikasi<input name="short_name" maxlength="24"></label>
-<label>Logo halaman login (PNG hingga 64 KiB)<input type="file" name="logo" accept="image/png"></label>
+<label>Pesan sambutan<input name="welcome" maxlength="80" placeholder="Selamat Datang"></label>
+<div class="bar"><label>Warna utama<input type="color" name="brand_color" value="#144f6b"></label>
+<button type="button" id="resetColor">Warna bawaan</button></div>
+<p id="colorHelp"></p>
+<label>Logo dan favicon (PNG hingga 64 KiB)<input type="file" name="logo" accept="image/png"></label>
+<div id="brandPreview"><img id="brandImage" src="/mark.svg" alt=""><div><b id="previewName"></b><p id="previewWelcome"></p></div></div>
 <label id="removeLogo"><input type="checkbox" name="remove">Hapus logo khusus</label>
 </div>
 </fieldset>
@@ -224,6 +718,12 @@
 <div class="pair"><label>Kuota jemaat<input name="members" type="number" min="1" max="10000000" placeholder="Tanpa batas"></label>
 <label>Kuota pengurus<input name="users" type="number" min="1" max="10000000" placeholder="Tanpa batas"></label></div>
 <p>Kuota pengurus termasuk admin. Kosongkan kuota untuk menghapus batas.</p>
+<details id="qEdit"><summary>Kuota sumber daya &amp; pemakaian wajar</summary>
+<p>API dihitung per menit kalender. Kolom kosong memakai nilai bawaan yang ditampilkan.</p>
+<div id="qHard" class="qInputs"></div>
+<p>Ambang pemantauan tanpa pemblokiran. CPU 100% setara satu inti.</p>
+<div id="qSoft" class="qInputs"></div>
+</details>
 <input type="checkbox" name="links" hidden><input type="checkbox" name="branding" hidden>
 <button id="planFeatures" class="featureButton" type="button">Atur fitur &amp; pratinjau</button>
 <p id="planSummary"></p>
@@ -250,6 +750,31 @@
 <label id="confirmLabel" for="confirmSlug"></label><input id="confirmSlug" required autocomplete="off">
 <div class="bar"><button type="button" id="abortRestore">Batal</button><button class="danger" id="restoreNow">Pulihkan</button></div>
 </form></dialog>
+<dialog id="trustEdit" aria-labelledby="trustTitle"><form id="trustForm">
+<h2 id="trustTitle"></h2><p id="trustExplain"></p>
+<div id="trustFields">
+<label>Batas usia sesi<select name="minutes"><option value="30">30 menit</option><option value="60">1 jam</option><option value="120">2 jam</option><option value="240">4 jam</option><option value="480">8 jam</option></select></label>
+<label><input name="device" type="checkbox"> Akhiri sesi bila identitas browser berubah</label>
+<label><input name="risk" type="checkbox"> Batasi akses staf menjadi baca saja saat IP berisiko tinggi</label>
+<p>Berlaku selama 15 menit setelah penolakan terakhir pada insiden terbuka berskor 80 atau lebih.</p>
+</div>
+<label>Alasan tindakan<textarea required name="note" minlength="4" maxlength="220"></textarea></label>
+<p role="alert" id="trustError"></p>
+<div class="bar"><button type="button" id="trustCancel">Batal</button><button class="primary" id="trustSave">Konfirmasi</button></div>
+</form></dialog>
+<dialog id="trustOtp" aria-labelledby="trustOtpTitle"><form id="trustOtpForm">
+<h2 id="trustOtpTitle">Verifikasi ulang lewat email</h2>
+<strong id="trustPurpose"></strong>
+<p>Masukkan kode 6 digit dalam 5 menit. Kode ini hanya berlaku untuk tindakan yang baru Anda pilih.</p>
+<label>Kode OTP<input required name="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" pattern="[0-9]{6}"></label>
+<p id="trustWarning" role="alert"></p><div class="bar"><button type="button" id="trustOtpCancel">Batal</button><button class="primary" id="trustConfirm">Verifikasi dan lanjutkan</button></div>
+</form></dialog>
+<dialog id="socDialog" aria-labelledby="socTitle"><form id="socForm">
+<h2 id="socTitle"></h2><p id="socTarget"></p>
+<label>Durasi<select name="minutes"><option value="15">15 menit</option><option value="60">1 jam</option><option value="1440">24 jam</option></select></label>
+<label>Catatan penanganan<textarea name="note" minlength="4" maxlength="240" required rows="3"></textarea></label>
+<p id="socError" role="alert"></p><div class="bar"><button type="button" id="socCancel">Batal</button><button class="primary" id="socSubmit">Konfirmasi</button></div>
+</form></dialog>
 <dialog id="securityDialog" aria-labelledby="secTitle">
 <form id="secForm">
 <div class="bar"><h2 id="secTitle"></h2><button id="secClose" type="button">Tutup</button></div>
@@ -258,6 +783,8 @@
 <label>Peran<select name="role"><option value="viewer">Auditor</option><option value="finance">Keuangan</option><option value="admin">Admin</option></select></label>
 <label>Status<select name="enabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>
 <label>Kata sandi baru<input name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+<label>Sandi Aplikasi Google<input name="gmail" type="password" autocomplete="off" required minlength="16" maxlength="32" placeholder="16 karakter"></label>
+<label>Email verifikasi<input name="email" type="email" required autocomplete="email"></label>
 <label>Kata sandi Anda saat ini<input name="current" type="password" required autocomplete="current-password"></label>
 <label>Kode verifikasi<input name="code" required autocomplete="one-time-code"></label>
 <p id="secError" role="alert"></p><button class="primary" id="secSubmit">Simpan</button>
@@ -274,5 +801,74 @@
 <div id="featureRows"></div>
 <div class="bar" id="featureFoot"><p id="totalFeatures" role="status"></p><button id="applyFeatures" class="primary">Terapkan ke formulir</button></div>
 </dialog>
+<dialog id="ihDialog" aria-labelledby="ihTitle"><h2 id="ihTitle"></h2>
+<form id="ihForm"><label>Tenant<select name="slug" required></select></label>
+<label>Nama aplikasi<input name="label" required maxlength="60"></label>
+<fieldset id="ihLimits"><label>Masa berlaku (hari)<input type="number" name="days" min="1" max="365" value="90" required></label>
+<label>Permintaan per menit<input type="number" name="rpm" min="1" max="600" value="60" required></label></fieldset>
+<label id="ihTarget">Tujuan webhook<input name="target" value="local:ok" maxlength="300" required><small id="ihHint"></small></label>
+<fieldset id="ihChecks"></fieldset><p role="alert" id="ihError"></p><button class="primary">Simpan</button></form>
+<div id="ihReveal" hidden><p>Simpan rahasia ini sekarang. Setelah ditutup, nilainya tidak dapat ditampilkan kembali.</p><code id="ihSecret"></code></div>
+<button type="button" id="ihClose">Tutup</button></dialog>
+<dialog id="wfDialog" aria-labelledby="wfTitle"><form id="wfForm">
+<div class="bar"><h2 id="wfTitle">Buat aturan</h2><button type="button" id="wfCancel">Batal</button></div>
+<label>Nama aturan<input name="name" required minlength="3" maxlength="90"></label>
+<div class="wfPath" id="wfPath"></div>
+<div class="wfGrid">
+<label>1. Pemicu<select name="trigger"></select></label>
+<label><span id="wfCondition"></span><input type="number" name="threshold" step="1" required></label>
+<label>Filter paket<select name="plan"></select></label>
+<label>2. Tindakan<select name="action"></select></label>
+<label id="wfDelay">Jadwalkan setelah (hari)<input name="delay" type="number" step="1" min="0" max="30" required value="0"></label>
+<label>3. Pelaksanaan<select name="approval"><option value="yes">Persetujuan Owner</option><option value="no">Otomatis</option></select></label>
+</div>
+<p id="wfHelp"></p><p id="wfError" role="alert"></p><div id="wfSample"></div>
+<div class="bar"><button type="button" id="wfPreview">Pratinjau sasaran</button><button id="wfSave" class="primary">Simpan draf</button></div>
+</form></dialog>
+<dialog id="exDialog" aria-labelledby="exTitle"><div class="bar"><h2 id="exTitle">Laporan eksekutif</h2><button id="exClose">Tutup</button></div><pre id="exBody"></pre></dialog>
+<dialog id="ptDialog" aria-labelledby="ptAction"><form id="ptDecision">
+<div class="bar"><h2 id="ptAction"></h2><button type="button" id="ptCancel">Batal</button></div>
+<p id="ptDescription"></p><div id="ptFields"></div>
+<p id="ptProblem" role="alert"></p><button id="ptConfirm" class="primary">Konfirmasi</button>
+</form></dialog>
+<dialog id="grDialog" aria-labelledby="grTitle"><form id="grForm">
+<div class="bar"><h2 id="grTitle">Kampanye</h2><button id="grClose" type="button">Batal</button></div>
+<fieldset id="grIdentity">
+<label>Nama kampanye<input name="title" required minlength="2" maxlength="80"></label>
+<label>Kode tautan<input name="code" placeholder="misalnya mitra-jakarta" required pattern="[a-z][a-z0-9\-]{2,39}"></label>
+<label>Program<select name="kind"><option>Kampanye</option><option>Referral</option><option>Afiliasi</option></select></label>
+<label>Nama mitra<input name="partner" minlength="2" maxlength="80"></label>
+<label>Insentif per tenant berbayar (Rp)<input name="reward" required type="number" min="0" max="1000000000" value="0"></label>
+</fieldset>
+<label>Akumulasi biaya di luar insentif (Rp)<input name="spend" type="number" required min="0" max="1000000000000" value="0"></label>
+<label id="grEnabled"><input type="checkbox" name="enabled"> Terima pendaftaran baru</label>
+<p id="grError" role="alert"></p><button class="primary" id="grSave">Simpan</button>
+</form></dialog>
+<dialog id="grLink" aria-labelledby="grHeading"><h2 id="grHeading"></h2><p id="grHelp"></p>
+<label>Tautan<input id="grUrl" readonly></label><div class="bar"><button id="grDismiss">Tutup</button><button class="primary" id="grCopy">Salin tautan</button></div>
+</dialog>
+<dialog id="crmDialog" aria-labelledby="crmTitle"><form id="crmForm">
+<div class="bar"><h2 id="crmTitle">Prospek</h2><button type="button" id="crmCancel">Batal</button></div>
+<div class="crmFields">
+<label>Nama gereja<input name="name" required minlength="2" maxlength="80"></label>
+<label>Narahubung<input name="contact" required minlength="2" maxlength="80"></label>
+<label>Email atau telepon<input name="channel" required maxlength="160"></label>
+<label>Sumber<select name="source"><option>Referensi</option><option>Website</option><option>Media sosial</option><option>Acara</option><option>Langsung</option><option>Lainnya</option></select></label>
+<label>Tahap<select name="stage"></select></label><label>Paket diminati<select name="plan"></select></label>
+<label>Demo (WIB)<input type="datetime-local" name="demo"></label>
+<label>Tindak lanjut (WIB)<input type="date" name="follow"></label>
+</div>
+<label>Catatan atau alasan kalah<textarea name="note" maxlength="600" rows="2"></textarea></label>
+<label class="crmCheck"><input type="checkbox" name="claim"> Jadikan saya penanggung jawab</label>
+<label class="crmCheck"><input type="checkbox" name="issue"> Terbitkan penawaran baru sesuai harga paket</label>
+<label id="crmExpiry">Berlaku hingga (WIB)<input type="date" name="expires"></label>
+<p id="crmTerms"></p><p id="crmError" role="alert"></p><button class="primary" id="crmSave">Simpan prospek</button>
+</form></dialog>
+<dialog id="finDialog" aria-labelledby="finTitle"><form id="finForm">
+<div class="bar"><h2 id="finTitle"></h2><button type="button" id="finClose">Tutup</button></div>
+<p id="finDescription"></p><div id="finFields"></div>
+<p id="finPreview"></p><p id="finError" role="alert"></p>
+<button id="finSubmit" class="primary">Simpan</button>
+</form></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

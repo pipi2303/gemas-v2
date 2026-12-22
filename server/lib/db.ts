@@ -108,19 +108,7 @@ function seedDefaultUsersInMemory() {
   }
 }
 
-// Security fix (QA pass 2026-09-15, finding H-1): seedDefaultUsersInMemory()
-// sebelumnya dipanggil TANPA SYARAT setiap kali fallback in-memory aktif --
-// termasuk di production kalau PostgreSQL sempat tidak terjangkau (lihat
-// getPool()/initSchema() di bawah). Efeknya: 15 akun berrole Admin dengan
-// password hardcoded & mudah ditebak (pola "Nama123", termasuk admin/admin123)
-// otomatis aktif di internet publik, dan mustChangePassword:true TIDAK PERNAH
-// ditegakkan di server (cuma flag informatif utk frontend) -- lihat fix kedua
-// di requireAuth(), server/middleware/auth.ts. Sekarang akun default ini HANYA
-// pernah dibuat di luar production; kalau PostgreSQL production benar-benar
-// tidak terjangkau, in-memory fallback tetap aktif (supaya app tidak crash
-// total) TAPI tanpa satu pun akun -- tidak ada yang bisa login sama sekali
-// sampai koneksi database pulih, yang jauh lebih aman daripada diam-diam
-// membuka akses Admin publik.
+// Only development and tests can initialize a temporary store.
 function seedDefaultUsersInMemoryIfAllowed() {
   if (process.env.NODE_ENV === 'production') {
     console.warn('[DB] Production tanpa koneksi PostgreSQL -- TIDAK membuat akun default (lihat security fix H-1). Perbaiki DATABASE_URL secepatnya.');
@@ -304,6 +292,7 @@ export function getPool(): pg.Pool {
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {
+      if (process.env.NODE_ENV === 'production') throw new Error('PostgreSQL wajib tersedia di produksi');
       console.warn('[DB] DATABASE_URL not set — using in-memory store fallback');
       isUsingInMemory = true;
       seedDefaultUsersInMemoryIfAllowed();
@@ -312,14 +301,18 @@ export function getPool(): pg.Pool {
     try {
       pool = new Pool({
         connectionString,
-        max: 10,
-        idleTimeoutMillis: 30000,
+        max: process.env.GEMAS_LAB_SOCKET
+          ? (/^[234]$/.test(process.env.GEMAS_POOL_MAX ?? '') ? Number(process.env.GEMAS_POOL_MAX) : 4)
+          : 10,
+        ...(process.env.GEMAS_LAB_SOCKET ? { idle_in_transaction_session_timeout: 60000 } : {}),
+        idleTimeoutMillis: process.env.GEMAS_LAB_SOCKET ? 5000 : 30000,
         connectionTimeoutMillis: 5000,
       });
       pool.on('error', (err) => {
         console.error('[DB] Unexpected pool error:', err.message);
       });
     } catch {
+      if (process.env.NODE_ENV === 'production') throw new Error('Pool PostgreSQL gagal diinisialisasi');
       console.warn('[DB] Failed to initialize PostgreSQL pool — using in-memory store fallback');
       isUsingInMemory = true;
       seedDefaultUsersInMemoryIfAllowed();
@@ -332,6 +325,7 @@ export function getPool(): pg.Pool {
 export async function initSchema() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
+    if (process.env.NODE_ENV === 'production') throw new Error('PostgreSQL wajib tersedia di produksi');
     console.log('[DB] Running with in-memory database store (fallback)');
     isUsingInMemory = true;
     seedDefaultUsersInMemoryIfAllowed();
@@ -350,16 +344,21 @@ export async function initSchema() {
         PRIMARY KEY (collection, id)
       )
     `);
+    if (process.env.GEMAS_LAB_SOCKET) {
+      await p.query(`CREATE INDEX IF NOT EXISTS gemas_audit_recent ON gemas_store(updated_at DESC)
+        WHERE collection IN ('activityLogs','audit_logs')`);
+    }
     console.log('[DB] PostgreSQL schema initialized successfully');
 
     try {
       await initFinanceSchema(p);
       console.log('[DB] Finance Add-on schema initialized successfully');
     } catch (financeErr: any) {
-      if (process.env.GEMAS_LAB_SOCKET) throw financeErr;
+      if (process.env.GEMAS_LAB_SOCKET || process.env.NODE_ENV === 'production') throw financeErr;
       console.warn('[DB] Finance Add-on schema initialization failed: ' + financeErr.message);
     }
   } catch (err: any) {
+    if (process.env.NODE_ENV === 'production') throw new Error('Koneksi atau inisialisasi skema PostgreSQL gagal');
     console.warn('[DB] Could not connect to PostgreSQL database (' + err.message + ') — falling back to in-memory store');
     isUsingInMemory = true;
     seedDefaultUsersInMemoryIfAllowed();

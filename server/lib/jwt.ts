@@ -7,6 +7,10 @@ export interface JWTPayload {
   role: string;
   name: string;
   jti?: string;
+  iat?: number;
+  epoch?: number;
+  browser?: string;
+  method?: string;
 }
 
 // Security fix: sebelumnya fallback ke string hardcoded ini SELALU dipakai

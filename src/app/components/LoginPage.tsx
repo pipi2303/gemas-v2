@@ -7,12 +7,31 @@ const GOLD = '#dfb774';
 
 export function LoginPage() {
   const { login } = useApp();
-  const { church } = useAppConfig();
+  const { church,plan } = useAppConfig();
+  const brand = church.brandName || 'GEMAS';
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [sso,setSSO]=useState<{providers:string[];required:boolean}>({providers:[],required:false});
+  const started=React.useRef(false);
+  React.useEffect(()=>{
+    if(!plan||started.current)return;
+    started.current=true;
+    void fetch('/api/auth/sso/providers',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+      .then(v=>{if(Array.isArray(v?.providers))setSSO(v)}).catch(()=>{});
+    const state=window.location.hash;
+    if(!state.startsWith('#sso='))return;
+    const back=sessionStorage.getItem('gemas-sso-return')||'';
+    sessionStorage.removeItem('gemas-sso-return');
+    history.replaceState(null,'',window.location.pathname+(/^#oauth=[a-f0-9-]{36}$/.test(back)?back:''));
+    if(state==='#sso=finish'){
+      setLoading(true);
+      void login('','',true).catch(e=>setError(e.message||'Silakan ulangi login SSO.')).finally(()=>setLoading(false));
+    }else setError(/^#sso=pending-[a-f0-9]{12}$/.test(state)?'Kode pencocokan '+state.slice(-12)+'. Berikan hanya kepada Owner melalui jalur tepercaya. Masuk kembali setelah disetujui.':'SSO gagal atau kedaluwarsa. Silakan ulangi.');
+  },[plan,login]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,7 +42,8 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      await login(username.trim(), password);
+      await login(username.trim(),password);
+      setPassword('');
     } catch (err: any) {
       // Security fix (QA pass 2026-09-15): login() sekarang melempar error
       // asli dari server (mis. "Username atau password salah" vs "Gagal
@@ -82,7 +102,7 @@ export function LoginPage() {
         .login-btn {
           position: relative;
           overflow: hidden;
-          background: linear-gradient(135deg, #144f6b 0%, #144f6b 100%);
+          background: linear-gradient(135deg, var(--church-color, #144f6b) 0%, var(--church-color, #144f6b) 100%);
           background-size: 200% auto;
           transition: box-shadow 0.2s, background-position 0.4s;
         }
@@ -108,7 +128,7 @@ export function LoginPage() {
         {/* ===== LEFT PANEL ===== */}
         <div
           className="hidden lg:flex flex-col flex-1 relative overflow-hidden"
-          style={{ background: 'linear-gradient(145deg, #0a1e2c 0%, #0f2d41 55%, #0a1e2c 100%)' }}
+          style={{ background: church.color ? `linear-gradient(145deg, #0a1e2c, ${church.color}, #0a1e2c)` : 'linear-gradient(145deg, #0a1e2c 0%, #0f2d41 55%, #0a1e2c 100%)' }}
         >
           {/* Decorative radial glows + texture */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -116,7 +136,7 @@ export function LoginPage() {
             <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full opacity-[0.12]"
               style={{ background: `radial-gradient(circle, ${GOLD}, transparent)` }} />
             <div className="absolute -bottom-32 -right-16 w-[480px] h-[480px] rounded-full opacity-10"
-              style={{ background: 'radial-gradient(circle, #144f6b, transparent)' }} />
+              style={{ background: 'radial-gradient(circle, var(--church-color, #144f6b), transparent)' }} />
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[620px] h-[620px] rounded-full opacity-[0.05]"
               style={{ background: `radial-gradient(circle, ${GOLD}, transparent 70%)` }} />
           </div>
@@ -130,19 +150,19 @@ export function LoginPage() {
                 <div className="pulse-ring-2" />
                 <div className="w-12 h-12 flex items-center justify-center relative z-10">
                   <img
-                    src="/logo-gemas-outline.png"
-                    alt="Logo GEMAS"
+                    src={church.logoUrl === '/api/lab-logo' ? church.logoUrl : '/logo-gemas-outline.png'}
+                    alt={brand}
                     className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
                   />
                 </div>
               </div>
               <div>
                 <p className="font-serif-church text-white font-bold" style={{ fontSize: '15px', letterSpacing: '0.14em' }}>
-                  G E M A S
+                  {church.brandName || 'G E M A S'}
                 </p>
                 <div className="mt-1 h-px w-8" style={{ background: GOLD, opacity: 0.6 }} />
                 <p className="mt-1" style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.02em' }}>
-                  Gereja Management System
+                  {church.brandName ? church.name : 'Gereja Management System'}
                 </p>
               </div>
             </div>
@@ -175,7 +195,7 @@ export function LoginPage() {
             <div className="fade-up-5">
               <div className="gold-divider mb-5" />
               <p style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.2)' }}>
-                © {new Date().getFullYear()} GEMAS — Gereja Management System. Hak cipta dilindungi undang-undang.
+                © {new Date().getFullYear()} {church.brandName || 'GEMAS — Gereja Management System'}. Hak cipta dilindungi undang-undang.
               </p>
             </div>
           </div>
@@ -187,14 +207,14 @@ export function LoginPage() {
 
           {/* Top decorative bar */}
           <div className="absolute top-0 left-0 right-0 h-[3px]"
-            style={{ background: `linear-gradient(90deg, #144f6b, ${GOLD}, #144f6b)` }} />
+            style={{ background: `linear-gradient(90deg, var(--church-color, #144f6b), ${GOLD}, var(--church-color, #144f6b))` }} />
 
           {/* Badge logo gereja (dari identitas deployment, CHURCH_NAME/CHURCH_LOGO_URL) -- mengambang di pojok kanan atas panel, di luar kartu login.
               Ukuran logo & teks disamakan dengan logo GEMAS di panel kiri (w-12 h-12, 15px/700/0.14em). */}
           <div className="fade-up absolute top-6 right-6 sm:top-8 sm:right-10 flex items-center gap-3 z-10">
             <span
               className="font-serif-church"
-              style={{ fontSize: '15px', fontWeight: 700, color: '#144f6b', letterSpacing: '0.14em' }}
+              style={{ fontSize: '15px', fontWeight: 700, color: 'var(--church-color, #144f6b)', letterSpacing: '0.14em' }}
             >
               {church.name}
             </span>
@@ -214,17 +234,17 @@ export function LoginPage() {
             <div className="flex lg:hidden items-center gap-3 mb-8">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white p-1.5 shadow-sm" style={{ border: '1px solid #ececec' }}>
                 <img
-                  src="/logo-gemas.png"
-                  alt="Logo GEMAS"
+                  src={church.logoUrl}
+                  alt={brand}
                   className="w-full h-full object-contain"
                 />
               </div>
               <div>
                 <h2 className="text-gray-900 mb-0" style={{ fontSize: '18px', fontWeight: 800 }}>
-                  Selamat Datang
+                  {church.welcome || 'Selamat Datang'}
                 </h2>
                 <p style={{ fontSize: '13px', color: '#64748b' }}>
-                  Silakan Login ke Aplikasi <span style={{ color: '#144f6b', fontWeight: 600 }}>GEMAS</span>
+                  Silakan Login ke Aplikasi <span style={{ color: 'var(--church-color, #144f6b)', fontWeight: 600 }}>{brand}</span>
                 </p>
               </div>
             </div>
@@ -232,14 +252,14 @@ export function LoginPage() {
             {/* Heading with church icon badge */}
             <div className="fade-up mb-8 hidden lg:block">
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl mb-4 shadow-md"
-                style={{ background: 'linear-gradient(135deg, #144f6b, #144f6b)' }}>
+                style={{ background: 'linear-gradient(135deg, var(--church-color, #144f6b), var(--church-color, #144f6b))' }}>
                 <Lock className="w-5 h-5 text-white" />
               </div>
               <h2 className="text-gray-900 mb-1" style={{ fontSize: '26px', fontWeight: 800 }}>
-                Selamat Datang
+                {church.welcome || 'Selamat Datang'}
               </h2>
               <p style={{ fontSize: '14px', color: '#64748b' }}>
-                Silakan Login ke Aplikasi <span style={{ color: '#144f6b', fontWeight: 600 }}>GEMAS</span>
+                Silakan Login ke Aplikasi <span style={{ color: 'var(--church-color, #144f6b)', fontWeight: 600 }}>{brand}</span>
               </p>
             </div>
 
@@ -261,7 +281,7 @@ export function LoginPage() {
                     placeholder="Masukkan username Anda"
                     className="w-full pl-10 pr-4 py-3 rounded-xl outline-none transition-all"
                     style={{ border: '1.5px solid #e2e8f0', fontSize: '14px', color: '#0f172a', background: '#f8fafc' }}
-                    onFocus={e => { e.currentTarget.style.border = '1.5px solid #144f6b'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(20,79,107,0.1)'; e.currentTarget.style.background = '#fff'; }}
+                    onFocus={e => { e.currentTarget.style.border = '1.5px solid var(--church-color, #144f6b)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(20,79,107,0.1)'; e.currentTarget.style.background = '#fff'; }}
                     onBlur={e => { e.currentTarget.style.border = '1.5px solid #e2e8f0'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.background = '#f8fafc'; }}
                   />
                 </div>
@@ -283,7 +303,7 @@ export function LoginPage() {
                     placeholder="Masukkan password Anda"
                     className="w-full pl-10 pr-12 py-3 rounded-xl outline-none transition-all"
                     style={{ border: '1.5px solid #e2e8f0', fontSize: '14px', color: '#0f172a', background: '#f8fafc' }}
-                    onFocus={e => { e.currentTarget.style.border = '1.5px solid #144f6b'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(20,79,107,0.1)'; e.currentTarget.style.background = '#fff'; }}
+                    onFocus={e => { e.currentTarget.style.border = '1.5px solid var(--church-color, #144f6b)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(20,79,107,0.1)'; e.currentTarget.style.background = '#fff'; }}
                     onBlur={e => { e.currentTarget.style.border = '1.5px solid #e2e8f0'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.background = '#f8fafc'; }}
                   />
                   <button
@@ -291,13 +311,14 @@ export function LoginPage() {
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors"
                     style={{ color: '#94a3b8' }}
-                    onMouseOver={e => (e.currentTarget.style.color = '#144f6b')}
+                    onMouseOver={e => (e.currentTarget.style.color = 'var(--church-color, #144f6b)')}
                     onMouseOut={e => (e.currentTarget.style.color = '#94a3b8')}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
+
 
               {/* Error */}
               {error && (
@@ -330,12 +351,19 @@ export function LoginPage() {
                   ) : (
                     <>
                       <Lock className="w-4 h-4" />
-                      Masuk ke GEMAS
+                      {'Masuk ke '+brand}
                     </>
                   )}
                 </button>
               </div>
             </form>
+            {sso.required&&<p className="mt-3 text-sm">Login lokal hanya untuk Admin. Staf lain wajib menggunakan SSO.</p>}
+            {sso.providers.map(provider=><button type="button" key={provider} disabled={loading}
+              className="mt-3 w-full border border-slate-300 rounded-xl p-3 font-semibold text-slate-700 bg-white"
+              onClick={()=>{
+                sessionStorage.setItem('gemas-sso-return',window.location.hash);
+                window.location.assign('/api/auth/sso/start?provider='+encodeURIComponent(provider));
+              }}>Masuk dengan {provider==='google'?'Google':'Microsoft'}</button>)}
             </div>
 
             <div className="fade-up-5 flex items-center justify-center gap-2 mt-6">

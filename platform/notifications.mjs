@@ -1,3 +1,4 @@
+import {defaults} from './config.mjs'
 export const notificationSchema=`
   CREATE TABLE IF NOT EXISTS notifications(
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -9,7 +10,7 @@ export const notificationSchema=`
   CREATE UNIQUE INDEX IF NOT EXISTS notification_active ON notifications(slug,source) WHERE resolved IS NULL;
 `
 
-export function collect(rows,invoices,failures){
+export function collect(rows,invoices,failures,policy=defaults){
   const items=[]
   function add(slug,source,category,message,critical=false){
     items.push({slug,source,category,message,critical})
@@ -20,7 +21,7 @@ export function collect(rows,invoices,failures){
       const key=i.key||i.area
       add(t.slug,key+(i.critical?'-critical':''),i.area,i.text,i.critical)
     }
-    if(t.status!=='active'||t.days===null||t.days>7)continue
+    if(t.status!=='active'||t.days===null||t.days>policy.expiryDays)continue
     const trial=t.recurring && t.trial_end===t.until
     const label=trial?'Masa uji coba':'Akses'
     const phase=t.days<0?'expired':t.days===0?'today':'soon'
@@ -36,15 +37,18 @@ export function collect(rows,invoices,failures){
   return items
 }
 
-export async function syncNotifications(pool,rows){
+export async function syncNotifications(pool,rows,policy){
   const invoices=await pool.query(`SELECT i.id,i.slug,i.amount,i.due-(now() AT TIME ZONE 'Asia/Jakarta')::date AS days
     FROM invoices i JOIN tenants t ON t.slug=i.slug
     WHERE t.status='active' AND i.cancelled IS NULL AND i.paid IS NULL`)
   const failures=await pool.query(`SELECT DISTINCT ON (slug,kind) id,slug,action,outcome FROM (
     SELECT id,slug,action,outcome,split_part(action,' ',1) AS kind FROM events
-    WHERE action IN ('Backup gagal diproses','Pemulihan gagal diproses') OR action LIKE 'Backup dibuat · %' OR action LIKE 'Pemulihan selesai · %'
+    WHERE action IN ('Backup gagal diproses','Pemulihan gagal diproses','Simulasi gagal diproses','Verifikasi gagal diproses') OR action LIKE 'Simulasi selesai · %' OR action LIKE 'Verifikasi selesai · %' OR action LIKE 'Backup dibuat · %' OR action LIKE 'Pemulihan selesai · %'
     ) e ORDER BY slug,kind,id DESC`)
-  const items=collect(rows,invoices.rows,failures.rows.filter(e=>e.outcome==='failed'))
+  const items=collect(rows,invoices.rows,failures.rows.filter(e=>e.outcome==='failed'),policy)
+  const upgrades=await pool.query("SELECT slug,id,offer->>'title' AS title FROM upgrade_requests WHERE status='pending'")
+  for(const u of upgrades.rows)items.push({slug:u.slug,source:'upgrade'+u.id,category:'upgrade',
+    message:'Pengajuan #'+u.id+' · Upgrade ke '+u.title,critical:false})
   await pool.query(`WITH current_items AS (
       SELECT * FROM jsonb_to_recordset($1::jsonb) AS a(slug text,source text,category text,message text,critical boolean)
     ), closed AS (

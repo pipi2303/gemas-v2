@@ -1,7 +1,35 @@
+import {setupPam} from './pam.js'
+import {setupTrust,protectedRequest} from './trust.js'
+import {setupSOC} from './soc.js'
+import {setupIntegrations} from './integrations.js'
+import {setupWorkflows} from './workflows.js'
+import {setupCopilot} from './copilot.js'
+import {setupExecutive} from './executive.js'
+import {setupPartners} from './partners.js'
+import {setupGrowth} from './growth.js'
+import {setupCrm} from './crm.js'
+import {setupSuccess} from './success.js'
+import {setupPlanning} from './planning.js'
+import {setupFinance} from './finance.js'
+import {setupMeter} from './metering.js'
+import {setupQuotas} from './quotas.js'
+import {setupWorkers} from './workers.js'
+import {setupReleases} from './releases.js'
+import {setupGovernance} from './governance.js'
+import {setupMonitor} from './monitor.js'
+import {setupRecovery} from './recovery.js'
+import {setupSupport} from './support.js'
+import {setupMessages} from './messages.js'
+import {darkColor,validHostname,localAlias} from './identity.js'
+import {setupConfig,applyPolicy,identity,policy} from './config.js'
+import {setupAnalytics} from './analytics.js'
 import {setupSecurity,access,rights} from './security.js'
 import {resolve,ids} from './features.js'
 import {chooseFeatures,drawMatrix} from './matrix.js'
 import {icon,updateCharts} from './dashboard.js'
+const tenantSuffix=location.host.slice('admin'.length)
+const secureStack=location.protocol==='https:'
+if(secureStack)document.querySelector('#toolbar .lab').textContent='SaaS · HTTPS'
 const $ = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
 const detail=$('detail')
@@ -23,11 +51,49 @@ function signedIn(ok) {
   $('dashboard').hidden=$('logout').hidden=!ok
   if (!ok) {
     clearInbox()
+    resetConfig()
+    resetMessages()
+    resetSupport()
+    recovery.reset()
+    financePanel.reset()
+    resetPlanning()
+    resetSuccess()
+    resetCrm()
+    resetGrowth()
+    resetPartners()
+    resetExecutive()
+    resetCopilot()
+    resetWorkflows()
+    resetIntegrations()
+    resetSOC()
+    resetPam()
+    resetTrust()
+    meter.reset()
+    quotas.reset()
+    workerPanel.reset()
+    releases.reset()
+    monitoring.reset()
+    resetGovernance()
+    $('configTab').hidden=true
     $('securityDialog').close()
+    $('loginCode').hidden=true
     $('login').elements.code.value=''
+    $('login').elements.challenge.value=''
+    $('againEmail').hidden=true
+    $('emailNotice').textContent=''
     $('login').elements.password.value=''
+    $('readyPanel').hidden=true
+    $('readySummary').textContent=''
+    $('readyChecks').replaceChildren()
     $('sessionList').replaceChildren()
+    $('securityIdentity').textContent=''
     $('accountList').replaceChildren()
+    $('emailPanel').hidden=true
+    $('emailRows').replaceChildren()
+    $('emailState').textContent=''
+    $('emailPolicy').reset()
+    $('emailPolicy').elements.slug.replaceChildren()
+    $('emailPolicy').elements.email.disabled=false
     menu(false)
     $('featureDialog').close()
     $('finder').close()
@@ -46,9 +112,7 @@ function signedIn(ok) {
   }
 }
 async function api(path,body) {
-  const response=await fetch('/api/'+path,body ? {
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
-  } : {})
+  const response=await protectedRequest(path,body)
   if (response.status===401) {
     signedIn(false)
     if (path==='tenants' && !body) return
@@ -96,10 +160,10 @@ function render() {
     const {slug,name,status,online,plan}=tenant
     const row=element('div','','row')
     const title=element('div','')
-    const address=slug+'.localhost:3195'
+    const address=slug+tenantSuffix
     const active=status==='active' && online
     const link=element(active && !tenant.expired?'a':'p',address)
-    if (active && !tenant.expired) { link.href='http://'+address; link.target='_blank'; link.rel='noopener' }
+    if (active && !tenant.expired) { link.href=location.protocol+'//'+address; link.target='_blank'; link.rel='noopener' }
     const avatar=element('div',name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase(),'avatar')
     avatar.setAttribute('aria-hidden','true')
     title.append(avatar,element('b',name),element('br',''),link)
@@ -124,6 +188,12 @@ async function refresh() {
   const data=await api('tenants')
   if (!data) return
   access(data.operator)
+  $('pamTab').hidden=!rights.manage
+  $('planningTab').hidden=$('financeTab').hidden=!rights.gateway
+  $('meterTab').hidden=!rights.billing
+  $('marketingTab').hidden=$('crmTab').hidden=$('successTab').hidden=$('quotasTab').hidden=$('workersTab').hidden=$('releasesTab').hidden=$('monitorTab').hidden=$('recoveryTab').hidden=$('supportTab').hidden=!rights.manage
+  $('trustTab').hidden=$('socTab').hidden=$('integrationsTab').hidden=$('workflowsTab').hidden=$('copilotTab').hidden=$('executiveTab').hidden=$('partnersTab').hidden=$('govTab').hidden=$('messagesTab').hidden=$('configTab').hidden=!rights.restore
+  applyPolicy(data.policy)
   signedIn(true)
   recentEvents=data.events
   tenants=data.rows
@@ -146,10 +216,36 @@ async function refresh() {
   render()
 }
 $('search').oninput=render
+$('login').elements.username.oninput=()=>{
+  $('loginCode').hidden=$('againEmail').hidden=true
+  $('login').elements.code.value=$('login').elements.challenge.value=$('emailNotice').textContent=''
+}
+$('againEmail').onclick=()=>{
+  $('login').elements.challenge.value=''
+  $('login').elements.code.value=''
+  $('login').requestSubmit()
+}
 $('login').onsubmit=e=>{
   e.preventDefault()
   run(e.submitter,async()=>{
-    await api('login',Object.fromEntries(new FormData($('login'))))
+    const result=await api('login',Object.fromEntries(new FormData($('login'))))
+    if(result?.legacy){
+      $('loginCode').hidden=false
+      $('login').elements.code.focus()
+      $('emailNotice').textContent='Masukkan kode autentikator lama atau kode pemulihan.'
+      return
+    }
+    if(result?.challenge){
+      $('loginCode').hidden=false
+      $('login').elements.challenge.value=result.challenge
+      $('login').elements.code.value=''
+      $('login').elements.code.focus()
+      $('emailNotice').textContent='Kode dikirim ke '+result.masked+'. Berlaku 5 menit. Maksimal 5 percobaan.'
+      $('againEmail').hidden=false
+      return
+    }
+    $('againEmail').hidden=true
+    $('emailNotice').textContent=''
     $('login').reset()
     $('login').elements.password.type='password'
     $('filter').value=$('state').value=$('search').value=''
@@ -157,16 +253,24 @@ $('login').onsubmit=e=>{
   })
 }
 
+let pendingLead=null
+async function convertLead(row){
+  await refresh()
+  if(!rights.manage||$('add').disabled||!plans.some(p=>p.id===row.plan&&!p.archived&&p.price===row.quote.price))throw Error('Periksa izin onboarding dan harga paket.')
+  pendingLead=row
+  $('add').click()
+  pendingLead=null
+}
 function setupWizard(){
   const form=$('create'), f=form.elements
   const stages=[...form.querySelectorAll('.onStage')]
   const titles=['Identitas gereja','Paket dan akses','Administrator gereja','Periksa pendaftaran']
   const plan=()=>plans.find(p=>p.id===f.plan.value)
   const monthly=()=>f.mode.value==='monthly'
-  let stage=0, changes={}, saving=false
+  let stage=0, changes={}, saving=false, lead=null
   function preview(){
     const slug=f.slug.value
-    $('preview').textContent=(slug||'demo')+'.localhost:3195'
+    $('preview').textContent=(slug||'demo')+tenantSuffix
     f.slug.setCustomValidity(slug==='admin'||tenants.some(t=>t.slug===slug)?'Subdomain ini sudah digunakan.':'')
   }
   function pricing(){
@@ -181,7 +285,7 @@ function setupWizard(){
     $('trialLength').hidden=f.days.disabled=!monthly()
     $('manualEnd').hidden=f.until.disabled=monthly()
     $('onTerms').textContent=monthly()
-      ? Number(f.days.value)>0?'Akses langsung aktif. Invoice terbit mulai tujuh hari sebelum masa uji coba berakhir.':'Invoice langsung terbit. Akses menunggu pembayaran pertama.'
+      ? Number(f.days.value)>0?'Akses langsung aktif. Invoice terbit mulai H-'+policy.invoiceDays+' sebelum masa uji coba berakhir.':'Invoice langsung terbit. Akses menunggu pembayaran pertama.'
       :'Tanpa invoice otomatis. Kosongkan tanggal untuk akses tanpa batas waktu.'
   }
   function show(index){
@@ -217,6 +321,15 @@ function setupWizard(){
     $('onSuccess').hidden=true
     changes={}
     form.reset()
+    lead=pendingLead
+    f.name.readOnly=f.plan.disabled=Boolean(lead)
+    $('onTitle').textContent=lead?'Konversi prospek #'+lead.id:'Tambah gereja'
+    if(lead){
+      f.name.value=lead.name
+      f.plan.value=lead.plan
+      f.adminName.value=lead.contact
+      if(lead.quote.price)f.mode.value='monthly'
+    }
     preview()
     dialog.showModal()
     show(0)
@@ -246,7 +359,7 @@ function setupWizard(){
       if(!field.reportValidity())return
     }
     if(stage<3) return show(stage+1)
-    const body={name:f.name.value,slug:f.slug.value,plan:f.plan.value,expectedPrice:plan().price,
+    const body={...(lead?{lead:{id:lead.id,revision:lead.revision}}:{}),name:f.name.value,slug:f.slug.value,plan:f.plan.value,expectedPrice:plan().price,
       adminName:f.adminName.value,adminPassword:f.adminPassword.value,overrides:changes,
       ...(monthly()?{trialDays:Number(f.days.value)}:{until:f.until.value||null})}
     run($('nextStep'),async()=>{
@@ -282,6 +395,10 @@ function permissions() {
   fields.links.checked=allowed.links
   $('hint').textContent=ids.filter(id=>allowed[id]).length+' fitur tersedia · '+Object.keys(overrides).length+' pengecualian. Pengecualian tetap berlaku saat paket berubah.'
   $('brand').hidden=!allowed.branding
+  $('brandHelp').hidden=allowed.branding
+  $('domainForm').hidden=!allowed['custom-domain']
+  if(secureStack)fields.custom_domain.disabled=true
+  $('domainHelp').textContent=secureStack?'Gunakan subdomain HTTPS bawaan. Domain tambahan belum diaktifkan pada stack ini.':allowed['custom-domain']?'Gunakan portal.nama.localhost atau domain dalam daftar izin lab. Alamat utama tetap berlaku.':'Aktifkan Domain khusus di paket atau pengecualian gereja.'
   const info=[money(policy.price)+' / bulan']
   for (const [key,label] of [['members','Jemaat'],['users','Pengurus']]) {
     info.push(label+' '+(usage?.[key]??'—')+' / '+(policy[key]??'tanpa batas'))
@@ -361,7 +478,7 @@ function renderTenant(t,data){
   }))
   if(!data.invoices.length) $('tenantInvoices').append(element('p','Belum ada invoice.'))
   $('copyCount').textContent=data.snapshots.length+' backup · '+size(data.snapshots.reduce((n,s)=>n+s.bytes,0))
-  $('copyList').replaceChildren(...data.snapshots.map(s=>pair(stamp(s.created),(s.kind==='manual'?'Manual':'Pengaman')+' · '+size(s.bytes))))
+  $('copyList').replaceChildren(...data.snapshots.map(s=>pair(stamp(s.created),(s.kind==='scheduled'?'Otomatis':s.kind==='manual'?'Manual':'Pengaman')+' · '+size(s.bytes))))
   $('manageCopies').disabled=!['active','suspended'].includes(t.status)
   $('manageCopies').onclick=()=>run($('manageCopies'),()=>openVault(t))
   $('history').replaceChildren(...data.events.map(e=>{
@@ -378,7 +495,7 @@ async function openDetail(tenant,view='profile') {
   const {slug,name,plan,status,allow_links,created_at}=tenant
   const data=await api('tenants/'+slug)
   $('church').textContent=name
-  $('domain').textContent=slug+'.localhost:3195 · '+labels[status==='active'&&!tenant.online?'offline':status]+(tenant.expired?' · Kedaluwarsa':'')
+  $('domain').textContent=slug+tenantSuffix+' · '+labels[status==='active'&&!tenant.online?'offline':status]+(tenant.expired?' · Kedaluwarsa':'')
   $('since').textContent=new Date(created_at).toLocaleDateString('id-ID',{dateStyle:'medium'})
   $('size').textContent=data.bytes ? (data.bytes/1048576).toLocaleString('id-ID',{maximumFractionDigits:2})+' MiB':'—'
   $('settings').reset()
@@ -389,11 +506,51 @@ async function openDetail(tenant,view='profile') {
   $('settings').querySelector('legend').textContent=tenant.recurring?'Paket layanan · Dikelola di Tagihan':'Paket layanan'
   fields.until.value=tenant.until||''
   fields.short_name.value=tenant.short_name
+  fields.custom_domain.value=tenant.custom_domain||''
+  fields.custom_domain.placeholder='portal.'+slug+'.localhost'
+  fields.welcome.value=tenant.welcome||''
+  fields.brand_color.value=tenant.brand_color||'#144f6b'
+  let color=tenant.brand_color
+  const existingLogo=data.logo?'data:image/png;base64,'+data.logo:'/mark.svg'
+  let logoPreview=existingLogo
+  function previewIdentity(){
+    const host=fields.custom_domain.value.trim().toLowerCase()
+    $('aliasHint').textContent=!host?'Alamat utama '+slug+tenantSuffix:!validHostname(host)?'Gunakan nama host lengkap tanpa spasi, port atau garis miring.':
+      localAlias(host)?'Alamat lab · http://'+host+':3195':'Memerlukan izin host di lab dan pemetaan alamat lokal.'
+    $('brandPreview').style.backgroundColor=color||'#144f6b'
+    $('previewName').textContent=fields.short_name.value.trim()||'GEMAS'
+    $('previewWelcome').textContent=fields.welcome.value.trim()||'Selamat Datang'
+    $('colorHelp').textContent=color&&!darkColor(color)?'Warna terlalu terang untuk teks putih. Pilih warna lebih gelap.':color||'Menggunakan warna bawaan.'
+    $('brandImage').src=fields.remove.checked?'/mark.svg':logoPreview
+  }
+  fields.brand_color.oninput=()=>{color=fields.brand_color.value}
+  $('resetColor').onclick=()=>{color=null;fields.brand_color.value='#144f6b';detail.dataset.edited='yes';previewIdentity()}
+  fields.logo.onchange=()=>{
+    const file=fields.logo.files[0]
+    logoPreview=existingLogo
+    if(file && file.type==='image/png' && file.size<=65536){
+      fields.remove.checked=false
+      const reader=new FileReader()
+      reader.onload=()=>{if(fields.logo.files[0]===file){logoPreview=reader.result;previewIdentity()}}
+      reader.readAsDataURL(file)
+    }
+    previewIdentity()
+  }
+  fields.remove.onchange=()=>{if(fields.remove.checked){fields.logo.value='';logoPreview=existingLogo}}
+  previewIdentity()
+  $('aliasLink').replaceChildren()
+  if(tenant.custom_domain){
+    const active=tenant.domain_allowed && tenant.online && !tenant.expired && status==='active' &&
+      resolve(plans.find(p=>p.id===plan),tenant.overrides)['custom-domain']
+    const alias=element(active?'a':'span',tenant.custom_domain+':3195'+(active?' ↗':' · tidak aktif'))
+    if(active){alias.href='http://'+tenant.custom_domain+':3195';alias.target='_blank';alias.rel='noopener'}
+    $('aliasLink').append(alias)
+  }
   $('removeLogo').hidden=!tenant.has_logo
   overrides={...tenant.overrides}
   if (overrides.links===undefined && !allow_links && plans.find(p=>p.id===plan).links) overrides.links=false
   detail.dataset.edited=''
-  $('settings').oninput=$('settings').onchange=()=>{detail.dataset.edited='yes'}
+  $('settings').oninput=$('settings').onchange=()=>{detail.dataset.edited='yes';previewIdentity()}
   $('tenantFeatures').onclick=()=>chooseFeatures(plans.find(p=>p.id===fields.plan.value),overrides,result=>{
     detail.dataset.edited='yes'
     overrides=result
@@ -408,6 +565,9 @@ async function openDetail(tenant,view='profile') {
     run($('save'),async()=>{
       const body={overrides,plan:fields.plan.value,allow_links:fields.links.checked,until:fields.until.value||null}
       if (!$('brand').hidden) {
+        if(color&&!darkColor(color))throw Error('Pilih warna utama yang lebih gelap.')
+        body.brand_color=color
+        body.welcome=fields.welcome.value
         body.short_name=fields.short_name.value
         if (fields.remove.checked) body.logo=null
         const file=fields.logo.files[0]
@@ -416,6 +576,11 @@ async function openDetail(tenant,view='profile') {
           const bytes=new Uint8Array(await file.arrayBuffer())
           body.logo=btoa(String.fromCharCode(...bytes))
         }
+      }
+      if(!$('domainForm').hidden){
+        const host=fields.custom_domain.value.trim().toLowerCase()
+        if(host&&!validHostname(host))throw Error('Nama host tidak valid atau sudah dicadangkan untuk alamat utama.')
+        if(host!==(tenant.custom_domain||''))body.custom_domain=host||null
       }
       await api('tenants/'+slug+'/plan',body)
       detail.close()
@@ -426,10 +591,12 @@ async function openDetail(tenant,view='profile') {
 }
 
 function showPanel(name) {
+  if(name!=='monitor')monitoring.stop()
+  if(name!=='config')$('cfgForm').elements.current.value=''
   menu(false)
-  document.title=$('dashboard').hidden?'GEMAS · Super Admin':$(name+'Tab').textContent.trim()+' · GEMAS'
+  document.title=$('dashboard').hidden?policy.name+' · Super Admin':$(name+'Tab').textContent.trim()+' · '+policy.name
   if(document.querySelector('#dashboard>section:not([hidden])')?.id!==({plans:'catalog',home:'home'}[name]||name)) window.scrollTo(0,0)
-  for(const [key,panel] of Object.entries({overview:'overview',home:'home',plans:'catalog',billing:'billing',resources:'resources',notices:'notices',security:'security',audit:'audit'})) {
+  for(const [key,panel] of Object.entries({pam:'pam',trust:'trust',soc:'soc',integrations:'integrations',workflows:'workflows',copilot:'copilot',executive:'executive',partners:'partners',marketing:'marketing',crm:'crm',success:'success',planning:'planning',finance:'finance',meter:'meter',quotas:'quotas',workers:'workers',releases:'releases',gov:'gov',monitor:'monitor',recovery:'recovery',support:'support',messages:'messages',overview:'overview',analytics:'analytics',home:'home',plans:'catalog',billing:'billing',resources:'resources',notices:'notices',security:'security',config:'config',audit:'audit'})) {
     $(panel).hidden=key!==name
     $(key+'Tab').setAttribute('aria-pressed',String(key===name))
   }
@@ -453,7 +620,7 @@ function catalog() {
   $('filter').replaceChildren(new Option('Semua paket',''),...plans.map(option))
   $('filter').value=filter
   $('create').elements.plan.replaceChildren(...selectable.map(option))
-  $('add').disabled=!selectable.length
+  $('add').disabled=!policy.onboarding||!selectable.length
   $('cards').replaceChildren()
   $('archive').replaceChildren()
   $('archivedCount').textContent='Paket diarsipkan ('+(plans.length-selectable.length)+')'
@@ -467,6 +634,7 @@ function catalog() {
     card.append(element('h2',title),element('p',id+' · '+count+' gereja'),
       element('h3',money(price)+' / bulan'),
       element('p',(members??'Tanpa batas')+' jemaat · '+(users??'Tanpa batas')+' pengurus'),
+      element('p','API '+(policy.fair?.rpm??'tanpa batas paket')+' / menit · '+(policy.fair?.parallel??32)+' serentak'),
       element('p',Object.values(resolve(policy)).filter(Boolean).length+' dari '+ids.length+' fitur tersedia'),
       button)
     $(archived?'archive':'cards').append(card)
@@ -475,12 +643,13 @@ function catalog() {
 function editPlan(policy,count=0) {
   const form=$('planForm')
   form.reset()
+  quotas.populate(policy?.fair)
   const f=form.elements
   for(const field of form.querySelectorAll('input,select,#planFeatures'))field.disabled=!rights.manage
   $('editorTitle').textContent=!rights.manage?'Detail paket':policy?'Ubah paket':'Buat paket'
   $('vaultError').textContent=$('billError').textContent=$('planError').textContent=''
   $('archiveOption').hidden=!policy
-  $('impact').textContent=count?'Perubahan berlaku untuk '+count+' gereja. Perubahan kuota atau fitur memulai ulang aplikasi aktif. Data lama tetap tersimpan.':''
+  $('impact').textContent=count?'Perubahan berlaku untuk '+count+' gereja. Perubahan pool, kuota jemaat, pengurus atau fitur memulai ulang worker yang berjalan. Data lama tetap tersimpan.':''
   f.id.readOnly=!!policy
   if (policy) {
     for(const key of ['title','id','price','members','users']) f[key].value=policy[key]??''
@@ -500,12 +669,13 @@ function editPlan(policy,count=0) {
   form.onsubmit=e=>{
     e.preventDefault()
     run($('submitPlan'),async()=>{
-      const body={features,title:f.title.value,id:f.id.value,price:Number(f.price.value),
+      const body={fair:quotas.values(),features,title:f.title.value,id:f.id.value,price:Number(f.price.value),
         members:f.members.valueAsNumber||null,users:f.users.valueAsNumber||null,
         links:f.links.checked,branding:f.branding.checked,archived:f.archived.checked}
       const result=await api(policy?'plans/'+policy.id:'plans',body)
       editor.close()
       await refresh()
+      if(!$('quotas').hidden)await quotas.load()
       if (result?.failed) $('message').textContent='Paket tersimpan. Mulai ulang gereja yang terputus di tab Gereja — '+result.failed.join(', ')
     })
   }
@@ -527,8 +697,11 @@ async function loadBilling() {
   await refresh()
   if ($('dashboard').hidden) return
   const data=await api('billing')
+  $('gatewayHint').textContent=gatewayLabel(data.gateway)+' · Pencatatan manual tersedia sebelum checkout. Tidak ada uang sungguhan.'
   bills=data.invoices
+  renderUpgrades(data.upgrades)
   const pending=bills.filter(b=>['open','late'].includes(b.state)).sort((a,b)=>a.days-b.days)
+  $('cycleSummary').textContent=tenants.filter(t=>t.grace&&t.status==='active').length+' dalam masa tenggang · '+tenants.filter(t=>t.recurring&&t.expired&&t.status==='active').length+' akses dibatasi · '+pending.filter(b=>b.checkout?.state==='pending').length+' checkout menunggu'
   const active=tenants.filter(t=>t.recurring && !t.expired && t.status==='active')
   const metrics=[
     ['Masuk bulan ini',money(data.months.at(-1).revenue)],
@@ -565,6 +738,47 @@ async function loadBilling() {
   showPanel('billing')
 }
 
+function renderUpgrades(rows){
+  $('upgradeCount').textContent=rows.length+' menunggu keputusan'
+  const list=$('upgradeList')
+  list.replaceChildren(...rows.map(u=>{
+    const box=element('div','','upgradeItem')
+    const head=element('div','','bar')
+    const detailButton=element('button','Detail 360°')
+    detailButton.onclick=()=>run(detailButton,()=>openDetail({slug:u.slug}))
+    head.append(element('b',u.name+' · #'+u.id),detailButton)
+    const next=u.offer
+    box.append(head,element('p',u.slug+' · '+u.requester+' · '+stamp(u.created)),
+      element('h3',u.title+' → '+next.title),
+      element('p',money(u.price)+' → '+money(next.price)+' / bulan · '+(u.recurring?'Langganan bulanan':'Penagihan manual')),
+      element('p','Kuota baru · Jemaat '+(next.members??'tanpa batas')+' · Pengurus '+(next.users??'tanpa batas')))
+    const features=element('details','')
+    features.append(element('summary',next.features.length+' fitur paket tujuan'),element('p',next.features.join(' · ')))
+    box.append(features)
+    if(u.note)box.append(element('p','Catatan gereja · '+u.note))
+    if(rights.manage){
+      const response=element('input','')
+      response.placeholder='Tanggapan untuk gereja (opsional)'
+      response.setAttribute('aria-label',response.placeholder)
+      response.maxLength=400
+      const actions=element('div','','actions')
+      for(const [action,label] of [['rejected','Tolak'],['approved','Setujui upgrade']]){
+        const btn=element('button',label,action==='approved'?'primary':'')
+        btn.onclick=()=>run(btn,async()=>{
+          if(!confirm(action==='approved'?'Terapkan paket '+next.title+' untuk '+u.name+' sekarang? Aplikasi gereja akan dimulai ulang. Masa akses, metode penagihan, dan invoice yang telah terbit tetap berlaku.':'Tolak pengajuan '+u.name+'?'))return
+          await api('tenants/'+u.slug+'/upgrade',{id:u.id,action,response:response.value.trim()})
+          await loadBilling()
+          await updateInbox()
+        })
+        actions.append(btn)
+      }
+      box.append(response,actions)
+    }
+    return box
+  }))
+  if(!rows.length)list.append(element('p','Tidak ada pengajuan upgrade yang menunggu keputusan.'))
+}
+
 function renderBills() {
   const query=$('findBill').value.trim().toLowerCase()
   const status=$('billStatus').value
@@ -582,7 +796,7 @@ function renderBills() {
     row.append(title,element('b',money(b.amount)),element('span',billStates[b.state],b.state),view)
     list.append(row)
   }
-  if(!list.children.length) list.append(element('p',bills.length?'Tidak ditemukan invoice yang cocok.':'Invoice terbit otomatis mulai tujuh hari sebelum akses berakhir.'))
+  if(!list.children.length) list.append(element('p',bills.length?'Tidak ditemukan invoice yang cocok.':'Invoice terbit otomatis mulai H-'+policy.invoiceDays+' sebelum akses berakhir.'))
 }
 
 function renderSubscriptions() {
@@ -600,7 +814,7 @@ function renderSubscriptions() {
     button.hidden=!rights.billing
     button.disabled=!plan.price && !t.recurring
     button.onclick=()=>subscribe(t,plan)
-    const state=!t.recurring?'Manual':t.status!=='active'?'Nonaktif':t.expired?'Menunggu pembayaran':t.trial?'Uji coba hingga '+dateID(t.trial_end):'Berlangganan'
+    const state=!t.recurring?'Manual':t.status!=='active'?'Nonaktif':t.expired?'Akses dibatasi':t.grace?'Tenggang hingga '+dateID(t.grace_until):t.trial?'Uji coba hingga '+dateID(t.trial_end):'Berlangganan'
     row.append(title,element('span',state),button)
     list.append(row)
   }
@@ -640,15 +854,15 @@ function subscribe(t,plan) {
   $('printBill').hidden=true
   billBody.replaceChildren(element('h3',t.name),element('p',plan.title+' · '+money(plan.price)+' per bulan'))
   if(t.recurring) {
-    billBody.append(element('p','Invoice yang belum lunas dibatalkan. Pembayaran lama tetap tercatat dan tanggal akhir akses tidak berubah.'))
+    billBody.append(element('p','Invoice langganan yang belum lunas dibatalkan. Biaya API tetap terpisah. Pembayaran lama tetap tercatat dan tanggal akhir akses tidak berubah.'))
     return showBill('Hentikan perpanjangan','Hentikan',t.slug,()=>({action:'cancel'}))
   }
   const existing=t.until && !t.expired
-  const days=field('Uji coba (0–90 hari)','number')
+  const days=field('Uji coba (0–'+policy.maxTrial+' hari)','number')
   days.min=0
-  days.max=90
+  days.max=policy.maxTrial
   days.disabled=!!(existing||t.trial_end)
-  days.value=days.disabled?0:14
+  days.value=days.disabled?0:policy.trialDays
   const note=element('p','')
   days.oninput=()=>{
     note.textContent=existing?'Akses tetap berlaku hingga '+dateID(t.until)+'.':
@@ -656,24 +870,113 @@ function subscribe(t,plan) {
       'Tanpa uji coba, akses diblokir segera hingga pembayaran dicatat.'
   }
   days.oninput()
-  billBody.append(note,element('p','Invoice terbit mulai H-7. Tidak ada debit otomatis.'))
+  billBody.append(note,element('p','Invoice terbit mulai H-'+policy.invoiceDays+'. Tidak ada debit otomatis.'))
   showBill('Mulai langganan','Mulai langganan',t.slug,()=>({action:'start',days:days.valueAsNumber}))
 }
 
+function gatewayLabel(mode){
+  return mode==='local'?'Simulasi lokal':mode==='midtrans-sandbox'?'Midtrans Sandbox · Pemeriksaan otomatis setiap menit':'Gateway nonaktif'
+}
+function paymentControls(b){
+  const order=b.checkout
+  const mode=rights.provider
+  const controls=element('div','')
+  billBody.append(controls)
+  function button(label,action){
+    const btn=element('button',label)
+    btn.type='button'
+    btn.onclick=()=>run(btn,async()=>{
+      if(action==='simulate-paid'&&!confirm('Simulasi ini mencatat pendapatan lab dan memperpanjang akses satu bulan. Lanjutkan?'))return
+      if(detail.open && detail.dataset.edited && !confirm('Perubahan paket yang belum disimpan akan hilang. Lanjutkan?'))return
+      const result=await api('tenants/'+b.slug+'/payment',{action,id:b.id,order:order?.order})
+      billingDialog.close()
+      if(detail.open){
+        await refresh()
+        if(detail.open)await openDetail({slug:b.slug},'payments')
+      }else await loadBilling()
+      const updated=(await api('billing')).invoices.find(item=>item.id===b.id)
+      if(!updated)return
+      invoice(updated)
+      if(result.link && updated.checkout?.order===result.order && updated.checkout.state==='pending'){
+        const link=element('a','Buka Midtrans Sandbox ↗')
+        link.href=result.link
+        link.target='_blank'
+        link.rel='noopener noreferrer'
+        billBody.append(link)
+      }
+    })
+    controls.append(btn)
+  }
+  if(order?.state==='creating')return controls.append(element('p','Checkout sedang disiapkan.'))
+  if(order?.state==='pending'){
+    controls.append(element('p','Menunggu pembayaran · '+gatewayLabel(order.provider)))
+    if(order.checked)controls.append(element('p','Pemeriksaan terakhir '+stamp(order.checked)))
+    if(!rights.gateway)return
+    if(order.provider==='local'){
+      button('Simulasikan lunas','simulate-paid')
+      button('Simulasikan gagal','simulate-failed')
+    }else{
+      button('Ambil tautan Sandbox','checkout')
+      button('Cek status pembayaran','check')
+    }
+    return
+  }
+  if(order?.state==='failed')controls.append(element('p','Pembayaran sebelumnya gagal.'))
+  if(rights.gateway && mode!=='disabled')button(mode==='local'?'Mulai simulasi pembayaran':'Buat checkout Sandbox','checkout')
+}
 function invoice(b) {
   $('printBill').hidden=false
-  billBody.replaceChildren(element('h3','GEMAS · Simulasi lokal'),element('p',b.church+' · '+b.slug))
-  const facts=[['Status',billStates[b.state]],['Paket',b.package+' · 1 bulan'],['Terbit',dateID(b.issued)],['Jatuh tempo',dateID(b.due)],['Total',money(b.amount)]]
-  if(b.paid) facts.push(['Dicatat',new Date(b.paid).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB'],['Referensi',b.reference],['Periode',dateID(b.starts)+' – '+dateID(b.ends)])
+  billBody.replaceChildren(element('h3',policy.name+' · '+gatewayLabel(b.checkout?.provider||rights.provider)),element('p',b.church+' · '+b.slug))
+  const facts=[['Status',billStates[b.state]],['Paket',b.meter?b.package:b.package+' · 1 bulan'],['Terbit',dateID(b.issued)],['Jatuh tempo',dateID(b.due)],['Total',money(b.amount)]]
+  if(b.adjustment){
+    const a=b.adjustment
+    facts.splice(-1,0,['Harga awal',money(a.base)],['Diskon '+(a.voucher||''),money(a.discount)],['Pajak simulasi '+a.bps/100+'%',money(a.tax)])
+  }
+  if(b.refunded)facts.push(['Refund simulasi',money(b.refunded)],['Penerimaan bersih',money(b.amount-b.refunded)])
+  if(b.meter){
+    const m=b.meter
+    facts.splice(-1,0,['API sejak persetujuan',m.units+' panggilan'],['Kuota dasar',m.terms.included+' panggilan'],
+      ['Isi setiap blok',m.terms.block+' panggilan'],['Blok tambahan',m.packs+' × '+money(m.terms.pack)],
+      ['Kelebihan',m.blocks+' × '+money(m.terms.rate)],['Plafon',money(m.ceiling)])
+  }
+  if(b.paid) facts.push(['Dicatat',new Date(b.paid).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB'],['Referensi',b.reference],['Periode',b.meter?b.meter.month:dateID(b.starts)+' – '+dateID(b.ends)])
   for(const [label,value] of facts) {
     const line=element('div','','bar')
     line.append(element('span',label),element('strong',value))
     billBody.append(line)
   }
-  const payable=rights.billing && ['open','late'].includes(b.state) && tenants.some(t=>t.slug===b.slug && t.status==='active')
+  const tenant=tenants.find(t=>t.slug===b.slug)
+  if(!b.meter&&tenant?.grace_until&&['open','late'].includes(b.state))billBody.append(element('p','Batas masa tenggang · '+dateID(tenant.grace_until)))
+  const tools=element('div','','billingTools')
+  const pdf=element('a','Unduh PDF')
+  pdf.href='/api/billing/'+b.id+'/pdf'
+  pdf.download='INV-'+b.id+'.pdf'
+  tools.append(pdf)
+  if(b.state!=='void' && rights.billing){
+    const copy=element('button','Salin pesan WhatsApp')
+    copy.type='button'
+    copy.onclick=()=>run(copy,async()=>{
+      const note=b.paid?'Pembayaran diterima untuk periode '+(b.meter?b.meter.month:dateID(b.starts)+' – '+dateID(b.ends))+'.':'Jatuh tempo '+dateID(b.due)+'.'
+      await navigator.clipboard.writeText('[Simulasi] '+policy.name+' · '+b.church+' · INV-'+b.id+' · '+money(b.amount)+'. '+note)
+      copy.textContent='Pesan tersalin'
+    })
+    tools.append(copy)
+  }
+  const phases={issued:'Terbit',soon:'H−3',tomorrow:'H−1',due:'Jatuh tempo',grace:'Masa tenggang',blocked:'Akses dibatasi',paid:'Pembayaran diterima'}
+  const delivery={preview:'Pratinjau',queued:'Antrean',mailpit:'Mailpit',skipped:'Dilewati',failed:'Gagal'}
+  const history=element('details','')
+  history.append(element('summary','Riwayat pengingat dan transaksi'))
+  for(const m of b.messages||[])history.append(element('p',stamp(m.created)+' · '+phases[m.phase]+' · '+delivery[m.delivery]))
+  for(const a of b.attempts||[])history.append(element('p',stamp(a.created)+' · '+a.provider+' · '+a.state+' · '+money(a.amount)+' · '+a.order+(a.providerId?' · '+a.providerId:'')))
+  if(b.paid)history.append(element('p',b.checkout?.state==='paid'?'Pembayaran gateway cocok dengan invoice':'Pembayaran manual · '+b.reference))
+  if(history.childElementCount>1)tools.append(history)
+  billBody.append(tools)
+  const eligible=['open','late'].includes(b.state) && tenants.some(t=>t.slug===b.slug && t.status==='active')
+  if(eligible)paymentControls(b)
+  const payable=eligible && rights.billing && !['creating','pending'].includes(b.checkout?.state)
   let amount,reference
   if(payable) {
-    const note=element('p','Catat setelah dana diterima penuh. Akses diperpanjang satu bulan dari akhir akses saat ini atau mulai hari ini jika sudah kedaluwarsa.')
+    const note=element('p',b.meter?'Pelunasan API tidak mengubah masa akses.':'Catat setelah dana diterima penuh. Akses diperpanjang satu bulan dari akhir akses saat ini atau mulai hari ini jika sudah kedaluwarsa.')
     note.id='paymentNote'
     billBody.append(note)
     amount=field('Nominal diterima (Rp)','number')
@@ -721,7 +1024,7 @@ async function overview() {
   const issues=[
     ['Tagihan terlambat',unpaid.filter(b=>b.state==='late').length,'billingTab'],
     ['Akses kedaluwarsa',tenants.filter(t=>t.expired && t.status==='active').length,'homeTab'],
-    ['Aplikasi terputus',resource.rows.filter(t=>!t.online && t.status==='active').length,'resourcesTab'],
+    ['Aplikasi terputus',resource.rows.filter(t=>!t.online && !t.sleeping && t.status==='active').length,'resourcesTab'],
     ['Gereja aktif tanpa backup',resource.rows.filter(t=>t.status==='active' && !t.latest).length,'resourcesTab']
   ]
   $('issues').replaceChildren(...issues.map(([label,count,target],index)=>{
@@ -813,12 +1116,12 @@ function renderMachines(){
     return button
   }))
   for(const t of matches){
-    const filter={online:t.online,none:!t.latest&&t.status==='active',offline:!t.online&&t.status==='active'}
+    const filter={online:t.online,none:!t.latest&&t.status==='active',offline:!t.online&&!t.sleeping&&t.status==='active'}
     if(mode && !(filter[mode]||mode===t.level||t.issues.some(i=>i.area===mode)))continue
     const row=element('div','','healthRow')
     const head=element('div','','bar')
     const name=element('div','')
-    name.append(element('b',t.name),element('p',t.slug+' · '+(t.online?'Berjalan':t.status==='active'?'Terputus':labels[t.status])))
+    name.append(element('b',t.name),element('p',t.slug+' · '+(t.sleeping?'Istirahat':t.online?'Berjalan':t.status==='active'?'Terputus':labels[t.status])))
     head.append(name,element('span',healthNames[t.level],'health '+t.level))
     const metrics=element('div','','healthStats')
     const quota=k=>t.usage?t.usage[k]+' / '+(t.limits[k]??'∞'):'—'
@@ -869,13 +1172,14 @@ async function openVault(t) {
     if(saving) return
     saving=true
     $('closeVault').disabled=$('abortRestore').disabled=true
-    $('vaultStatus').textContent=action==='backup'?'Membuat backup…':'Memeriksa dan memulihkan data…'
+    $('vaultStatus').textContent=({backup:'Membuat backup…',drill:'Menguji salinan di database sementara…',verify:'Memeriksa integritas…',restore:'Memeriksa dan memulihkan data…'})[action]
     try {
       const result=await api(path+action,body)
       if(detail.open) renderTenant(t,await api('tenants/'+t.slug))
+      else if(!$('recovery').hidden)await recovery.load()
       else await loadResources()
       await openVault(t)
-      $('vaultStatus').textContent=result.safety?'Pemulihan selesai. Salinan pengaman '+result.safety.slice(0,8)+'. Gereja tetap nonaktif.':'Backup tersimpan.'
+      $('vaultStatus').textContent=result.verified?'Integritas terverifikasi.':result.drilled?'Simulasi berhasil. Database sementara telah dihapus.':result.safety?'Pemulihan selesai. Salinan pengaman '+result.safety.slice(0,8)+'. Gereja tetap nonaktif.':'Backup tersimpan.'
     } catch(error) {
       $('vaultStatus').textContent=''
       throw error
@@ -886,7 +1190,7 @@ async function openVault(t) {
   $('snapshots').replaceChildren(...list.map(s=>{
     const row=element('div','','row')
     const title=element('div',stamp(s.created))
-    title.append(element('p',(s.kind==='manual'?'Manual':'Pengaman')+' · '+size(s.bytes)+' · '+s.id.slice(0,8)))
+    title.append(element('p',(s.kind==='scheduled'?'Otomatis':s.kind==='manual'?'Manual':'Pengaman')+' · '+size(s.bytes)+' · '+s.id.slice(0,8)))
     const recover=element('button','Pulihkan')
     recover.hidden=!rights.restore
     recover.disabled=t.status!=='suspended'
@@ -903,13 +1207,28 @@ async function openVault(t) {
         run($('restoreNow'),()=>perform('restore',{id:s.id,confirm:$('confirmSlug').value}))
       }
     }
-    row.append(title,recover)
+    title.append(element('p',s.invalid?'Verifikasi gagal':s.verified?'Terverifikasi '+stamp(s.verified):'Belum diverifikasi'))
+    if(s.drilled)title.append(element('p','Simulasi berhasil '+stamp(s.drilled)))
+    const buttons=element('div','','drActions')
+    for(const [action,label] of [['verify','Verifikasi'],['drill','Simulasi']]){
+      if(action==='verify'?!rights.manage:!rights.restore)continue
+      const btn=element('button',label)
+      btn.onclick=()=>run(btn,()=>perform(action,{id:s.id}))
+      buttons.append(btn)
+    }
+    buttons.append(recover)
+    row.append(title,buttons)
     return row
   }))
   if(!list.length) $('snapshots').append(element('p','Belum ada backup Super Admin.'))
   if(!vault.open) vault.showModal()
 }
 
+onClick(['monAudit'],()=>{
+  $('auditQuery').value=''
+  $('auditOutcome').value='failed'
+  return loadAudit(false)
+})
 let cursor=''
 onClick(['auditTab','openAudit','refreshAudit'],()=>loadAudit(false))
 $('auditFilter').onsubmit=e=>{e.preventDefault();run(e.submitter,()=>loadAudit(false))}
@@ -955,8 +1274,8 @@ $('reveal').onclick=()=>{
   $('reveal').replaceChildren(icon(reveal?'EyeOff':'Eye'))
   $('reveal').setAttribute('aria-label',reveal?'Sembunyikan kata sandi':'Tampilkan kata sandi')
 }
-const noticeLabels={app:'Aplikasi',database:'Database',quota:'Kuota',billing:'Invoice',access:'Akses',trial:'Uji coba',backup:'Backup & pemulihan'}
-const noticeLinks={app:['profile','Detail gereja'],database:['profile','Detail gereja'],quota:['settings','Tinjau paket'],billing:['payments','Lihat invoice'],access:['payments','Tinjau akses'],trial:['payments','Tinjau uji coba'],backup:['copies','Kelola backup']}
+const noticeLabels={upgrade:'Pengajuan upgrade',app:'Aplikasi',database:'Database',quota:'Kuota',billing:'Invoice',access:'Akses',trial:'Uji coba',backup:'Backup & pemulihan'}
+const noticeLinks={upgrade:['queue','Tinjau pengajuan'],app:['profile','Detail gereja'],database:['profile','Detail gereja'],quota:['settings','Tinjau paket'],billing:['payments','Lihat invoice'],access:['payments','Tinjau akses'],trial:['payments','Tinjau uji coba'],backup:['copies','Kelola backup']}
 let inbox=[],noticeRequest,noticePage=0
 for(const [area,title] of Object.entries(noticeLabels)) $('noticeArea').add(new Option(title,area))
 function clearInbox(){
@@ -1016,7 +1335,11 @@ function renderInbox(){
     const actions=element('div','','noticeActions')
     const [view,label]=noticeLinks[n.category]
     const target=element('button',label)
-    target.onclick=()=>run(target,()=>openDetail({slug:n.slug},view))
+    target.onclick=()=>run(target,async()=>{
+      if(view!=='queue')return openDetail({slug:n.slug},view)
+      await loadBilling()
+      $('upgradeQueue').scrollIntoView({block:'center'})
+    })
     actions.append(target)
     if(!n.resolved){
       const read=element('button',n.seen?'Tandai belum dibaca':'Tandai dibaca')
@@ -1067,10 +1390,10 @@ function findResults(){
     box.append(entry)
   }
   for(const target of document.querySelectorAll('#sidebar nav button')){
-    if(target.textContent.toLowerCase().includes(q)) add(target.textContent,'Menu',target.dataset.icon,()=>target.click())
+    if(!target.hidden && target.textContent.toLowerCase().includes(q)) add(target.textContent,'Menu',target.dataset.icon,()=>target.click())
   }
   for(const t of tenants.filter(t=>(t.name+' '+t.slug).toLowerCase().includes(q)).slice(0,12)){
-    add(t.name,t.slug+'.localhost:3195','Church',()=>run(null,()=>openDetail(t)))
+    add(t.name,t.slug+tenantSuffix,'Church',()=>run(null,()=>openDetail(t)))
   }
   if(!box.children.length) box.append(element('p','Tidak ada hasil. Coba nama atau subdomain lain.'))
 }
@@ -1093,3 +1416,34 @@ for(const [id,offset] of [['prevPage',-1],['nextPage',1]]) {
 }
 
 setupSecurity({api,element,run,showPanel})
+
+setupAnalytics({api,element,run,showPanel,money,dateID})
+
+const resetGovernance=setupGovernance({api,element,run,showPanel,stamp})
+const resetPam=setupPam({api,element,showPanel,stamp})
+const resetTrust=setupTrust({api,element,showPanel,stamp})
+const resetSOC=setupSOC({api,element,showPanel,stamp})
+const resetIntegrations=setupIntegrations({api,showPanel,element,stamp})
+const resetWorkflows=setupWorkflows({api,showPanel,element,stamp})
+const resetCopilot=setupCopilot({api,showPanel,element})
+const resetExecutive=setupExecutive({api,showPanel,element,money,stamp})
+const resetPartners=setupPartners({api,showPanel})
+const resetGrowth=setupGrowth({api,element,showPanel,money})
+const resetCrm=setupCrm({api,element,showPanel,money,openDetail,run,convertLead})
+const resetSuccess=setupSuccess({api,element,showPanel,money,openDetail,run})
+const resetPlanning=setupPlanning({api,element,showPanel,money})
+const financePanel=setupFinance({api,element,showPanel,money,stamp,invoice})
+const meter=setupMeter({api,element,showPanel,money,invoice})
+const quotas=setupQuotas({api,element,showPanel,stamp,edit:async id=>{
+  await refresh()
+  const plan=plans.find(p=>p.id===id)
+  if(plan)editPlan(plan,tenants.filter(t=>t.plan===id).length)
+}})
+const workerPanel=setupWorkers({api,element,showPanel,stamp,size})
+const releases=setupReleases({api,element,showPanel,stamp})
+const monitoring=setupMonitor({api,element,showPanel,stamp,size,pair})
+const recovery=setupRecovery({api,element,run,showPanel,stamp,size,rights,openVault})
+const resetSupport=setupSupport({api,element,run,showPanel,stamp})
+const resetMessages=setupMessages({api,element,run,showPanel,stamp,refresh,targets:()=>tenants.filter(t=>t.status==='active'&&!t.expired).map(t=>({...t,title:plans.find(p=>p.id===t.plan)?.title||t.plan}))})
+const resetConfig=setupConfig({api,run,showPanel,stamp})
+api('identity').then(identity).catch(()=>{})

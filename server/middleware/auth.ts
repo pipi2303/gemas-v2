@@ -1,3 +1,4 @@
+import {checkStaffSession} from '../lib/sessionTrust.js';
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken, JWTPayload } from '../lib/jwt.js';
 import { isBlacklisted } from '../lib/tokenBlacklist.js';
@@ -39,7 +40,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
     // tidak perlu logout/login ulang. requireAuth() tidak pernah dipasang di
     // authRoutes (login/logout/change-password/me menangani token-nya
     // sendiri secara manual), jadi tidak ada endpoint auth yang ikut terblokir.
-    let currentUser = await getOne<{ mustChangePassword?: boolean; isActive?: boolean }>('users', req.user.userId);
+    let currentUser = await getOne<{ role?:string;username?:string;mustChangePassword?: boolean; isActive?: boolean }>('users', req.user.userId);
     // Bug fix (regresi dari fix H-1 di atas, ditemukan lewat kegagalan CI
     // 2026-09-15): seluruh test suite (server/test/helpers.ts, tokenFor()/
     // authHeader()) sejak awal HANYA menandatangani JWT untuk userId
@@ -71,10 +72,12 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
       res.status(401).json({ error: 'Akun tidak ditemukan atau sudah dinonaktifkan' });
       return;
     }
+    if(!checkStaffSession(req,res,req.user,currentUser))return;
     if (currentUser.mustChangePassword) {
       res.status(403).json({ error: 'Anda wajib mengganti password sebelum melanjutkan', code: 'MUST_CHANGE_PASSWORD' });
       return;
     }
+    if (process.env.GEMAS_LAB_SOCKET) res.setHeader('X-Gemas-Staff-Verified','1');
     next();
   } catch {
     res.status(401).json({ error: 'Token invalid atau kedaluwarsa' });

@@ -148,7 +148,7 @@ function ChangePasswordModal({ onClose, forced = false, onSuccess }: { onClose: 
           {!forced && (
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border font-medium text-gray-600 hover:bg-gray-50 text-sm" style={{ borderColor: '#e2e8f0' }}>Batal</button>
           )}
-          <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90 disabled:opacity-60" style={{ background: '#0d1a2d' }}>
+          <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-90 disabled:opacity-60" style={{ background: 'var(--church-color, #0d1a2d)' }}>
             {saving ? 'Menyimpan...' : 'Simpan'}
           </button>
         </div>
@@ -163,7 +163,7 @@ function ProfileDropdown({ user, onLogout, onClose }: { user: any; onLogout: () 
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl shadow-xl bg-white border z-50 overflow-hidden" style={{ borderColor: '#e2d8c4' }}>
-        <div className="px-4 py-4 flex items-center gap-3" style={{ background: '#0d1a2d' }}>
+        <div className="px-4 py-4 flex items-center gap-3" style={{ background: 'var(--church-color, #0d1a2d)' }}>
           <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-base flex-shrink-0 bg-amber-500/20 text-amber-300 border border-amber-400/30">
             {user?.name?.charAt(0) || 'U'}
           </div>
@@ -375,6 +375,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
       label: 'Admin Sistem',
       icon: Shield,
       items: [
+        { id: 'self-service', label: 'Paket & Tagihan', page: 'self-service', icon: Receipt },
         { id: 'master-data', label: 'Master Data',            page: 'master-data', icon: Layers },
         { id: 'users',       label: 'List User',              page: 'users',       icon: UserCog },
         { id: 'roles',       label: 'Manajemen Hak Akses',    page: 'roles',       icon: ShieldCheck },
@@ -430,7 +431,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
       <header
         className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 lg:px-6 h-16 shadow-md transition-all"
         style={{
-          background: '#0d1a2d',
+          background: 'var(--church-color, #0d1a2d)',
           borderBottom: '1px solid rgba(255,255,255,0.08)',
         }}
       >
@@ -442,18 +443,18 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
           >
             <div className="w-9 h-9 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
               <img
-                src="/logo-gemas-outline.png"
-                alt="Logo GEMAS"
+                src={appConfig.church.logoUrl === '/api/lab-logo' ? appConfig.church.logoUrl : '/logo-gemas-outline.png'}
+                alt={appConfig.church.brandName || 'Logo GEMAS'}
                 className="w-full h-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.35)]"
               />
             </div>
 
             <div className="flex flex-col">
               <span className="font-serif-church text-white font-bold tracking-wider text-sm lg:text-[15px] leading-tight group-hover:text-amber-200 transition-colors">
-                G E M A S
+                {appConfig.church.brandName || 'G E M A S'}
               </span>
               <span className="text-[10.5px] font-medium tracking-wide" style={{ color: '#dfb774' }}>
-                Gereja Manajemen Sistem
+                {appConfig.church.brandName ? 'Pengurus' : 'Gereja Manajemen Sistem'}
               </span>
             </div>
           </div>
@@ -528,7 +529,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
           className="fixed left-0 top-16 bottom-0 flex flex-col transition-all duration-300 z-40 shadow-xl"
           style={{
             width: sidebarWidth,
-            background: '#0d1a2d',
+            background: 'var(--church-color, #0d1a2d)',
             borderRight: '1px solid rgba(255,255,255,0.08)',
           }}
         >
@@ -603,7 +604,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             {/* Menu Sections with Filtered Items & Categories */}
             {menuSections.map(section => {
               // Filter items by permission
-              const visibleItems = section.items.filter(item => can(item.page, 'view'));
+              const visibleItems = section.items.filter(item => item.page === 'self-service' ? currentUser?.role === 'Admin' && !!appConfig.plan : can(item.page, 'view'));
 
               if (visibleItems.length === 0) return null;
 
@@ -741,7 +742,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             <div
               className="px-3 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-xs font-semibold text-white border animate-in fade-in zoom-in-95 duration-150"
               style={{
-                background: '#0d1a2d',
+                background: 'var(--church-color, #0d1a2d)',
                 borderColor: 'rgba(212,175,55,0.4)',
                 boxShadow: '0 6px 18px rgba(0,0,0,0.5)',
               }}
@@ -781,7 +782,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
                 onClick={() => onNavigate('dashboard')}
                 className="hover:text-amber-800 transition-colors font-medium"
               >
-                GEMAS
+                {appConfig.church.brandName || 'GEMAS'}
               </button>
               <BreadcrumbArrow className="w-3 h-3 text-gray-400" />
               <span className="text-gray-600 font-medium">{currentMeta.category}</span>
@@ -799,7 +800,7 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
             className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t mt-auto"
             style={{ borderColor: '#e2d8c4', background: '#faf7f0' }}
           >
-            <p>© {new Date().getFullYear()} {churchName || defaultChurchName()} — Gereja Manajemen Sistem (GEMAS)</p>
+            <p>© {new Date().getFullYear()} {churchName || defaultChurchName()} — {appConfig.church.brandName || 'Gereja Manajemen Sistem (GEMAS)'}</p>
           </footer>
         </main>
       </div>

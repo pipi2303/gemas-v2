@@ -19,7 +19,12 @@ TSC="${TSC:-npx --yes --package=typescript@5.9.3 tsc}"
 OUT="$(mktemp)"
 trap 'rm -f "$OUT"' EXIT
 
-$TSC -p tsconfig.json --noEmit > "$OUT" 2>&1 || true
+if ! $TSC -p tsconfig.json --noEmit > "$OUT" 2>&1; then
+    if ! grep -Eq '^(src|server)/.*: error TS[0-9]+' "$OUT"; then
+        cat "$OUT" >&2
+        exit 1
+    fi
+fi
 
 python3 - "$OUT" "$BASELINE" "${1:-}" << 'PY'
 import re, sys, collections

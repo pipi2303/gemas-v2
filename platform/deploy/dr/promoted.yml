@@ -1,0 +1,5 @@
+services:
+  db:
+    volumes: [standby:/var/lib/postgresql/data]
+  standby:
+    profiles: [fenced]

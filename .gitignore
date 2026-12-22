@@ -22,3 +22,8 @@ aset_migration_data.json
 .claude/
 
 .gemas-local/
+build-server/
+
+.gemas-saas/
+
+.gemas-recovery/

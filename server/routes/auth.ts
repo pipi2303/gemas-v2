@@ -1,3 +1,5 @@
+import {sessionClaims,checkStaffSession} from '../lib/sessionTrust.js';
+import {staffEmail} from '../lib/staffEmail.js';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
@@ -5,7 +7,7 @@ import { getAll, upsert } from '../lib/db.js';
 import { signToken, verifyToken } from '../lib/jwt.js';
 import { logger } from '../lib/logger.js';
 import { hashPassword, verifyPassword } from '../lib/passwordUtils.js';
-import { blacklistToken } from '../lib/tokenBlacklist.js';
+import { blacklistToken, isBlacklisted } from '../lib/tokenBlacklist.js';
 
 const COOKIE_NAME = 'gemas_token';
 const COOKIE_MAX_AGE = 8 * 60 * 60 * 1000;
@@ -46,7 +48,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     const cleanUsername = username.trim().toLowerCase();
     const user = users.find((u: any) => u.username?.toLowerCase() === cleanUsername && u.isActive !== false);
 
-    if (!user) { res.status(401).json({ error: 'Username atau password salah' }); return; }
+    if (!user || (process.env.GEMAS_LAB_SOCKET && req.get('x-gemas-sso-required')==='1' && user.role!=='Admin')) { res.status(401).json({ error: 'Username atau password salah' }); return; }
 
     const { valid, needsUpgrade } = await verifyPassword(password, user.password);
 
@@ -54,10 +56,21 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
     // Auto-upgrade plaintext ke bcrypt
     if (needsUpgrade) {
-      await upsert('users', user.id, { ...user, password: await hashPassword(password) });
+      user.password=await hashPassword(password);
+      await upsert('users',user.id,user);
     }
 
+    if(await staffEmail(res,user))issueSession(req,res,user,'password');
+  } catch (err) {
+    logger.error('Login error', { message: String(err) });
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+function issueSession(req:Request,res:Response,user:any,method:string){
+    if(process.env.GEMAS_LAB_SOCKET)res.set('X-Gemas-Session-Issued','1');
     const token = signToken({
+      ...sessionClaims(req,method),
       userId: user.id, username: user.username,
       role: user.role, name: user.name || user.fullName || user.username,
     });
@@ -66,18 +79,35 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     const { password: _pw, ...safeUser } = user;
     logger.info('User logged in', { username: user.username, role: user.role });
     res.json({ token, user: safeUser });
-  } catch (err) {
-    logger.error('Login error', { message: String(err) });
-    res.status(500).json({ error: 'Server error' });
+}
+
+router.post('/sso/finish',loginLimiter,async(req:Request,res:Response)=>{
+  const encoded=req.get('x-gemas-sso-user');
+  if(!process.env.GEMAS_LAB_SOCKET || !encoded){
+    res.status(401).json({error:'Tiket SSO tidak berlaku.'});return;
   }
+  const id=Buffer.from(encoded,'base64url').toString();
+  const user=(await getAll<any>('users')).find(u=>u.id===id&&u.isActive!==false);
+  if(!user||user.mustChangePassword){
+    res.status(403).json({error:'Hubungi admin untuk mengaktifkan akun atau menyelesaikan penggantian kata sandi.'});return;
+  }
+  res.set('Cache-Control','no-store');
+  if(await staffEmail(res,user))issueSession(req,res,user,'sso');
 });
 
-router.post('/logout', (req: Request, res: Response) => {
+router.post('/email-otp',(_req,res)=>{
+  res.status(410).json({error:'OTP email tenant tidak digunakan. Silakan masuk kembali.'});
+});
+
+router.post('/logout', async (req: Request, res: Response) => {
   const token = req.cookies?.gemas_token || req.headers.authorization?.slice(7);
   if (token) {
     try {
       const payload = verifyToken(token);
-      if (payload.jti) blacklistToken(payload.jti);
+      if (payload.jti) {
+        try { await blacklistToken(payload.jti); }
+        catch { res.status(503).json({error:'Pencabutan sesi gagal. Coba lagi.'}); return; }
+      }
     } catch { /* token already invalid, ignore */ }
   }
   res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
@@ -109,9 +139,11 @@ router.put('/change-password', async (req: Request, res: Response) => {
 
   try {
     const payload = verifyToken(token);
+    if(payload.jti && isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
     const users = await getAll<any>('users');
     const user = users.find((u: any) => u.id === payload.userId && u.isActive !== false);
     if (!user) { res.status(401).json({ error: 'User tidak ditemukan' }); return; }
+    if(!checkStaffSession(req,res,payload,user))return;
 
     // PENTING: 400, BUKAN 401 -- apiClient.ts men-treat semua respons 401 sebagai
     // sesi berakhir dan otomatis clearToken()/logout paksa (lihat request() di
@@ -138,9 +170,11 @@ router.get('/me', async (req: Request, res: Response) => {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return; }
   try {
     const payload = verifyToken(token);
+    if(payload.jti && isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
     const users = await getAll<any>('users');
     const user = users.find((u: any) => u.id === payload.userId && u.isActive !== false);
     if (!user) { res.status(401).json({ error: 'User tidak ditemukan' }); return; }
+    if(!checkStaffSession(req,res,payload,user))return;
     const { password: _pw, ...safeUser } = user;
     res.json({ user: safeUser });
   } catch {

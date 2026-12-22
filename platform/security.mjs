@@ -1,12 +1,20 @@
-import {randomBytes,randomUUID,createHash,createCipheriv,createDecipheriv} from 'node:crypto'
+import {pamSchema,pamAction,pamReport} from './pam.mjs'
+import {stepUp,changeTrust,trustReport} from './trust.mjs'
+import {socReport,changeSOC,startSOC} from './soc.mjs'
+import {transaction} from './billing.mjs'
+import {labConfig} from './readiness.mjs'
+import {emailService,address,ownerMail,sealOwnerGmail,deliver,smtpReady} from './email-mfa.mjs'
+import {deployed} from './deploy/runtime.mjs'
+import {absolute as ttl,deadline,touch,remember} from './session-policy.mjs'
+import {randomBytes,randomUUID,createHash,createDecipheriv} from 'node:crypto'
 import {Secret,TOTP} from 'otpauth'
 import bcrypt from 'bcryptjs'
 import rateLimit from 'express-rate-limit'
 import {z} from 'zod'
 import {record} from './operations.mjs'
 
-const ttl=7200000
-const cookie={httpOnly:true,sameSite:'strict',path:'/api'}
+const cookieKey=req=>digest(typeof req.cookies.lab==='string'?req.cookies.lab:'')
+const cookie={secure:deployed,httpOnly:true,sameSite:'strict',path:'/api'}
 const role=z.enum(['admin','finance','viewer'])
 const user=z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_.-]{2,31}$/)
 const password=z.string().min(12).refine(v=>Buffer.byteLength(v)<=72)
@@ -21,15 +29,17 @@ function step(secret,token){
   return delta===null?null:Math.floor(timestamp/30000)+delta
 }
 export async function installSecurity(app,pool,bootstrap,key){
+  const ownerEmail=z.string().trim().email().max(160).optional().parse((deployed?process.env:labConfig()).GEMAS_OWNER_EMAIL||undefined)
+  const email=emailService(pool,key)
   const sessions=new Map()
-  const prune=()=>{for(const [id,s] of sessions)if(s.expires<=Date.now())sessions.delete(id)}
+  const prune=()=>{for(const [id,s] of sessions)if(deadline(s)<=Date.now())sessions.delete(id)}
   setInterval(prune,60000).unref()
   const revoke=(name,except)=>{for(const [id,s] of sessions)if(s.user===name && s!==except)sessions.delete(id)}
-  function seal(name,secret){
-    const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
-    cipher.setAAD(Buffer.from(name))
-    const data=Buffer.concat([cipher.update(secret),cipher.final()])
-    return Buffer.concat([iv,cipher.getAuthTag(),data])
+  const gmailOwner=!deployed&&/@gmail[.]com$/i.test(ownerEmail||'')
+  function gmailService(blob){
+    if(!gmailOwner)throw Object.assign(Error('Konfigurasi Gmail Owner tidak tersedia.'),{billing:true})
+    const pass=open('owner-gmail:'+ownerEmail,blob)
+    return emailService(pool,key,ownerMail(ownerEmail,pass))
   }
   function open(name,bytes){
     const cipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12))
@@ -41,6 +51,8 @@ export async function installSecurity(app,pool,bootstrap,key){
     username text PRIMARY KEY,role text NOT NULL,hash text NOT NULL,enabled boolean NOT NULL DEFAULT true,
     secret bytea, last_step bigint, recovery text,version integer NOT NULL DEFAULT 1,
     CHECK((username='owner' AND role='owner' AND enabled) OR (username<>'owner' AND role IN ('admin','finance','viewer'))));
+    ALTER TABLE platform_accounts ADD COLUMN IF NOT EXISTS otp_email text;
+    ALTER TABLE platform_accounts ADD COLUMN IF NOT EXISTS owner_smtp bytea;
     CREATE TABLE IF NOT EXISTS notification_reads(
       account text REFERENCES platform_accounts(username) ON DELETE CASCADE,
       notice bigint REFERENCES notifications(id) ON DELETE CASCADE,seen timestamptz DEFAULT now(),PRIMARY KEY(account,notice))`)
@@ -49,6 +61,13 @@ export async function installSecurity(app,pool,bootstrap,key){
     await pool.query("INSERT INTO notification_reads SELECT 'owner',id,seen FROM notifications WHERE seen IS NOT NULL ON CONFLICT DO NOTHING")
   }
   const account=async name=>(await pool.query('SELECT * FROM platform_accounts WHERE username=$1',[name])).rows[0]
+  const mailReady=u=>!!(u?.otp_email&&u.enabled&&(deployed?smtpReady():u.owner_smtp&&gmailOwner&&u.otp_email===ownerEmail))
+  startSOC(pool,async incident=>{
+    const u=await account('owner')
+    if(!mailReady(u))throw Error('SMTP')
+    const send=deployed?deliver:ownerMail(ownerEmail,open('owner-gmail:'+ownerEmail,u.owner_smtp))
+    await send(u.otp_email,null,incident)
+  })
   const audit=(s,action,ok=true)=>record('Platform',action,ok?'success':'failed',s.user)
   app.post('/api/login',limiter(),async(req,res)=>{
     const input=z.object({username:user.default('owner'),password:z.string().max(72),code:z.string().trim().max(32).default('')}).safeParse(req.body)
@@ -61,8 +80,14 @@ export async function installSecurity(app,pool,bootstrap,key){
     const match=await bcrypt.compare(input.success?input.data.password:'',hash)
     if(!match||!u?.enabled||Buffer.byteLength(input.data.password)>72)return deny()
     let recovered=false
-    if(u.secret){
+    if(u.role==='owner'&&u.otp_email){
+      const id='platform:'+u.username
+      const context=[u.version,req.ip,req.get('user-agent')||'']
+      if(!req.body.challenge)return res.json(await (u.owner_smtp?gmailService(u.owner_smtp):email).begin(id,u.otp_email,context))
+      if(!await email.verify(id,u.otp_email,context,req.body.challenge,input.data.code))return fail(res,'Kode email salah, sudah digunakan atau kedaluwarsa.',409)
+    }else if(u.secret){
       const {code}=input.data
+      if(!code)return res.json({legacy:true})
       const counter=step(open(u.username,u.secret),code)
       const result=counter!==null
         ? await pool.query('UPDATE platform_accounts SET last_step=$2 WHERE username=$1 AND version=$3 AND (last_step IS NULL OR last_step<$2)',[u.username,counter,u.version])
@@ -72,32 +97,67 @@ export async function installSecurity(app,pool,bootstrap,key){
       if(recovered)await record('Platform','Kode pemulihan digunakan','success',u.username)
     }
     const token=randomBytes(32).toString('hex'),now=Date.now()
-    const s={id:randomUUID(),recovered,user:u.username,role:u.role,version:u.version,created:now,expires:now+ttl,agent:(req.get('user-agent')||'').slice(0,140)}
+    const s={id:randomUUID(),recovered,user:u.username,role:u.role,version:u.version,created:now,lastActive:now,expires:now+ttl,agent:(req.get('user-agent')||'').slice(0,140)}
     await audit(s,'Login')
-    sessions.delete(req.cookies.lab)
-    sessions.set(token,s)
+    sessions.delete(cookieKey(req))
+    prune()
+    remember(sessions,digest(token),s)
     res.cookie('lab',token,{...cookie,maxAge:ttl}).sendStatus(204)
   })
   app.use('/api',async(req,res,next)=>{
-    const s=sessions.get(req.cookies.lab)
-    if(!s||s.expires<=Date.now())return res.sendStatus(401)
+    const s=sessions.get(cookieKey(req))
+    if(!touch(s,req.path,Date.now())){
+      sessions.delete(cookieKey(req))
+      return res.clearCookie('lab',cookie).sendStatus(401)
+    }
     const u=await account(s.user)
-    if(!u?.enabled || u.version!==s.version)return res.sendStatus(401)
+    if(!u?.enabled || u.version!==s.version || sessions.get(cookieKey(req))!==s)return res.sendStatus(401)
     req.staff=s
     req.account=u
     next()
   })
+  await pool.query(pamSchema)
+  app.use('/api',stepUp(u=>u.owner_smtp?gmailService(u.owner_smtp):email,audit))
+  const pamSession=(id,user)=>[...sessions.values()].some(x=>x.id===id&&x.user===user&&deadline(x)>Date.now())
+  app.get('/api/pam',async(req,res)=>{
+    if(!['admin','owner'].includes(req.staff.role))return res.sendStatus(403)
+    res.json(await pamReport(pool,req.staff,pamSession))
+  })
+  app.post('/api/pam',limiter(),async(req,res)=>{
+    const s=req.staff
+    if(req.body?.action==='approve'&&(!req.account.otp_email||!req.stepVerified))return fail(res,'Aktifkan MFA email Owner untuk menyetujui akses.',403)
+    res.json(await transaction(pool,db=>{
+      if(!pamSession(s.id,s.user))throw Object.assign(Error('Sesi berakhir.'),{billing:true})
+      return pamAction(db,s,req.body,pamSession)
+    }))
+  })
+  app.get('/api/trust',async(req,res)=>{
+    if(req.staff.role!=='owner')return res.sendStatus(403)
+    res.json(await trustReport(pool))
+  })
+  app.post('/api/trust',limiter(),async(req,res)=>{
+    if(req.staff.role!=='owner')return res.sendStatus(403)
+    res.json(await transaction(pool,db=>changeTrust(db,req.body,req.staff.user)))
+  })
+  app.get('/api/soc',async(req,res)=>{
+    if(req.staff.role!=='owner')return res.sendStatus(403)
+    res.json(await socReport(pool,req.ip,mailReady(req.account)))
+  })
+  app.post('/api/soc',limiter(),async(req,res)=>{
+    if(req.staff.role!=='owner')return res.sendStatus(403)
+    res.json(await transaction(pool,db=>changeSOC(db,req.body,req.ip,req.staff.user,mailReady(req.account))))
+  })
   app.post('/api/logout',async(req,res)=>{
-    sessions.delete(req.cookies.lab)
+    sessions.delete(cookieKey(req))
     await audit(req.staff,'Logout')
     res.clearCookie('lab',cookie).sendStatus(204)
   })
   app.get('/api/security',async(req,res)=>{
     prune()
     const s=req.staff,owner=s.role==='owner'
-    const accounts=owner?(await pool.query('SELECT username,role,enabled,secret IS NOT NULL AS mfa FROM platform_accounts ORDER BY username')).rows:[]
-    const active=[...sessions.values()].filter(v=>owner||v.user===s.user).map(({id,user,created,expires,agent})=>({id,user,created,expires,agent,current:id===s.id}))
-    res.json({username:s.user,role:s.role,mfa:!!req.account.secret,recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
+    const accounts=owner?(await pool.query("SELECT username,role,enabled,(secret IS NOT NULL OR (role='owner' AND otp_email IS NOT NULL)) AS mfa FROM platform_accounts ORDER BY username")).rows:[]
+    const active=[...sessions.values()].filter(v=>owner||v.user===s.user).map(v=>({id:v.id,user:v.user,created:v.created,expires:deadline(v),agent:v.agent,current:v.id===s.id}))
+    res.json({ownerEmail:owner?ownerEmail:undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
   })
   app.post('/api/security',limiter(),async(req,res)=>{
     const s=req.staff,u=req.account
@@ -107,12 +167,13 @@ export async function installSecurity(app,pool,bootstrap,key){
       z.object({action:z.literal('edit'),username:user,role,enabled:z.boolean()}),
       z.object({action:z.literal('revoke'),id:z.string().uuid()}),
       z.object({action:z.literal('password'),password}),
-      z.object({action:z.literal('setup')}),z.object({action:z.literal('enable'),code:z.string().trim().length(6)}),
+      z.object({action:z.literal('setup'),email:address.optional(),gmail:z.string().max(32).optional()}),z.object({action:z.literal('enable'),code:z.string().trim().length(6)}),
       z.object({action:z.literal('disable'),code:z.string().trim().max(32).default('')})
     ]).safeParse(req.body)
     if(!parsed.success)return bad('Periksa isian, panjang kata sandi dan nama pengguna.')
     const v=parsed.data
     if(['create','edit'].includes(v.action)&&(s.role!=='owner'||v.username==='owner'))return bad('Hanya pemilik dapat mengatur akun tambahan.',403)
+    if(['setup','enable'].includes(v.action)&&s.role!=='owner')return bad('OTP email hanya untuk Super Admin.',403)
     if(v.action==='revoke'){
       const found=[...sessions].find(([,x])=>x.id===v.id)
       if(!found||found[1]===s||s.role!=='owner'&&found[1].user!==s.user)return bad('Sesi tidak dapat dicabut.',403)
@@ -124,7 +185,7 @@ export async function installSecurity(app,pool,bootstrap,key){
       const current=req.body.current
       if(typeof current!=='string'||Buffer.byteLength(current)>72||!await bcrypt.compare(current,u.hash))return bad('Kata sandi saat ini salah.',403)
     }
-    if(sessions.get(req.cookies.lab)!==s)return res.sendStatus(401)
+    if(sessions.get(cookieKey(req))!==s)return res.sendStatus(401)
     if(v.action==='create'){
       const result=await pool.query('INSERT INTO platform_accounts(username,role,hash) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[v.username,v.role,await bcrypt.hash(v.password,12)])
       if(!result.rowCount)return bad('Nama pengguna telah digunakan.',409)
@@ -135,22 +196,27 @@ export async function installSecurity(app,pool,bootstrap,key){
       revoke(v.username)
       await audit(s,'Ubah akun '+v.username+' · '+v.role+(v.enabled?' aktif':' nonaktif'))
     }else if(v.action==='setup'){
-      if(u.secret)return bad('2FA sudah aktif.')
-      s.pending={secret:new Secret({size:20}).base32,until:Date.now()+300000}
-      await audit(s,'Mulai pengaturan 2FA')
-      return res.json({secret:s.pending.secret})
+      if(u.secret)return bad('Nonaktifkan autentikator lama terlebih dahulu.')
+      const setupGmail=s.user==='owner'&&gmailOwner&&!u.otp_email
+      if(setupGmail&&(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||!v.gmail))return bad('Gunakan Sandi Aplikasi Google dari perangkat lokal.')
+      const blob=setupGmail?sealOwnerGmail(key,ownerEmail,v.gmail.replaceAll(' ','')):null
+      const target=u.otp_email||(setupGmail?ownerEmail:v.email)
+      if(!target)return bad('Masukkan alamat email.')
+      const transport=blob||u.owner_smtp
+      const data=await (transport?gmailService(transport):email).begin('enroll:'+s.user,target,[s.id,u.version])
+      s.pending={target,challenge:data.challenge,blob}
+      await audit(s,'Mulai verifikasi email')
+      return res.json({masked:data.masked})
     }else{
-      let result,recovery
+      let result
       if(v.action==='password'){
         if(s.recovered)return bad('Nonaktifkan dan pasang kembali 2FA sebelum mengganti kata sandi.')
         result=await pool.query('UPDATE platform_accounts SET hash=$3,version=version+1 WHERE username=$1 AND version=$2',[s.user,u.version,await bcrypt.hash(v.password,12)])
       }else if(v.action==='enable'){
         const pending=s.pending
-        if(u.secret||!pending||pending.until<=Date.now())return bad('Mulai ulang pengaturan 2FA.')
-        const counter=step(pending.secret,v.code)
-        if(counter===null)return bad('Kode autentikator salah atau kedaluwarsa.')
-        recovery=randomBytes(12).toString('hex')
-        result=await pool.query('UPDATE platform_accounts SET secret=$3,recovery=$4,last_step=$5,version=version+1 WHERE username=$1 AND version=$2',[s.user,u.version,seal(s.user,pending.secret),digest(recovery),counter])
+        if(u.secret||!pending||!await email.verify('enroll:'+s.user,pending.target,[s.id,u.version],pending.challenge,v.code))
+          return bad('Kode email salah atau kedaluwarsa.')
+        result=await pool.query('UPDATE platform_accounts SET otp_email=$3,owner_smtp=$4,version=version+1 WHERE username=$1 AND version=$2',[s.user,u.version,u.otp_email?null:pending.target,pending.blob])
       }else{
         if(!u.secret)return bad('2FA belum aktif.')
         const counter=step(open(s.user,u.secret),v.code)
@@ -162,18 +228,18 @@ export async function installSecurity(app,pool,bootstrap,key){
       delete s.pending
       delete s.recovered
       revoke(s.user,s)
-      await audit(s,{password:'Ganti kata sandi',enable:'Aktifkan 2FA',disable:'Nonaktifkan 2FA'}[v.action])
-      if(recovery)return res.json({recovery})
+      await audit(s,{password:'Ganti kata sandi',enable:u.otp_email?'Nonaktifkan MFA email':'Aktifkan MFA email',disable:'Nonaktifkan 2FA'}[v.action])
+
     }
     res.sendStatus(204)
   })
   app.use('/api',async(req,res,next)=>{
     const s=req.staff
     if(req.method==='GET'||req.method==='HEAD'||req.path==='/notifications/read')return next()
-    const payment=/^\/tenants\/[a-z0-9-]+\/billing$/.test(req.path)
-    const adminAction=/^\/(plans(\/[a-z0-9-]+)?|tenants(\/[a-z0-9-]+(\/(plan|backup|billing))?)?)$/.test(req.path)
+    const payment=/^\/tenants\/[a-z0-9-]+\/(billing|payment)$/.test(req.path)
+    const adminAction=req.path==='/growth'||req.path==='/crm'||req.path==='/success'||req.path==='/support'||/^\/(plans(\/[a-z0-9-]+)?|tenants(\/[a-z0-9-]+(\/(plan|backup|verify|billing|upgrade))?)?)$/.test(req.path)
     const path=req.path.slice(0,90)
-    const allowed=s.role==='owner'||s.role==='admin'&&adminAction||s.role==='finance'&&payment
+    const allowed=s.role==='owner'||s.role==='admin'&&adminAction||s.role==='finance'&&(payment||req.path==='/finance')
     if(!allowed){
       await audit(s,'Akses perubahan ditolak · '+req.path.slice(0,90),false)
       return fail(res,'Peran Anda tidak memiliki izin ini.',403)

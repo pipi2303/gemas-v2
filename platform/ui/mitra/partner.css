@@ -1,0 +1,32 @@
+#ptPortal [hidden]{display:none!important}
+#ptPortal{max-width:1040px;overflow-wrap:anywhere}
+.ptBrand{display:flex;align-items:center;gap:12px;font-weight:750;color:#125851}
+#ptPortal .bar,#partners .bar{margin:16px 0}
+#ptAccess{display:grid;grid-template-columns:1.1fr 1fr;gap:6%;margin:6vh 0;align-items:center}
+#ptAccess h1{font-size:clamp(34px,4vw,52px);letter-spacing:-.04em;line-height:1.1;margin:18px 0}
+#ptAccess section>p:first-child{letter-spacing:.12em;color:#087669;font-weight:700}
+#ptAccess li{padding:5px}
+#ptAccess button{display:block;width:100%;margin-top:14px}
+#ptConsent{display:flex;gap:10px;align-items:start;font-size:13px}
+#ptConsent input{width:auto}
+#ptAccess article,#ptDashboard article{min-width:0;padding:clamp(16px,3vw,30px)}
+#ptDashboard>article{margin-top:20px}
+.ptInfo input{flex:1 1 210px}
+.ptInfo summary{cursor:pointer;font-weight:600}
+.ptInfo details{margin:12px 0}
+.ptCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin:16px 0}
+.ptCards article,#ptDashboard .ptCards article{padding:16px;min-width:0;overflow-wrap:anywhere}
+.ptCards article:first-child{background:#133e47;color:white}
+.ptCards article:first-child :is(p,h2){color:white}
+.ptCards h2{font-size:20px;margin-top:6px}
+#ptNotice,.ptError,#ptProblem{color:#94411b;font-weight:600}
+#ptNotice:not(:empty){background:#fff1db;padding:12px;border-radius:10px}
+.ptLine,#ptRequest{border-top:1px solid #dce6ed;padding-top:12px}
+#ptList>article{margin-bottom:12px;overflow-wrap:anywhere}
+#ptList h3{margin:16px 0 6px}
+#ptList details>summary{cursor:pointer;font-weight:650}
+#ptList .bar{margin:8px 0}
+#ptDialog{max-height:88vh;overflow:auto}
+#ptDialog [type=checkbox]{width:auto;display:inline}
+#partners :is(input,select,button){max-width:100%}
+@media(max-width:700px){#ptAccess{display:block;margin-top:28px}#ptPortal{padding:12px 0}#ptAccess article{margin-top:24px}}

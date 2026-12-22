@@ -5,7 +5,7 @@ import { loadAppConfig, jemaatNameOf } from '../lib/appConfig';
 import './jemaat.css';
 
 loadAppConfig().then(cfg => {
-  document.title = `Jemaat ${jemaatNameOf(cfg.church.name)}`;
+  document.title = cfg.church.brandName || `Jemaat ${jemaatNameOf(cfg.church.name)}`;
   createRoot(document.getElementById('root')!).render(<App />);
 });
 

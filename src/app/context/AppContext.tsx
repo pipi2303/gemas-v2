@@ -1,3 +1,4 @@
+
 import { collectionEnabled, useAppConfig } from '../../lib/appConfig';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -39,7 +40,7 @@ interface AppContextType {
   dbReady: boolean;
   // Auth
   currentUser: User | null;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, sso?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   
   // Existing Data
@@ -952,12 +953,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // siapa pun yang tahu kredensial di atas (terlihat jelas di bundle JS)
   // bisa "login" sebagai Admin tanpa pernah tersentuh backend auth.
   // Dihapus total; login sekarang murni bergantung pada /api/auth/login.
-  const login = async (username: string, password: string): Promise<void> => {
+  const login = async (username: string, password: string, sso=false): Promise<void> => {
     try {
-      const { token, user } = await api.post<{ token: string; user: User }>(
-        '/api/auth/login',
-        { username, password }
+      const result=await api.post<{token:string;user:User}>(
+        sso?'/api/auth/sso/finish':'/api/auth/login',
+        sso?{}:{ username, password }
       );
+
+      const {token,user}=result;
       if (token) {
         setToken(token);
       }
@@ -968,6 +971,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(matrix) && matrix.length > 0) setPermMatrix(matrix);
       } catch { /* use defaults */ }
       await loadAllData();
+      return undefined;
     } catch (err: any) {
       // Rethrow supaya pemanggil (form login) bisa menampilkan pesan error
       // yang jelas -- mis. "Gagal terhubung ke server" vs "Username atau

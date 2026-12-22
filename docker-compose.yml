@@ -26,6 +26,17 @@ services:
   gemas_v2:
     image: ghcr.io/pipi2303/gemas-v2:${IMAGE_TAG:-latest}
     container_name: gemas_v2
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "8095:3000"
     restart: unless-stopped

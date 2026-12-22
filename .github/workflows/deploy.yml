@@ -48,11 +48,11 @@ jobs:
 
       # Type-check "ratchet": gagal hanya bila ada error tipe BARU dibanding
       # scripts/typecheck-baseline.txt (lihat komentar di scripts/typecheck-ratchet.sh).
-      # continue-on-error: tahap awal hanya melapor, belum memblokir deploy --
-      # hapus baris ini setelah beberapa kali run terbukti stabil di CI.
       - name: Type-check (ratchet)
         run: bash scripts/typecheck-ratchet.sh
-        continue-on-error: true
+
+      - name: Check production startup and platform session policies
+        run: node --test platform/hardening.test.mjs
 
       - name: Run finance module test suite (against real PostgreSQL)
         run: npm test

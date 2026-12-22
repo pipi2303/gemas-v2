@@ -1,0 +1,30 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GEMAS · Portal Mitra</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="partner.css">
+<main id="ptPortal">
+<div class="bar"><div class="ptBrand"><img src="/mark.svg" alt="" width="38"> GEMAS · Portal Mitra</div><a href="/jelajah/">Jelajahi GEMAS</a></div>
+<p id="ptNotice" role="status"></p>
+<div id="ptAccess" hidden>
+<section><p>PROGRAM KEMITRAAN</p><h1>Kenalkan GEMAS ke gereja di wilayah Anda.</h1><p>Gunakan tautan khusus untuk mengikuti pendaftaran, melihat tenant berbayar dan mengajukan pencairan komisi.</p>
+<ol><li>Daftar sebagai mitra, reseller atau afiliasi.</li><li>Tunggu verifikasi pengelola platform.</li><li>Masuk untuk melihat tarif dan tautan Anda.</li></ol></section>
+<article>
+<form id="ptAuth">
+<h2 id="ptHeading">Masuk ke portal</h2>
+<div id="ptExtra" hidden>
+<label>Nama mitra atau organisasi<input name="name" minlength="2" maxlength="80" required></label>
+<label>Wilayah pemasaran<input name="region" minlength="2" maxlength="80" required></label>
+<label>Program<select name="kind"><option>Mitra</option><option>Reseller</option><option>Afiliasi</option></select></label>
+</div>
+<label>Email<input name="email" type="email" maxlength="160" autocomplete="username" required></label>
+<label>Kata sandi<input name="password" type="password" minlength="12" maxlength="72" autocomplete="current-password" placeholder="Minimal 12 karakter" required></label>
+<label id="ptConsent" hidden><input name="consent" type="checkbox" required> Saya setuju data ini dipakai untuk verifikasi dan pengelolaan kemitraan.</label>
+<button id="ptSubmit" class="primary">Masuk</button>
+<button type="button" id="ptToggle">Daftar mitra</button>
+</form></article></div>
+<section id="ptDashboard" hidden>
+<div class="bar"><h1 id="ptName"></h1><div><button id="ptReload">Perbarui</button> <button id="ptExit">Keluar</button></div></div>
+<p id="ptRegion"></p>
+<article><div id="ptBody"></div>
+<form id="ptRequest"><h2>Ajukan pencairan</h2><p>Pengajuan ditinjau pemilik platform. Transfer dana dilakukan di luar GEMAS.</p>
+<div class="bar"><label>Jumlah (Rp)<input type="number" name="amount" min="1" step="1" required></label><button class="primary">Kirim pengajuan</button></div>
+</form></article></section>
+</main><script type="module" src="portal.js"></script></html>

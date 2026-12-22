@@ -1,0 +1,48 @@
+services:
+  standby:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [data]
+    volumes:
+      - standby:/var/lib/postgresql/data
+      - ./dr:/ops:ro
+    secrets: [replication]
+    entrypoint: [sh,/ops/standby.sh]
+    healthcheck:
+      test: ['CMD-SHELL', 'psql -U gemas_bootstrap -d gemas_saas -Atqc "SELECT pg_is_in_recovery() AND EXISTS(SELECT FROM pg_stat_wal_receiver WHERE status=''streaming'')" | grep -qx t']
+      interval: 4s
+      start_period: 60s
+      retries: 5
+  archive:
+    image: gemas-v2-dr:local
+    profiles: [tools]
+    networks: [data]
+    entrypoint: [sh,/ops/archive.sh]
+    environment:
+      RESTIC_PASSWORD_FILE: /run/secrets/drkey
+    volumes:
+      - ./dr:/ops:ro
+      - snapshots:/input/snapshots:ro
+      - backups:/input/backups:ro
+      - ../../.gemas-recovery/repository:/vault
+    secrets: [drkey,replication,master,registry,bootstrap,owner,key,cert]
+  recover:
+    image: gemas-v2-dr:local
+    profiles: [tools]
+    network_mode: none
+    entrypoint: [sh,/ops/recover.sh]
+    environment:
+      RESTIC_PASSWORD_FILE: /run/secrets/drkey
+    volumes:
+      - ./dr:/ops:ro
+      - postgres:/target/postgres
+      - snapshots:/target/snapshots
+      - backups:/target/backups
+      - ${GEMAS_RECOVERED_KEYS:-../../.gemas-recovery/unused}:/target/keys
+      - ../../.gemas-recovery/repository:/vault:ro
+    secrets: [drkey]
+volumes:
+  standby: {}
+secrets:
+  drkey: {file: ../../.gemas-recovery/password}
+  replication: {file: "${GEMAS_REPLICATION_KEY:-../../.gemas-recovery/replication}"}

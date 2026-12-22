@@ -1,0 +1,103 @@
+name: gemas-v2-saas
+x-service: &app
+  image: ${GEMAS_APP_IMAGE:-gemas-v2-saas:local}
+  environment:
+    GEMAS_STACK: saas
+    GEMAS_APP_IMAGE: ${GEMAS_APP_IMAGE:-gemas-v2-saas:local}
+    GEMAS_ZONE: ${GEMAS_ZONE:-gemas-v2.test}
+    GEMAS_HTTPS_PORT: ${GEMAS_HTTPS_PORT:-8443}
+    NODE_ENV: production
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  cap_add: [SETUID, SETGID, DAC_OVERRIDE, KILL]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+  networks: [data]
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gemas_bootstrap
+      POSTGRES_DB: gemas_saas
+      POSTGRES_PASSWORD_FILE: /run/secrets/bootstrap
+    secrets: [bootstrap]
+    volumes: [postgres:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: ['CMD','pg_isready','-h','127.0.0.1','-U','gemas_bootstrap','-d','gemas_saas']
+      interval: 3s
+      retries: 20
+  broker:
+    <<: *app
+    command: [broker]
+    volumes: [broker:/broker]
+    secrets: [bootstrap,registry]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD-SHELL','test -S /broker/control']
+      interval: 3s
+  workers:
+    <<: *app
+    command: [workers]
+    user: "1001:1001"
+    cap_add: []
+    stop_grace_period: 20s
+    pids_limit: 1024
+    volumes: [workers:/workers,backups:/app/.gemas-local/backups]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD-SHELL','test -S /workers/control']
+      interval: 3s
+  gateway:
+    <<: *app
+    build:
+      context: ../..
+      dockerfile: platform/deploy/Dockerfile
+    command: [gateway]
+    volumes: [workers:/workers,broker:/broker,edge:/edge,snapshots:/app/.gemas-local/snapshots]
+    secrets: [registry,master,owner]
+    depends_on:
+      workers: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD','node','platform/deploy/health.mjs']
+      interval: 5s
+      start_period: 60s
+  edge:
+    <<: *app
+    command: [edge]
+    networks: [ingress]
+    ports:
+      - '127.0.0.1:${GEMAS_HTTPS_PORT:-8443}:8443'
+    volumes: [edge:/edge:ro]
+    secrets: [cert,key]
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD','node','platform/deploy/health.mjs','https']
+      interval: 5s
+networks:
+  ingress: {}
+  data: {internal: true}
+volumes:
+  postgres: {}
+  workers: {}
+  broker: {}
+  edge: {}
+  snapshots: {}
+  backups: {}
+secrets:
+  bootstrap: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/bootstrap"}
+  registry: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/registry"}
+  master: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/master"}
+  owner: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/owner"}
+  cert: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/cert.pem"}
+  key: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/key.pem"}

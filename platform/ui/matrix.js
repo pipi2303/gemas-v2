@@ -41,7 +41,7 @@ export function drawMatrix(plans,query,edit) {
 
 export function chooseFeatures(plan,changes,apply) {
   const custom=changes!==null
-  let draft=custom ? {...changes} : {...plan.features,links:plan.links,branding:plan.branding}
+  let draft=custom ? {...changes} : {'custom-domain':false,...plan.features,links:plan.links,branding:plan.branding}
   const dialog=$('featureDialog')
   const box=$('featureRows')
   $('featureTitle').textContent=custom?'Pengecualian gereja':'Fitur paket'
@@ -53,7 +53,7 @@ export function chooseFeatures(plan,changes,apply) {
   const sections=[]
   box.replaceChildren()
   const base=resolve(plan)
-  const defaults={...plan.features,links:plan.links,branding:plan.branding}
+  const defaults={'custom-domain':false,...plan.features,links:plan.links,branding:plan.branding}
   for(const [category,items] of Object.entries(groups)){
     const section=el('section')
     const title=el('h3',category)

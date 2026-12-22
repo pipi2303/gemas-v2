@@ -9,7 +9,7 @@
   // Identitas gereja & modul yang menyala dimuat sebelum render (cadangan dari
   // cache/offline kalau server tidak terjangkau) -- lihat src/lib/appConfig.ts.
   loadAppConfig().then(cfg => {
-    document.title = `GEMAS - ${cfg.church.name}`;
+    document.title = `${cfg.church.brandName || 'GEMAS'} - ${cfg.church.name}`;
     createRoot(document.getElementById("root")!).render(<App />);
   });
 
@@ -26,7 +26,7 @@
   // window.location.reload() paksa (bisa menghilangkan input form yang sedang
   // diisi user), tapi tampilkan toast supaya user yang memutuskan kapan reload.
   function showUpdateToast() {
-    toast("Versi baru GEMAS tersedia", {
+    toast("Versi baru tersedia", {
       description: "Muat ulang untuk memakai versi terbaru. Simpan dulu perubahan yang sedang Anda kerjakan.",
       duration: Infinity,
       action: {

@@ -5,6 +5,8 @@ export function access(operator){
   const {username,role}=operator
   rights.manage=role==='owner'||role==='admin'
   rights.billing=rights.manage||role==='finance'
+  rights.gateway=role==='owner'||role==='finance'
+  rights.provider=operator.gateway
   rights.restore=role==='owner'
   $('staffName').textContent=username
   $('staffRole').textContent=roles[role]
@@ -34,18 +36,17 @@ export function setupSecurity({api,element,run,showPanel}){
       e.preventDefault()
       if(!action||$('secSubmit').disabled)return
       const payload={...values,...Object.fromEntries(new FormData(form)),action}
+      form.elements.gmail.value=''
       if(action==='edit')payload.enabled=String(payload.enabled)==='true'
       $('secSubmit').disabled=$('secClose').disabled=true
       $('secError').textContent=''
       try{
         const result=await api('security',payload)
-        if(result?.secret){
-          edit('enable','Verifikasi 2FA','Tambahkan kunci ini secara manual di aplikasi autentikator sebagai kode berbasis waktu untuk GEMAS. Masukkan 6 digit dalam 5 menit.',['code'],{},result.secret)
+        if(result?.masked){
+          edit('enable','Konfirmasi OTP email','Masukkan kode 6 digit yang dikirim ke '+result.masked+' dalam 5 menit.',['code'])
           return
         }
-        if(result?.recovery){
-          edit(null,'Simpan kode pemulihan','Salin sekarang dan simpan di tempat aman. Kode ini hanya tampil sekali dan dapat digunakan untuk satu kali login. Tunggu kode autentikator berganti sebelum login berikutnya.',[],{},result.recovery)
-        }else dialog.close()
+        dialog.close()
         await load()
       }catch(error){
         if(dialog.open)$('secError').textContent=error.message
@@ -69,15 +70,36 @@ export function setupSecurity({api,element,run,showPanel}){
     }
     return row
   }
+  async function readiness(){
+    $('readyChecks').replaceChildren()
+    $('readySummary').textContent='Memeriksa kontrol…'
+    try{
+      const result=await api('readiness')
+      if($('readyPanel').hidden)return
+      const pending=result.checks.filter(c=>!c.pass)
+      $('readySummary').textContent=(result.ready?'Pemeriksaan lulus':'Rilis ditahan · '+pending.length+' dari '+result.checks.length+' kontrol perlu ditindaklanjuti')+' · '+new Date(result.checked).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB'
+      $('readyChecks').replaceChildren(...[...pending,...result.checks.filter(c=>c.pass)].map(c=>{
+        const item=element('div','',c.pass?'monGood':'monWarn')
+        item.append(element('b',(c.pass?'Lulus':'Tinjau')+' · '+c.name),element('p',c.note))
+        return item
+      }))
+    }catch{
+      $('readySummary').textContent='Pemeriksaan gagal. Kesiapan produksi belum dapat dikonfirmasi.'
+    }
+  }
+  $('readyRefresh').onclick=e=>run(e.currentTarget,readiness)
   async function load(){
     const data=await api('security')
-    $('securityIdentity').textContent=data.username+' · '+roles[data.role]
+    $('securityIdentity').textContent=[data.username,roles[data.role],data.ownerEmail].filter(Boolean).join(' · ')
     $('mfaStatus').textContent='Autentikasi dua faktor · '+(data.mfa?'Aktif':'Belum aktif')
-    $('mfaInfo').textContent=data.recovered?'Anda masuk dengan kode pemulihan. Nonaktifkan lalu pasang kembali 2FA.':data.mfa?
-      'Gunakan kode dari aplikasi autentikator saat masuk.':'Tambahkan kode sekali pakai untuk melindungi login.'
-    $('mfaToggle').textContent=data.mfa?'Nonaktifkan 2FA':'Aktifkan 2FA'
-    $('mfaToggle').onclick=()=>data.mfa?edit('disable','Nonaktifkan 2FA',data.recovered?'Konfirmasi kata sandi untuk memasang ulang autentikator.':'Gunakan kode baru atau kode pemulihan.',data.recovered?['current']:['current','code']):
-      edit('setup','Aktifkan 2FA','Siapkan aplikasi autentikator dan konfirmasi kata sandi.',['current'])
+    $('mfaInfo').textContent=data.email?'Setiap login memerlukan OTP email.':data.mfa?'Autentikator lama aktif. Nonaktifkan sebelum beralih ke OTP email.':'Tambahkan kode sekali pakai melalui email.'
+    $('mfaToggle').hidden=data.role!=='owner'&&!data.mfa
+    if(data.role!=='owner'&&!data.mfa)$('mfaInfo').textContent='Akun ini masuk tanpa OTP email.'
+    $('mfaToggle').textContent=data.mfa?'Nonaktifkan MFA':'Aktifkan MFA email'
+    $('mfaToggle').onclick=()=>data.mfa&&!data.email?
+      edit('disable','Lepas autentikator lama','Konfirmasi untuk beralih ke email.',data.recovered?['current']:['current','code']):
+      data.gmailSetup?edit('setup','Aktifkan OTP Gmail','Tujuan '+data.ownerEmail+'. Gunakan Sandi Aplikasi Google khusus GEMAS, bukan kata sandi utama Gmail. Setelah OTP terverifikasi, sandi aplikasi disimpan terenkripsi di database lokal.',['current','gmail']):
+      edit('setup',data.email?'Nonaktifkan MFA email':'Aktifkan MFA email','Konfirmasi kata sandi untuk menerima kode email. Di lab, gunakan domain .test melalui Mailpit.',data.email?['current']:['email','current'],data.ownerEmailForSetup?{email:data.ownerEmailForSetup}:{})
     $('accountPanel').hidden=data.role!=='owner'
     $('accountList').replaceChildren(...data.accounts.map(a=>line(a.username+' · '+roles[a.role],
       (a.enabled?'Aktif':'Nonaktif')+(a.mfa?' · 2FA aktif':' · Tanpa 2FA'),a.role==='owner'?'':'Ubah',
@@ -89,7 +111,9 @@ export function setupSecurity({api,element,run,showPanel}){
         await api('security',{action:'revoke',id:s.id})
         await load()
       }))))
+    $('readyPanel').hidden=data.role!=='owner'
     showPanel('security')
+    if(data.role==='owner')await readiness()
   }
   $('accountAdd').onclick=()=>edit('create','Tambah akun','Nama pengguna 3–32 karakter, diawali huruf kecil. Kata sandi minimal 12 karakter dan maksimal 72 byte.',['username','role','password','current'])
   $('changePass').onclick=()=>edit('password','Ganti kata sandi','Gunakan 12 karakter atau lebih, maksimal 72 byte. Sesi lain akan berakhir.',['current','password'])

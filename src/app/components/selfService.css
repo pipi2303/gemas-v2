@@ -1,0 +1,30 @@
+.selfPortal{max-width:1060px;margin:auto;color:#152b42;font-size:14px;overflow-wrap:anywhere}
+.selfPortal h1{font-size:25px;font-weight:750}
+.selfPortal h2{font-size:18px;font-weight:700}
+.selfPortal h3{margin-top:22px;font-weight:650}
+.selfPortal p{margin:8px 0;color:#536479}
+.selfPortal article{padding:22px;margin-top:16px;background:white;border-radius:16px;border:1px solid #e6dfd3}
+.selfPortal .spGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.selfPortal .spHero,.selfPortal button.spPrimary{background:var(--church-color,#144f6b);color:white;border-color:transparent}
+.selfPortal .spHero h2{font-size:25px}
+.selfPortal .spHero p{color:white}
+.spLine{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.selfPortal :is(button,select,textarea){background:white;border:1px solid #cbcfd4;padding:10px 14px;border-radius:9px;font:inherit;max-width:100%;min-width:0}
+.selfPortal :is(button,summary,select){cursor:pointer;font-weight:600}
+.selfPortal button:disabled{opacity:.55}
+.selfPortal details{padding:12px 0;border-top:1px solid #a3b1c14d;margin-top:8px}
+.selfPortal label{display:block;margin:14px 0}
+.selfPortal label :is(textarea,select){display:block;margin-top:6px;width:100%}
+.selfPortal progress{width:100%;accent-color:var(--church-color,#144f6b)}
+.selfPortal .spCompare,.selfPortal [role=status]{padding:14px;background:#eef6f6;border-radius:9px}
+.selfPortal [role=alert]{color:#ac381a}
+@media(max-width:720px){.selfPortal .spGrid{grid-template-columns:1fr;gap:0}.selfPortal article{padding:15px}}
+.selfPortal label input:not([type=checkbox]){display:block;width:100%;max-width:100%;box-sizing:border-box;min-width:0;border:1px solid #cbcfd4;border-radius:9px;padding:10px 14px;margin-top:6px;font:inherit}
+.selfPortal summary{white-space:normal;overflow-wrap:anywhere}
+.spSupport p{white-space:pre-wrap}.spPost{margin:12px 0;padding:12px;border-left:3px solid #adc6d3}
+.spMarket section,.spMarket dialog{border:1px solid #d3e1e3;border-radius:14px;padding:18px;min-width:0;background:white}
+.spMarket section{margin-top:10px}
+.spMarket dialog{margin:auto;width:min(94vw,480px);color:#152b42}
+.spMarket dialog::backdrop{background:#102f47a8}
+.spMarket pre{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:#123349;color:#e0faf6;padding:14px;margin:12px 0;user-select:all}
+.spMarket a{text-decoration:underline;color:#155e75}

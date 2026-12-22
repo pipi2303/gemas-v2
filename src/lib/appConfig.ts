@@ -10,7 +10,7 @@ export interface AppConfig {
   plan?: string;
   disabledPages?: string[];
   disabledCollections?: string[];
-  church: { slug: string; name: string; shortName: string; logoUrl: string };
+  church: { slug: string; name: string; shortName: string; logoUrl: string; brandName?: string; color?: string; welcome?: string };
   modules: string[]; // id modul yang menyala
 }
 
@@ -48,6 +48,24 @@ export async function loadAppConfig(timeoutMs = 4000): Promise<AppConfig> {
         disabledCollections:cfg.disabledCollections, modules: Array.isArray(cfg.modules) ? cfg.modules : [] });
     }
   } catch { /* offline */ }
+  const {color, logoUrl} = current.church;
+  if (color && /^#[0-9a-f]{6}$/i.test(color)) {
+    document.documentElement.style.setProperty('--church-color', color);
+    document.documentElement.style.setProperty('--color-navy-600', color);
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]') || document.createElement('meta');
+    theme.name = 'theme-color';
+    theme.content = color;
+    document.head.append(theme);
+  }
+  if (logoUrl === '/api/lab-logo') {
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`) || document.createElement('link');
+      link.rel = rel;
+      link.type = 'image/png';
+      link.href = logoUrl;
+      document.head.append(link);
+    }
+  }
   return current;
 }
 

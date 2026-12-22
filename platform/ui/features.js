@@ -19,7 +19,7 @@ export const groups = {
   'Fasilitas & inventaris': {assets:'Manajemen aset','room-booking':'Manajemen ruangan','resource-library':'Perpustakaan digital'},
   'Surat menyurat': {'letters-outgoing':'Surat keluar','letters-incoming':'Surat masuk','letter-templates':'Template surat','letter-settings':'Pengaturan surat'},
   'Portal jemaat': {portal:'Portal & login OTP','jemaat-sessions':'Kelola sesi jemaat','smtp-settings':'Pengaturan SMTP',push:'Notifikasi push'},
-  'Administrasi': {'master-data':'Master data',users:'Pengguna',roles:'Hak akses',backup:'Backup & pemulihan',activity:'Log aktivitas',modules:'Modul & fitur',branding:'Nama singkat & logo'}
+  'Administrasi': {'master-data':'Master data',users:'Pengguna',roles:'Hak akses',backup:'Backup & pemulihan',activity:'Log aktivitas',modules:'Modul & fitur',branding:'White label · nama, logo & warna','custom-domain':'Domain khusus'}
 }
 export const names=Object.assign({},...Object.values(groups))
 export const ids=Object.keys(names)
@@ -36,7 +36,7 @@ export const requires={
   portal:['members','families'],'jemaat-sessions':['portal'],push:['portal']
 }
 export function resolve(policy,overrides={}) {
-  const requested={...policy.features,links:policy.links,branding:policy.branding,...overrides}
+  const requested={'custom-domain':false,...policy.features,links:policy.links,branding:policy.branding,...overrides}
   const enabled={}
   function allowed(key) {
     return enabled[key]??=requested[key]!==false && (requires[key]||[]).every(allowed)

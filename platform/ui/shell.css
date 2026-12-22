@@ -334,3 +334,69 @@ body:not(.authenticated){min-height:100dvh;background:radial-gradient(ellipse at
 #securityDialog{max-height:92dvh}
 #staffName{overflow-wrap:anywhere}
 #sidebar nav{overflow-y:auto}
+
+.biCards,.biGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 24px}
+.biCards article{padding:17px;overflow-wrap:anywhere}
+.biCards b{display:block;font-size:clamp(19px,1.65vw,28px);letter-spacing:-.6px;margin:8px 0}
+.biCards p:last-child,#biPlans p,#biPoint,#analytics details p{font-size:13px}
+#biCurrent article:first-child{background:#10494c;color:white}
+#biCurrent article:first-child p{color:#c5efea}
+.biGrid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin-bottom:0}
+#biChart{display:flex;gap:6px;overflow-x:auto;margin:16px 0 8px;padding:4px}
+#biChart button{border:0;background:#f6f8fb;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;padding:9px 2px;min-width:51px;height:210px;font-size:12px;color:#40536b}
+#biChart button[aria-pressed=true]{background:#e0f5f0;color:#06665c}
+.biBar{background:#7bcfc2;min-height:2px;border-radius:5px 5px 0 0;width:56%;max-width:48px}
+#biChart button[aria-pressed=true] .biBar{background:#087e72}
+#biPlans{margin-top:18px;max-height:270px;overflow:auto;overflow-wrap:anywhere}
+#biPlans>div{margin:14px 0}
+#biPlans progress{width:100%;accent-color:#078471;height:10px}
+.biScroll{overflow:auto;margin:18px 0}
+.biScroll table{width:100%;font-size:13px;text-align:right;border-collapse:collapse;white-space:nowrap}
+.biScroll td,.biScroll th{padding:11px 10px;border-bottom:1px solid var(--line)}
+.biScroll th{background:#f2f6f9}
+.biScroll :is(th,td):first-child{text-align:left}
+#analytics details p{margin:10px 0}
+#analytics summary{cursor:pointer;color:#086c63}
+@media(max-width:1100px){.biCards{grid-template-columns:repeat(2,minmax(0,1fr))}.biGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.biCards,.biGrid{gap:9px}.biCards article,.biGrid article,#analytics .ledger{padding:13px}.biCards p{font-size:12px}.biCards b{font-size:18px}}
+@media(max-height:850px){
+ #sidebar nav button{padding-block:9px;margin-block:1px}
+ #sidebar nav small,#sidebar nav small:nth-of-type(2){margin:12px 14px 5px}
+ #sidebar .sideFoot{padding-top:12px}
+}
+
+.platformName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#cfgTabs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 14px}
+#cfgTabs button[aria-pressed=true]{background:#10494c;color:white;border-color:#10494c}
+.cfgGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;margin:6px 0 18px}
+#cfgForm article p{margin-top:8px;max-width:78ch}
+#cfgForm label{font-size:14px}
+#cfgForm input:not([type=checkbox]),#cfgForm select{width:100%;min-width:0;margin-top:7px}
+#cfgForm .cfgCheck{display:flex;align-items:center;gap:8px}
+#cfgForm .cfgCheck input{accent-color:#087e72;width:18px;height:18px}
+.cfgActions{display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+.cfgActions label{margin-bottom:0;flex:1;min-width:min(220px,100%)}
+#cfgFeedback,#cfgPreview{color:#066b60;overflow-wrap:anywhere}
+#cfgForm p:empty{display:none}
+@media(max-width:680px){
+ .cfgGrid{grid-template-columns:minmax(0,1fr)}
+ #cfgTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #cfgTabs button{padding:10px 4px;font-size:13px}
+ #cfgForm article{padding:16px}
+ .cfgActions button{width:100%}
+}
+
+#brandPreview{display:flex;align-items:center;gap:15px;padding:20px;border-radius:12px;margin-top:16px;color:white;overflow-wrap:anywhere}
+#brandPreview p{color:white;margin-top:5px}
+#brandImage{width:50px;height:50px;border-radius:10px;object-fit:contain;background:white;padding:4px}
+#brand input[type=color]{width:110px!important;height:40px;padding:3px}
+#brand .bar{align-items:end}
+#detail #brand,#detail #domainForm{border-radius:12px;padding:0 16px 14px;background:#f4f8fa;margin-top:10px;display:flow-root}
+#aliasLink:not(:empty){margin-bottom:16px}
+
+#upgradeQueue{margin-bottom:16px;scroll-margin-top:90px}
+.upgradeItem{border-top:1px solid var(--line);padding-top:15px;margin-top:15px;overflow-wrap:anywhere}
+.upgradeItem details{margin:10px 0;color:#096f64;font-size:14px}
+.upgradeItem input{width:100%;margin:12px 0}
+.upgradeItem h3{margin:12px 0 5px}
+.upgradeItem .actions{flex-wrap:wrap}
