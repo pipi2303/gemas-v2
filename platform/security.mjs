@@ -3,8 +3,9 @@ import {stepUp,changeTrust,trustReport} from './trust.mjs'
 import {socReport,changeSOC,startSOC} from './soc.mjs'
 import {transaction} from './billing.mjs'
 import {labConfig} from './readiness.mjs'
-import {emailService,address,ownerMail,sealOwnerGmail,deliver,smtpReady} from './email-mfa.mjs'
-import {deployed} from './deploy/runtime.mjs'
+import {emailService,address,ownerMail,sealOwnerGmail,deliver,deliverReset,smtpReady} from './email-mfa.mjs'
+import {ownerMigration,loginAllowed,confirmEmailLogin,requestReset,finishReset} from './owner-access.mjs'
+import {deployed,platformBase,single} from './deploy/runtime.mjs'
 import {absolute as ttl,deadline,touch,remember} from './session-policy.mjs'
 import {randomBytes,randomUUID,createHash,createDecipheriv} from 'node:crypto'
 import {Secret,TOTP} from 'otpauth'
@@ -60,6 +61,7 @@ export async function installSecurity(app,pool,bootstrap,key){
     await pool.query("INSERT INTO platform_accounts(username,role,hash) VALUES ('owner','owner',$1)",[await bcrypt.hash(bootstrap,12)])
     await pool.query("INSERT INTO notification_reads SELECT 'owner',id,seen FROM notifications WHERE seen IS NOT NULL ON CONFLICT DO NOTHING")
   }
+  await pool.query(ownerMigration)
   const account=async name=>(await pool.query('SELECT * FROM platform_accounts WHERE username=$1',[name])).rows[0]
   const mailReady=u=>!!(u?.otp_email&&u.enabled&&(deployed?smtpReady():u.owner_smtp&&gmailOwner&&u.otp_email===ownerEmail))
   startSOC(pool,async incident=>{
@@ -69,22 +71,47 @@ export async function installSecurity(app,pool,bootstrap,key){
     await send(u.otp_email,null,incident)
   })
   const audit=(s,action,ok=true)=>record('Platform',action,ok?'success':'failed',s.user)
+  const resetLimit=rateLimit({windowMs:15*60000,limit:8})
+  app.post('/api/owner/forgot',resetLimit,(req,res)=>{
+    const identifier=req.body?.email
+    res.sendStatus(202)
+    if(!deployed)return
+    requestReset(pool,identifier,(to,token)=>deliverReset(to,platformBase+(single?'/admin':'/')+'#reset='+token))
+      .then(sent=>sent&&record('Platform','Tautan pemulihan diminta','success','owner'))
+      .catch(()=>record('Platform','Pengiriman pemulihan gagal','failed','owner')).catch(()=>{})
+  })
+  app.post('/api/owner/reset',resetLimit,async(req,res)=>{
+    if(!deployed||!await finishReset(pool,req.body?.token,req.body?.password))
+      return fail(res,'Tautan tidak valid atau kedaluwarsa. Periksa panjang kata sandi.')
+    revoke('owner')
+    await record('Platform','Kata sandi dipulihkan, seluruh sesi dicabut','success','owner')
+    res.sendStatus(204)
+  })
   app.post('/api/login',limiter(),async(req,res)=>{
-    const input=z.object({username:user.default('owner'),password:z.string().max(72),code:z.string().trim().max(32).default('')}).safeParse(req.body)
-    const u=input.success?await account(input.data.username):null
+    const input=z.object({username:z.union([user,z.string().trim().toLowerCase().email().max(160)]).default('owner'),password:z.string().max(72),code:z.string().trim().max(32).default('')}).safeParse(req.body)
+    const identifier=input.success?input.data.username:''
+    const byEmail=identifier.includes('@')
+    const u=input.success?await account(byEmail?'owner':identifier):null
     const deny=async()=>{
       await record('Platform','Login ditolak','failed',u?.username||'Tamu')
       res.sendStatus(401)
     }
     const hash=u?.hash||(await account('owner')).hash
     const match=await bcrypt.compare(input.success?input.data.password:'',hash)
-    if(!match||!u?.enabled||Buffer.byteLength(input.data.password)>72)return deny()
+    if(!match||!loginAllowed(u,identifier)||Buffer.byteLength(input.data.password)>72)return deny()
     let recovered=false
     if(u.role==='owner'&&u.otp_email){
       const id='platform:'+u.username
-      const context=[u.version,req.ip,req.get('user-agent')||'']
+      const context=[u.version,req.ip,req.get('user-agent')||'',identifier]
       if(!req.body.challenge)return res.json(await (u.owner_smtp?gmailService(u.owner_smtp):email).begin(id,u.otp_email,context))
       if(!await email.verify(id,u.otp_email,context,req.body.challenge,input.data.code))return fail(res,'Kode email salah, sudah digunakan atau kedaluwarsa.',409)
+      if(byEmail&&!u.email_login_at){
+        const version=await confirmEmailLogin(pool,u)
+        if(!version)return deny()
+        u.version=version
+        revoke('owner')
+        await record('Platform','Login email terverifikasi, akses nama pengguna ditutup','success','owner')
+      }
     }else if(u.secret){
       const {code}=input.data
       if(!code)return res.json({legacy:true})
@@ -157,7 +184,7 @@ export async function installSecurity(app,pool,bootstrap,key){
     const s=req.staff,owner=s.role==='owner'
     const accounts=owner?(await pool.query("SELECT username,role,enabled,(secret IS NOT NULL OR (role='owner' AND otp_email IS NOT NULL)) AS mfa FROM platform_accounts ORDER BY username")).rows:[]
     const active=[...sessions.values()].filter(v=>owner||v.user===s.user).map(v=>({id:v.id,user:v.user,created:v.created,expires:deadline(v),agent:v.agent,current:v.id===s.id}))
-    res.json({ownerEmail:owner?ownerEmail:undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
+    res.json({emailOnly:owner&&!!req.account.email_login_at,ownerEmail:owner?(req.account.otp_email||ownerEmail):undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
   })
   app.post('/api/security',limiter(),async(req,res)=>{
     const s=req.staff,u=req.account
@@ -174,6 +201,8 @@ export async function installSecurity(app,pool,bootstrap,key){
     const v=parsed.data
     if(['create','edit'].includes(v.action)&&(s.role!=='owner'||v.username==='owner'))return bad('Hanya pemilik dapat mengatur akun tambahan.',403)
     if(['setup','enable'].includes(v.action)&&s.role!=='owner')return bad('OTP email hanya untuk Super Admin.',403)
+    if(u.email_login_at&&['setup','enable','disable'].includes(v.action))
+      return bad('OTP wajib untuk login email Super Admin.',403)
     if(v.action==='revoke'){
       const found=[...sessions].find(([,x])=>x.id===v.id)
       if(!found||found[1]===s||s.role!=='owner'&&found[1].user!==s.user)return bad('Sesi tidak dapat dicabut.',403)
@@ -200,7 +229,7 @@ export async function installSecurity(app,pool,bootstrap,key){
       const setupGmail=s.user==='owner'&&gmailOwner&&!u.otp_email
       if(setupGmail&&(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||!v.gmail))return bad('Gunakan Sandi Aplikasi Google dari perangkat lokal.')
       const blob=setupGmail?sealOwnerGmail(key,ownerEmail,v.gmail.replaceAll(' ','')):null
-      const target=u.otp_email||(setupGmail?ownerEmail:v.email)
+      const target=u.otp_email||((setupGmail||deployed&&ownerEmail)?ownerEmail:v.email)
       if(!target)return bad('Masukkan alamat email.')
       const transport=blob||u.owner_smtp
       const data=await (transport?gmailService(transport):email).begin('enroll:'+s.user,target,[s.id,u.version])

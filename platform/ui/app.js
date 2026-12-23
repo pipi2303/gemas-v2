@@ -102,7 +102,7 @@ function signedIn(ok) {
     dialog.close()
     $('onSuccess').hidden=true
     $('create').reset()
-    $('login').elements.password.focus()
+    $('login').elements.username.focus()
   }
 }
 async function api(path,body) {
@@ -110,7 +110,7 @@ async function api(path,body) {
   if (response.status===401) {
     signedIn(false)
     if (path==='tenants' && !body) return
-    throw Error(path==='login'?'Periksa nama pengguna, kata sandi dan kode 2FA jika aktif.':'Sesi berakhir. Silakan masuk lagi.')
+    throw Error(path==='login'?'Periksa email atau nama pengguna, kata sandi dan kode verifikasi.':'Sesi berakhir. Silakan masuk lagi.')
   }
   if (!response.ok && response.headers.get('content-type')?.includes('application/json')) {
     throw Error((await response.json()).error)
@@ -210,7 +210,7 @@ async function refresh() {
   render()
 }
 $('search').oninput=render
-$('login').elements.username.oninput=()=>{
+$('login').elements.password.oninput=$('login').elements.username.oninput=()=>{
   $('loginCode').hidden=$('againEmail').hidden=true
   $('login').elements.code.value=$('login').elements.challenge.value=$('emailNotice').textContent=''
 }
@@ -236,6 +236,8 @@ $('login').onsubmit=e=>{
       $('login').elements.code.focus()
       $('emailNotice').textContent='Kode dikirim ke '+result.masked+'. Berlaku 5 menit. Maksimal 5 percobaan.'
       $('againEmail').hidden=false
+      $('againEmail').disabled=true
+      setTimeout(()=>{if($('login').elements.challenge.value===result.challenge)$('againEmail').disabled=false},60000)
       return
     }
     $('againEmail').hidden=true
@@ -1441,3 +1443,63 @@ const resetSupport=setupSupport({api,element,run,showPanel,stamp})
 const resetMessages=setupMessages({api,element,run,showPanel,stamp,refresh,targets:()=>tenants.filter(t=>t.status==='active'&&!t.expired).map(t=>({...t,title:plans.find(p=>p.id===t.plan)?.title||t.plan}))})
 const resetConfig=setupConfig({api,run,showPanel,stamp})
 api('identity').then(identity).catch(()=>{})
+
+const recoveryDialog=$('ownerRecovery'), recoveryForm=$('ownerRecoveryForm')
+let resetToken=new URLSearchParams(location.hash.slice(1)).get('reset')
+$('forgotOwner').hidden=!secureStack
+$('staffLogin').onclick=()=>{
+  const form=$('login'), field=form.elements.username
+  const staff=field.type==='email'
+  form.reset()
+  field.oninput()
+  field.type=staff?'text':'email'
+  field.placeholder=staff?'Nama pengguna staf':'Masukkan email Super Admin'
+  $('loginLabel').textContent=staff?'Nama pengguna':'Alamat email'
+  $('loginHint').textContent=staff?'Akses staf platform dan akun dalam masa transisi.':'Gunakan email Super Admin yang terdaftar.'
+  $('staffLogin').textContent=staff?'Masuk dengan email':'Masuk dengan nama pengguna'
+  $('forgotOwner').hidden=staff||!secureStack
+  $('message').textContent=''
+  field.focus()
+}
+$('forgotOwner').onclick=()=>{
+  recoveryForm.reset()
+  $('recoveryNotice').textContent=''
+  $('recoverySend').hidden=false
+  recoveryForm.elements.email.value=$('login').elements.username.value.trim()
+  recoveryDialog.showModal()
+}
+$('recoveryClose').onclick=()=>recoveryDialog.close()
+recoveryDialog.onclose=()=>{
+  recoveryForm.reset()
+  if(resetToken)location.reload()
+}
+if(resetToken){
+  history.replaceState(null,'',location.pathname)
+  $('recoveryHeading').textContent='Ganti kata sandi Super Admin'
+  $('recoveryHelp').textContent='Gunakan minimal 12 karakter, maksimal 72 byte. Setelah disimpan, semua sesi akan berakhir. OTP email tetap wajib.'
+  $('recoveryEmail').hidden=recoveryForm.elements.email.disabled=true
+  $('recoveryPassword').hidden=$('recoveryPassword').disabled=false
+  $('recoverySend').textContent='Simpan kata sandi'
+  recoveryDialog.showModal()
+}
+recoveryForm.onsubmit=async e=>{
+  e.preventDefault()
+  const fields=recoveryForm.elements
+  const notice=$('recoveryNotice')
+  $('recoverySend').disabled=true
+  try{
+    if(resetToken){
+      if(fields.password.value!==fields.repeat.value)throw Error('Kedua kata sandi harus sama.')
+      if(new TextEncoder().encode(fields.password.value).length>72)throw Error('Kata sandi maksimal 72 byte.')
+      await api('owner/reset',{token:resetToken,password:fields.password.value})
+      notice.textContent='Kata sandi tersimpan. Kembali dan masuk dengan email serta OTP.'
+    }else{
+      await api('owner/forgot',{email:fields.email.value})
+      notice.textContent='Jika email terdaftar sebagai Super Admin, periksa kotak masuk dan folder spam.'
+    }
+    recoveryForm.reset()
+    $('recoverySend').hidden=true
+    $('recoveryClose').focus()
+  }catch(error){notice.textContent=error.message}
+  finally{$('recoverySend').disabled=false}
+}

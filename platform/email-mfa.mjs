@@ -37,7 +37,17 @@ async function sendCode(transport,from,email,code,incident){
   text:incident?'SOC GEMAS v2 mendeteksi setidaknya 5 penolakan login dalam 10 menit. Lingkup '+incident.scope+'. Skor risiko '+(incident.risk??50)+'/100. IP '+incident.ip+'. Periksa insiden '+incident.id+' di Super Admin → Pusat Keamanan.':'Kode verifikasi Anda '+code+'. Berlaku 5 menit untuk satu kali pemakaian. Jangan berikan kepada siapa pun. Jika Anda tidak meminta kode ini, periksa keamanan akun Anda.'})
  if(!result.accepted?.length)throw Error()
 }
-export async function deliver(email,code,incident){
+export function deliver(email,code,incident){
+ return withTransport(email,(transport,from)=>sendCode(transport,from,email,code,incident))
+}
+export function deliverReset(email,url){
+ return withTransport(email,async(transport,from)=>{
+  const result=await transport.sendMail({from,to:email,subject:'Pemulihan kata sandi Super Admin GEMAS',
+   text:'Buka tautan berikut untuk mengganti kata sandi Super Admin. Berlaku satu kali selama 15 menit.\n\n'+url+'\n\nJika Anda tidak meminta pemulihan, abaikan email ini. Jangan bagikan tautan ini.'})
+  if(!result.accepted?.length)throw Error('Mail not accepted')
+ })
+}
+async function withTransport(email,send){
  if(!smtpReady()||!address.safeParse(email).success)throw Error()
  const env=process.env
  const transport=nodemailer.createTransport({
@@ -45,7 +55,7 @@ export async function deliver(email,code,incident){
     {host:'127.0.0.1',port:11025,secure:false,ignoreTLS:true}),
   connectionTimeout:4000,greetingTimeout:4000,socketTimeout:6000
  })
- try{await sendCode(transport,deployed?env.GEMAS_OTP_FROM:'noreply@gemas.test',email,code,incident)
+ try{await send(transport,deployed?env.GEMAS_OTP_FROM:'noreply@gemas.test')
  }finally{transport.close()}
 }
 export function emailService(db,key,send=deliver){

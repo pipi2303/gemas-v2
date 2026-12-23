@@ -474,3 +474,8 @@ summary{cursor:pointer;font-weight:600}
 #pam .bar{flex-wrap:wrap}
 #pamRows article[data-state=active]{border-left:4px solid #119777}
 #pamRows article[data-state=pending]{border-left:4px solid #cf8c24}
+
+#login .loginLinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:18px}
+#login .loginLinks button{border:0;background:transparent;padding:4px 0;color:#08645d;font-size:13px;width:auto;margin:0;text-decoration:underline;text-underline-offset:3px}
+#ownerRecovery fieldset{padding:0;border:none;margin:0}
+#recoveryNotice{color:#155753;line-height:1.5}

@@ -58,14 +58,18 @@
 </header>
 <main>
 <form id="login" hidden>
-<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p>Masuk dengan akun pengelola platform.</p><p id="loginSupport" hidden></p>
-<label>Nama pengguna<input name="username" value="owner" required autocomplete="username"></label>
-<label class="passSlot">Kata sandi<input autofocus type="password" name="password" autocomplete="current-password" required>
+<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p id="loginHint">Gunakan email Super Admin yang terdaftar.</p><p id="loginSupport" hidden></p>
+<label><span id="loginLabel">Alamat email</span><input type="email" autofocus name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan email Super Admin" maxlength="160"></label>
+<label class="passSlot">Kata sandi<input type="password" name="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
 <label id="loginCode" hidden>Kode verifikasi<input name="code" autocomplete="one-time-code" placeholder="Kode OTP email"></label>
 <input type="hidden" name="challenge"><p role="status" id="emailNotice"></p>
 <button type="button" id="againEmail" hidden>Kirim ulang setelah 60 detik</button>
 <button class="primary">Masuk</button>
+<div class="loginLinks">
+<button id="forgotOwner" type="button" hidden>Lupa kata sandi?</button>
+<button id="staffLogin" type="button">Masuk dengan nama pengguna</button>
+</div>
 </form>
 <section id="dashboard" hidden>
 <section id="overview" hidden>
@@ -869,6 +873,18 @@
 <p id="finDescription"></p><div id="finFields"></div>
 <p id="finPreview"></p><p id="finError" role="alert"></p>
 <button id="finSubmit" class="primary">Simpan</button>
+</form></dialog>
+<dialog id="ownerRecovery" aria-labelledby="recoveryHeading">
+<form id="ownerRecoveryForm">
+<h2 id="recoveryHeading">Pulihkan akses Super Admin</h2>
+<p id="recoveryHelp">Masukkan email Super Admin untuk menerima tautan sekali pakai yang berlaku 15 menit.</p>
+<label id="recoveryEmail">Alamat email<input type="email" name="email" autocomplete="email" required maxlength="160"></label>
+<fieldset id="recoveryPassword" hidden disabled>
+<label>Kata sandi baru<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<label>Ulangi kata sandi<input type="password" name="repeat" autocomplete="new-password" required></label>
+</fieldset>
+<p id="recoveryNotice" role="status"></p>
+<div class="actions"><button type="button" id="recoveryClose">Kembali</button><button class="primary" id="recoverySend">Kirim tautan</button></div>
 </form></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

@@ -93,7 +93,7 @@ export function setupSecurity({api,element,run,showPanel}){
     $('securityIdentity').textContent=[data.username,roles[data.role],data.ownerEmail].filter(Boolean).join(' · ')
     $('mfaStatus').textContent='Autentikasi dua faktor · '+(data.mfa?'Aktif':'Belum aktif')
     $('mfaInfo').textContent=data.email?'Setiap login memerlukan OTP email.':data.mfa?'Autentikator lama aktif. Nonaktifkan sebelum beralih ke OTP email.':'Tambahkan kode sekali pakai melalui email.'
-    $('mfaToggle').hidden=data.role!=='owner'&&!data.mfa
+    $('mfaToggle').hidden=data.emailOnly||(data.role!=='owner'&&!data.mfa)
     if(data.role!=='owner'&&!data.mfa)$('mfaInfo').textContent='Akun ini masuk tanpa OTP email.'
     $('mfaToggle').textContent=data.mfa?'Nonaktifkan MFA':'Aktifkan MFA email'
     $('mfaToggle').onclick=()=>data.mfa&&!data.email?

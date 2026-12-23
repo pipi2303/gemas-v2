@@ -1,3 +1,4 @@
+import {testOwnerAccess} from './owner-access.fixture.mjs'
 import {exhaustedOTP} from './threats.mjs'
 import {testPam} from './pam.fixture.mjs'
 import {testTrust} from './trust.fixture.mjs'
@@ -528,6 +529,9 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
       await testSOC(db)
       await testSSO(db)
       await db.query(emailSchema.replaceAll('CREATE TABLE','CREATE TEMP TABLE'))
+      await db.query('SAVEPOINT owner_fixture')
+      await testOwnerAccess(db)
+      await db.query('ROLLBACK TO owner_fixture')
       await testTrust(db)
       await testPam(db)
       let codeSent=''
