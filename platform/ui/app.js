@@ -88,12 +88,6 @@ function signedIn(ok) {
     $('sessionList').replaceChildren()
     $('securityIdentity').textContent=''
     $('accountList').replaceChildren()
-    $('emailPanel').hidden=true
-    $('emailRows').replaceChildren()
-    $('emailState').textContent=''
-    $('emailPolicy').reset()
-    $('emailPolicy').elements.slug.replaceChildren()
-    $('emailPolicy').elements.email.disabled=false
     menu(false)
     $('featureDialog').close()
     $('finder').close()
