@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Host-side helper for the single-domain stack. Never mount the live PG volume.
+set -euo pipefail
+umask 077
+project=${1:?project}
+case "$project" in
+  demo-gemas-v2-saas)
+    [[ $PWD == /opt/stacks/demo-gemas-v2-saas && -x ./compose-single ]]
+    keys="$PWD/.gemas-saas"
+    ;;
+  *)
+    [[ $project =~ ^gemas-v2-ci-[a-f0-9]{10}$ ]]
+    keys="$PWD/.gemas-saas/$project"
+    ;;
+esac
+dir="$PWD/.gemas-recovery/$project"
+ops="$(cd "$(dirname "$0")" && pwd)"
+image=gemas-v2-saas:dr-check
+run=(docker run --rm -i --network none --entrypoint sh
+  -v "$ops:/ops:ro" -v "$dir/password:/run/secrets/drkey:ro"
+  -e RESTIC_PASSWORD_FILE=/run/secrets/drkey -e RESTIC_REPOSITORY=/vault)
+if [[ ${2:-} == init ]]; then
+  docker image inspect "$image" >/dev/null
+  mkdir -p "$PWD/.gemas-recovery"
+  mkdir "$dir" "$dir/repository"
+  openssl rand -hex 32 > "$dir/password"
+  "${run[@]}" -v "$dir/repository:/vault" "$image" -ec 'restic init'
+  exit
+fi
+[[ -s $dir/password && -s $dir/repository/config ]]
+mkdir "$dir/busy"
+trap 'rmdir "$dir/busy"' EXIT
+case ${2:-} in
+  backup)
+    db="${project}-db-1"
+    [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$db") == "$project" ]]
+    for key in bootstrap registry master owner cert.pem key.pem; do
+      [[ -s "$keys/$key" ]]
+      run+=(-v "$keys/$key:/keys/$key:ro")
+    done
+    for vol in snapshots backups; do
+      name="${project}_$vol"
+      [[ $(docker volume inspect -f '{{index .Labels "com.docker.compose.project"}}' "$name") == "$project" ]]
+      run+=(--mount "type=volume,src=$name,dst=/input/$vol,readonly")
+    done
+    docker exec "$db" pg_basebackup -U gemas_bootstrap -Ft -X fetch -D - |
+      "${run[@]}" -v "$dir/repository:/vault" "$image" /ops/offline-container.sh backup
+    ;;
+  drill)
+    "${run[@]}" -v "$dir/repository:/vault:ro" "$image" /ops/offline-container.sh drill
+    ;;
+  *) echo 'Use init, backup or drill' >&2; exit 2;;
+esac

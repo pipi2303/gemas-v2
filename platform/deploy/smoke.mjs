@@ -275,6 +275,28 @@ try{
        assert.equal(renewed.json().user.mustChangePassword,true)
        assert.equal((await call(a,'/api/data/users',null,{cookie:renewed.cookie.split(';')[0]})).status,403)
        console.log('Profile update, staff reset, forced change and old session revocation OK')
+       for(const [id,role] of [['qa-operator','Operator'],['qa-majelis','Majelis'],['qa-sektor','Ketua Sektor']]){
+         const password=randomBytes(18).toString('hex')
+         const account={id,username:id,name:id,role,password,isActive:true}
+         assert.equal((await call(a,'/api/data/users/'+id,account,auth,'PUT')).status,200)
+         const signed=await call(a,'/api/auth/login',{username:id,password})
+         assert.equal(signed.status,200)
+         assert.equal(signed.json().user.role,role)
+         const headers={cookie:signed.cookie.split(';')[0]}
+         const check=async(path,status)=>{
+           const res=await call(a,path,null,headers)
+           assert.equal(res.status,status,role+' '+path+' '+res.status)
+         }
+         await check('/api/data/events',200)
+         await check('/api/data/churchAssets',role==='Majelis'?200:403)
+         await check('/api/data/users',403)
+         await check('/api/backup/counts',403)
+         await check('/api/backup/export',403)
+         assert.equal((await call(a,'/api/data/users/'+id,account,headers,'PUT')).status,403)
+         assert.equal((await call(a,'/api/auth/logout',{},headers)).status,200)
+         await check('/api/auth/me',401)
+       }
+       console.log('Tenant role access, denied staff writes, export restrictions and logout OK')
      }
      if(quotaCI&&slug===b){
        assert.equal((await call('admin','/api/trust')).status,401)
@@ -364,6 +386,31 @@ try{
        const summary=(await admin('metering')).json()
        assert.equal(summary.rows.find(r=>r.slug===a).total,800)
        console.log('Verified authenticated API, consent, one-time purchase, spending cap and stop')
+     }
+     if(single&&slug===b){
+       // Read the actual RBAC catalog without loading database code into the test runner.
+       const file=new URL('../../server/lib/permissionCache.ts',import.meta.url)
+       const catalog=fs.readFileSync(file,'utf8').match(/export const COLLECTION_PAGE[^=]*= \{([\s\S]*?)\n\};/)
+       assert.ok(catalog,'RBAC catalog missing')
+       const collections=catalog[1].split('\n').map(line=>line.trim()).filter(line=>line&&!line.startsWith('//')).map(line=>{
+         const key=line.match(/^(\w+):\s*\[/)
+         assert.ok(key,'Unexpected RBAC entry: '+line)
+         return key[1]
+       })
+       assert.ok(collections.length>0)
+       const paths=[...collections.map(c=>'/api/data/'+c+'?page=1&pageSize=1'),
+         '/api/v1/finance/fiscal-years','/api/permissions','/api/modules','/api/backup/counts']
+       for(const path of paths){
+         const own=await call(b,path,null,auth)
+         assert.equal(own.status,200,'own '+path+' '+own.status)
+         for(const [target,cookie] of [[a,auth],[b,first]]){
+           const other=await call(target,path,null,cookie)
+           assert.equal(other.status,401,'cross '+path+' '+other.status)
+         }
+       }
+       assert.equal((await call(b,'/api/backup/export',null,first)).status,401)
+       assert.equal((await call(b,'/api/data/users',null,auth)).json().some(u=>u.id==='qa-staff'),false)
+       console.log('Bidirectional isolation OK:',collections.length,'RBAC collections plus finance, permissions, modules and backup')
      }
      if(!first)first=auth
    }

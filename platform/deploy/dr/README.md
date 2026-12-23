@@ -71,3 +71,44 @@ Sebelum mengalihkan trafik, isolasi primary lama secara independen dan pastikan 
 Untuk HA lintas zona gunakan primary dan standby pada domain kegagalan berbeda, endpoint penulis tunggal dan kontrol fencing independen. Rancang juga redundansi gateway, broker, worker, penyimpanan berkas dan ingress sebelum mengklaim HA layanan penuh. Promosi otomatis tidak diaktifkan.
 
 Rujukan teknis [PostgreSQL failover](https://www.postgresql.org/docs/16/warm-standby-failover.html), [pg_verifybackup](https://www.postgresql.org/docs/16/app-pgverifybackup.html) dan [Restic S3](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html).
+
+## Uji offline untuk satu domain
+
+Gunakan Docker lokal pada host stack. Jalankan dari direktori proyek QA atau /opt/stacks/demo-gemas-v2-saas di VPS. Pada VPS, gunakan direktori rilis yang memuat skrip terbaru sebagai nilai `ops`. Perintah ini hanya mendukung proyek QA dengan nama acak yang valid dan stack demo SaaS. Pastikan image dibangun dari sumber tepercaya.
+
+```sh
+ops=platform/deploy/dr
+docker build -t gemas-v2-saas:dr-check -f "$ops/Dockerfile" "$ops"
+# Setel project ke nama proyek Docker Compose yang sudah diperiksa.
+bash "$ops/offline.sh" "${project:?}" init
+bash "$ops/offline.sh" "$project" backup
+bash "$ops/offline.sh" "$project" drill
+```
+
+Jalankan init hanya sekali. Simpan salinan password Restic dari .gemas-recovery/<project>/password di brankas terpisah. Repositori terenkripsi berada di .gemas-recovery/<project>/repository. Jangan masukkan keduanya ke Git. Salin repositori ke host pemulihan setelah backup selesai dan ambil password melalui kanal terpisah. Drill menggunakan repositori hanya-baca dan tidak memerlukan container sumber.
+
+Backup menjalankan pg_basebackup pada container database, memverifikasi manifest, lalu menyimpan klaster PostgreSQL, enam berkas kunci aplikasi dan TLS, snapshots, serta backups ke Restic. Jalankan di luar periode perubahan kunci dan pembersihan snapshot. Salinan berkas dan database diambil berurutan. Jika WAL terhapus saat penyalinan, backup harus diulang. Pantau ruang untuk data sementara dan pertumbuhan repositori. Tidak ada penghapusan otomatis.
+
+Drill memeriksa seluruh data Restic, memulihkan snapshot terakhir, menjalankan pg_verifybackup, menyalakan PostgreSQL di container tanpa jaringan, membaca jumlah tenant dan menjalankan pg_amcheck. Cocokkan jumlah tenant dengan sumber pada waktu backup. Tidak ada penimpaan volume database aktif. Skrip ini tidak memulihkan aplikasi, konfigurasi SMTP, konfigurasi proxy atau berkas deployment. Simpan konfigurasi dan rahasia operasional tersebut di brankas lain serta uji pemulihan layanan lengkap sebelum menyatakan siap bencana.
+
+### Jadwal VPS demo
+
+Unit demo-gemas-v2-saas-backup.service menjalankan backup kemudian drill dari ops/dr-20261223 di direktori stack. Timer menjalankannya pukul 00.20, 06.20, 12.20 dan 18.20 WIB dengan jeda acak maksimal lima menit. Periksa status dan jurnal setelah restart atau perubahan konfigurasi.
+
+```sh
+systemctl list-timers demo-gemas-v2-saas-backup.timer
+systemctl show demo-gemas-v2-saas-backup.service -p Result -p ExecMainStatus
+journalctl -u demo-gemas-v2-saas-backup.service -n 40 --no-pager
+```
+
+Jika gagal, periksa ruang disk, log dan proses backup yang masih berjalan sebelum mengatasi kunci busy. Backup dan drill berjalan berurutan. Simulasi yang gagal tetap dapat meninggalkan snapshot baru. Evaluasi biaya pemeriksaan penuh saat data bertambah. Timer tidak mengirim salinan ke luar VPS dan tidak menghapus snapshot.
+
+### Verifikasi salinan pada host lain
+
+Gunakan host pemulihan tepercaya dengan image gemas-v2-saas:dr-check dari Dockerfile ini. Salin direktori repository setelah pekerjaan berakhir. Jangan salin password ke lokasi penyimpanan arsip. Ambil berkas password dari brankas terpisah, lalu jalankan dari root repo pada host pemulihan.
+
+```sh
+bash platform/deploy/dr/verify-copy.sh /lokasi/repository /lokasi-terpisah/password
+```
+
+Cocokkan waktu UTC snapshot dan jumlah tenant dengan catatan sumber. Perintah tidak memerlukan akses VPS atau stack sumber. Gunakan hanya arsip tepercaya karena container akan menjalankan PostgreSQL dari data yang dipulihkan.

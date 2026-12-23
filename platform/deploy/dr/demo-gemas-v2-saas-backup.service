@@ -1,0 +1,12 @@
+[Unit]
+Description=GEMAS v2 SaaS encrypted backup and isolated restore verification
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/demo-gemas-v2-saas
+UMask=0077
+TimeoutStartSec=2h
+ExecStart=/bin/bash ops/dr-20261223/offline.sh demo-gemas-v2-saas backup
+ExecStart=/bin/bash ops/dr-20261223/offline.sh demo-gemas-v2-saas drill
