@@ -41,3 +41,22 @@ Dua snapshot terenkripsi telah disalin sekali dari VPS ke Mac di luar pelacakan 
 ### Keamanan kredensial dan persiapan pilot
 
 Kunci Restic stack demo tersimpan dan berhasil diverifikasi pada Keychain lokal Mac. Hak akses file rahasia stack diperiksa, direktori 0700 dan berkas 0600. Rotasi kredensial VPS bersama masih perlu dikoordinasikan. Pilot yang disiapkan menggunakan Gereja Demo, kode gereja-demo, paket starter tanpa tagihan. Verifikasi login Super Admin dengan OTP sebelum menjalankan onboarding.
+
+### Pilot Alpha dan Beta
+
+Jalankan `npm run pilot` dari terminal interaktif untuk VPS demo. Skrip menggunakan API HTTPS aplikasi dan login email Super Admin dengan OTP. Login pertama mengakhiri penggunaan nama owner. Siapkan kata sandi sementara dan permanen yang berbeda untuk masing-masing akun admin tenant. Simpan kredensial produksi secara terpisah. Jika proses terhenti, gunakan kata sandi tenant yang sedang berlaku ketika melanjutkan.
+
+Skrip hanya menerima paket aktif berharga nol untuk demo-alpha (Starter) dan demo-beta (Plus). Data sintetis tidak mencantumkan nomor telepon atau email anggota. Di QA lokal, dua kali eksekusi menghasilkan 100 dan 500 anggota, 25 dan 125 keluarga, dan lima sektor per tenant. Permintaan lintas tenant ditolak untuk anggota, keluarga dan sektor. Hasil QA tidak membuktikan provisioning VPS.
+
+### UAT tenant pilot
+
+- Jalankan `npm run pilot:uat` untuk demo VPS. Masukkan sandi permanen admin Alpha lalu Beta di Terminal. Tidak perlu kredensial Super Admin. Pengujian membuat dan mencabut sesi tanpa menulis data jemaat.
+- Untuk QA yang sudah diisi pilot, gunakan `node platform/deploy/uat.mjs --qa .gemas-saas/gemas-v2-ci-<id>` pada stack lokal port 11443. Hanya mode ini menambah, membaca, mengubah, dan menghapus satu jemaat sintetis per tenant.
+- Periksa identitas, paket, konfigurasi branding dan tautan, akses anonim, penolakan sesi silang, jumlah jemaat, keluarga, rekap sektor aktif, dan pencabutan sesi. Waktu baca satu permintaan hanya sampel.
+- UAT antarmuka terpisah memerlukan pengecekan menu kedua paket, pencarian jemaat, dan kecocokan laporan yang diekspor dengan rekap sektor.
+
+#### Uji antarmuka pilot di QA lokal
+
+Jalankan `node platform/deploy/uat-ui.cjs .gemas-saas/gemas-v2-ci-<id>` dengan Chrome dan modul Playwright tersedia di Node. Gunakan direktori QA yang sama dengan UAT API. Skrip mencari anggota terakhir Alpha dan Beta lewat Database Warga, membuka Laporan Sensus Jemaat, lalu memeriksa lembar Per Sektor di unduhan Excel. Setiap sektor harus memuat 20 jiwa dan 5 keluarga untuk Alpha atau 100 jiwa dan 25 keluarga untuk Beta. Total laki-laki dan perempuan masing-masing setengah jumlah jemaat aktif. Pemeriksaan ini belum mencakup PDF dan navigasi seluler.
+
+Untuk mengulang verifikasi VPS lewat Mac, buka `platform/deploy/uat.command`. Periksa status terakhir di `.gemas-saas/uat-result.log`. RUNNING berarti proses dimulai, PASS berarti kedua sesi selesai diuji dan dicabut. Jika FAILED, periksa tahap dan kategori kesalahan sebelum mengulang.

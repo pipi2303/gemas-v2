@@ -1,0 +1,51 @@
+// Local QA only. Run with Playwright on NODE_PATH and the QA directory as argument.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const XLSX=require('xlsx')
+async function main(){
+  const dir=process.argv[2]
+  assert.match(dir,/^\.gemas-saas\/gemas-v2-ci-[a-f0-9]{10}$/)
+  const {pilots}=await import('./pilot.mjs')
+  const browser=await chromium.launch({channel:'chrome',args:['--host-resolver-rules=MAP demo.gemas-v2.test 127.0.0.1','--no-proxy-server']})
+  try{
+    for(const {slug,label,count} of pilots){
+      const page=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}})
+      page.setDefaultTimeout(12000)
+      const origin='https://demo.gemas-v2.test:11443'
+      await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+      const menu=t=>page.getByText(t,{exact:true}).first()
+      console.log(slug)
+      await page.goto(origin+'/g/'+slug+'/')
+      await page.getByPlaceholder('Masukkan username Anda').fill('admin')
+      const password=page.getByPlaceholder('Masukkan password Anda')
+      await password.fill(fs.readFileSync(dir+'/'+slug+'.pilot','utf8'))
+      await password.press('Enter')
+      await menu('Database Jemaat').waitFor()
+      const open=async t=>{
+        if(!await menu(t).isVisible())await menu('Database Jemaat').click()
+        await menu(t).click()
+      }
+      await open('Database Warga')
+      const search=page.getByPlaceholder(/Cari nama, no. induk/)
+      const target='Simulasi '+label+' '+String(count).padStart(4,'0')
+      await search.fill(target)
+      await page.getByText(target,{exact:true}).first().waitFor()
+      await open('Laporan Sensus Jemaat')
+      const download=page.waitForEvent('download')
+      await menu('Ekspor Excel').click()
+      const sheet=XLSX.readFile(await (await download).path()).Sheets['Per Sektor']
+      const rows=XLSX.utils.sheet_to_json(sheet,{header:1})
+      assert.equal(rows.length,7)
+      const names=new Set(Array.from({length:5},(_,i)=>'Sektor '+label+' '+(i+1)))
+      for(const row of rows.slice(1,-1)){
+        assert.ok(names.delete(row[1]))
+        assert.deepEqual(row.slice(2,7),[count/5,count/10,count/10,count/20,count/5])
+      }
+      assert.deepEqual(rows.at(-1).slice(2,7),[count,count/2,count/2,count/4,count])
+      console.log('Pencarian, ekspor Excel, lima sektor dan total lulus')
+      await page.close()
+    }
+  }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e.message.split('Call log:')[0]);process.exitCode=1})

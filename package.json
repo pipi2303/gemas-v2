@@ -12,6 +12,8 @@
     "lint": "esbuild server/index.ts --bundle --platform=node --format=cjs --packages=external --outfile=/dev/null",
     "typecheck": "bash scripts/typecheck-ratchet.sh",
     "setup:gmail": "node platform/setup-gmail.mjs",
+    "pilot": "node platform/deploy/pilot.mjs --demo",
+    "pilot:uat": "node platform/deploy/uat.mjs --demo",
     "lab:db": "node platform/setup.mjs && docker compose --env-file .gemas-local/local.env -f platform/compose.yml up -d --wait",
     "lab:build": "vite build --outDir .gemas-local/web && vite build -c vite.jemaat.config.ts --outDir ../../.gemas-local/web/jemaat",
     "lab": "node platform/server.mjs",
