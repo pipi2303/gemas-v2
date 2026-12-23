@@ -885,6 +885,19 @@
 </fieldset>
 <p id="recoveryNotice" role="status"></p>
 <div class="actions"><button type="button" id="recoveryClose">Kembali</button><button class="primary" id="recoverySend">Kirim tautan</button></div>
-</form></dialog>
+</form>
+<section id="recoverySent" hidden>
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="9" width="32" height="23" rx="4"/><path d="m6 12 12 9q2 1.5 4 0l12-9"/>
+  </svg>
+  <h2 id="sentHeading" tabindex="-1">Periksa email Anda</h2>
+  <p>Jika alamat ini terdaftar sebagai Super Admin, kami akan mengirim tautan pemulihan ke</p>
+  <bdi id="sentAddress"></bdi>
+  <p>Tautan berlaku <b>15 menit</b> dan hanya bisa digunakan sekali. Periksa juga folder spam.</p>
+  <button type="button" id="sentBack" class="primary">Kembali ke login</button>
+  <p id="resendNotice" role="status"></p>
+  <div id="resendRow">Belum menerima email? <button type="button" id="resendLink" disabled>Kirim ulang dalam 05:00</button></div>
+</section>
+</dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

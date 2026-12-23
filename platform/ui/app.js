@@ -1461,7 +1461,48 @@ $('staffLogin').onclick=()=>{
   $('message').textContent=''
   field.focus()
 }
+let recoveryTimer, recoveryRequest=0, recoveryAddress='', retryAfter=0
+function updateRetry(){
+  const seconds=Math.max(0,Math.ceil((retryAfter-Date.now())/1000))
+  const button=$('resendLink')
+  button.disabled=seconds>0
+  button.textContent=seconds?'Kirim ulang dalam '+String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'):'Kirim ulang'
+  if(!seconds)clearInterval(recoveryTimer)
+}
+function showSent(email){
+  recoveryAddress=email
+  const [name,domain]=email.split('@')
+  $('sentAddress').textContent=name[0]+'•••••'+(name.length>2?name.slice(-1):'')+'@'+domain
+  recoveryForm.hidden=true
+  $('recoverySent').hidden=false
+  recoveryDialog.setAttribute('aria-labelledby','sentHeading')
+  $('sentHeading').focus()
+  clearInterval(recoveryTimer)
+  updateRetry()
+  if(retryAfter>Date.now())recoveryTimer=setInterval(updateRetry,1000)
+}
+async function requestLink(address){
+  const request=++recoveryRequest
+  const retry=recoveryForm.hidden
+  const notice=$(retry?'resendNotice':'recoveryNotice')
+  const button=$(retry?'resendLink':'recoverySend')
+  button.disabled=true
+  notice.textContent='Memproses permintaan…'
+  try{
+    await api('owner/forgot',{email:address})
+    if(request!==recoveryRequest||!recoveryDialog.open)return
+    retryAfter=Date.now()+300000
+    recoveryForm.reset()
+    notice.textContent=retry?'Permintaan baru diterima. Periksa kembali email Anda.':''
+    showSent(address)
+  }catch(error){
+    if(request===recoveryRequest){notice.textContent=error.message;button.disabled=false}
+  }
+}
+$('resendLink').onclick=()=>requestLink(recoveryAddress)
+$('sentBack').onclick=()=>recoveryDialog.close()
 $('forgotOwner').onclick=()=>{
+  $('recoverySend').disabled=false
   recoveryForm.reset()
   $('recoveryNotice').textContent=''
   $('recoverySend').hidden=false
@@ -1470,6 +1511,12 @@ $('forgotOwner').onclick=()=>{
 }
 $('recoveryClose').onclick=()=>recoveryDialog.close()
 recoveryDialog.onclose=()=>{
+  recoveryRequest++
+  clearInterval(recoveryTimer)
+  recoveryForm.hidden=false
+  $('recoverySent').hidden=true
+  $('sentAddress').textContent=$('resendNotice').textContent=''
+  recoveryDialog.setAttribute('aria-labelledby','recoveryHeading')
   recoveryForm.reset()
   if(resetToken)location.reload()
 }
@@ -1485,18 +1532,22 @@ if(resetToken){
 recoveryForm.onsubmit=async e=>{
   e.preventDefault()
   const fields=recoveryForm.elements
+  if(!resetToken){
+    const address=fields.email.value.trim()
+    if(address.toLowerCase()===recoveryAddress.toLowerCase()&&Date.now()<retryAfter){
+      recoveryForm.reset()
+      showSent(address)
+      return
+    }
+    return requestLink(address)
+  }
   const notice=$('recoveryNotice')
   $('recoverySend').disabled=true
   try{
-    if(resetToken){
       if(fields.password.value!==fields.repeat.value)throw Error('Kedua kata sandi harus sama.')
       if(new TextEncoder().encode(fields.password.value).length>72)throw Error('Kata sandi maksimal 72 byte.')
       await api('owner/reset',{token:resetToken,password:fields.password.value})
       notice.textContent='Kata sandi tersimpan. Kembali dan masuk dengan email serta OTP.'
-    }else{
-      await api('owner/forgot',{email:fields.email.value})
-      notice.textContent='Jika email terdaftar sebagai Super Admin, periksa kotak masuk dan folder spam.'
-    }
     recoveryForm.reset()
     $('recoverySend').hidden=true
     $('recoveryClose').focus()

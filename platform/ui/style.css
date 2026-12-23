@@ -479,3 +479,16 @@ summary{cursor:pointer;font-weight:600}
 #login .loginLinks button{border:0;background:transparent;padding:4px 0;color:#08645d;font-size:13px;width:auto;margin:0;text-decoration:underline;text-underline-offset:3px}
 #ownerRecovery fieldset{padding:0;border:none;margin:0}
 #recoveryNotice{color:#155753;line-height:1.5}
+
+#ownerRecovery{max-height:92dvh;padding:clamp(20px,5vw,32px)}
+#ownerRecoveryForm .actions{margin-top:16px}
+#recoverySent{text-align:center}
+#recoverySent svg{display:block;width:64px;height:64px;padding:14px;margin:0 auto 16px;background:#e0f6f1;color:#006b61;border-radius:50%}
+#sentHeading{font-size:22px;line-height:1.3;margin-bottom:10px;outline:none}
+#recoverySent p{line-height:1.55}
+#sentAddress{display:block;margin:6px 0 14px;color:#00685f;font-weight:650;overflow-wrap:anywhere}
+#sentBack{display:block;width:100%;margin:22px 0 16px;min-height:44px}
+#resendRow{border-top:1px solid #e3ebee;padding-top:14px;color:#526976;font-size:13px}
+#resendLink{display:block;margin:0 auto;padding:6px 12px;border:none;background:none;color:#00685f;font-size:14px;text-decoration:underline}
+#resendLink:disabled{cursor:default;text-decoration:none;color:#526976;font-variant-numeric:tabular-nums;opacity:1}
+#resendNotice:not(:empty){margin-bottom:12px;font-size:13px}
