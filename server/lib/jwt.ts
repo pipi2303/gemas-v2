@@ -8,6 +8,7 @@ export interface JWTPayload {
   name: string;
   jti?: string;
   iat?: number;
+  credentialVersion?: string;
   epoch?: number;
   browser?: string;
   method?: string;
@@ -45,6 +46,11 @@ export function getJwtSecret(): string {
 function secret(): string {
   if (process.env.GEMAS_LAB_SOCKET && process.env.GEMAS_STAFF_SECRET) return process.env.GEMAS_STAFF_SECRET;
   return getJwtSecret();
+}
+
+// Bind SaaS sessions to the current credential without publishing its stored hash.
+export function credentialVersion(password: string) {
+  return crypto.createHmac('sha256', secret()).update('staff-session-v1:').update(password).digest('base64url');
 }
 
 export function signToken(payload: JWTPayload): string {

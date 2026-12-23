@@ -13,7 +13,9 @@ export function tenantCookies(cookies,prefix){
  return cookies.map(cookie=>{
   const [pair,...attrs]=cookie.split(/;\s*/)
   const path=attrs.find(a=>/^path=/i.test(a))?.slice(5)||'/'
+  // writeHead may pass upstream cookies through the setHeader hook again.
+  const scoped=path===prefix||path.startsWith(prefix+'/')?path:prefix+path
   return [pair.replace(/^__Host-/,'__Secure-'),...attrs.filter(a=>!/^(domain|path|samesite)=/i.test(a)),
-    'Path='+prefix+path,'SameSite=Lax'].join('; ')
+    'Path='+scoped,'SameSite=Lax'].join('; ')
  })
 }

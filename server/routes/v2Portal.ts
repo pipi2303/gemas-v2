@@ -106,7 +106,7 @@ router.post('/auth/verify-otp', otpVerifyLimiter, async (req: Request, res: Resp
       ip: req.ip, userAgent: req.headers['user-agent'],
     });
     res.cookie(JEMAAT_COOKIE, token, cookieOptions());
-    res.json({ ok: true, token, ...sessionSummary(session) });
+    res.set('Cache-Control','no-store').json({ ok: true, ...(process.env.GEMAS_LAB_SOCKET ? {} : {token}), ...sessionSummary(session) });
   } catch (err) {
     fail(res, err, 'Verifikasi OTP');
   }

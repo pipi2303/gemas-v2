@@ -4,11 +4,14 @@ import {randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const keys=process.env.GEMAS_RECOVERED_KEYS||'.gemas-saas'
-const port=keys.includes('/gemas-v2-ci-')?10443:process.env.GEMAS_RECOVERED_KEYS?9443:8443
+const single=process.argv.includes('--single-domain-qa')
+if(single)assert.match(keys,/^\.gemas-saas\/gemas-v2-ci-[a-f0-9]{10}$/)
+const port=single?11443:keys.includes('/gemas-v2-ci-')?10443:process.env.GEMAS_RECOVERED_KEYS?9443:8443
 const ca=fs.readFileSync(keys+'/cert.pem')
 const owner=process.env.GEMAS_SAAS_TEST_PASSWORD||fs.readFileSync(keys+'/owner','utf8').trim()
 function call(slug,path,data,extra={},method=data?'POST':'GET',agent=false){
- const servername=slug+'.gemas-v2.test'
+ if(single&&slug!=='admin')path='/g/'+slug+path
+ const servername=(single?'demo':slug)+'.gemas-v2.test'
  const host=servername+':'+port
  return new Promise((resolve,reject)=>{
    const req=https.request({hostname:'127.0.0.1',port,servername,ca,path,method,agent,
@@ -244,11 +247,35 @@ try{
      created.push(slug)
      const login=await call(slug,'/api/auth/login',{username:'admin',password})
      assert.equal(login.status,200)
-     const auth={authorization:'Bearer '+login.json().token}
-     assert.equal((await call(slug,'/api/auth/change-password',{currentPassword:password,newPassword:randomBytes(18).toString('hex')},auth,'PUT')).status,200)
+     assert.equal('token' in login.json(),false)
+     assert.ok(login.cookie?.includes('HttpOnly')&&login.cookie.includes('Secure')&&login.cookie.includes('SameSite=Lax'))
+     if(single)assert.deepEqual(login.cookie.split(/;\s*/).filter(a=>/^path=/i.test(a)),['Path=/g/'+slug+'/'])
+     const auth={cookie:login.cookie.split(';')[0]}
+     const changed=await call(slug,'/api/auth/change-password',{currentPassword:password,newPassword:randomBytes(18).toString('hex')},auth,'PUT')
+     assert.equal(changed.status,200)
+     assert.equal((await call(slug,'/api/auth/me',null,auth)).status,401)
+     auth.cookie=changed.cookie.split(';')[0]
      const portal=await call(slug,'/api/self-service',null,auth)
      assert.equal(portal.status,200)
      assert.equal(portal.json().name,'QA '+slug)
+     if(single&&slug===a){
+       const profile={id:'qa-staff',name:'QA Staff',role:'Operator',username:'qa-staff',isActive:true}
+       const update=patch=>call(a,'/api/data/users/'+profile.id,{...profile,...patch},auth,'PUT')
+       const staffLogin=password=>call(a,'/api/auth/login',{username:profile.username,password})
+       const original=randomBytes(16).toString('hex'),temporary=randomBytes(16).toString('hex')
+       assert.equal((await update({password:original})).status,200)
+       assert.equal((await update({name:'Updated'})).status,200)
+       const staff=await staffLogin(original)
+       assert.equal(staff.status,200)
+       const oldAuth={cookie:staff.cookie.split(';')[0]}
+       assert.equal((await update({password:temporary})).status,200)
+       assert.equal((await call(a,'/api/auth/me',null,oldAuth)).status,401)
+       const renewed=await staffLogin(temporary)
+       assert.equal(renewed.status,200)
+       assert.equal(renewed.json().user.mustChangePassword,true)
+       assert.equal((await call(a,'/api/data/users',null,{cookie:renewed.cookie.split(';')[0]})).status,403)
+       console.log('Profile update, staff reset, forced change and old session revocation OK')
+     }
      if(quotaCI&&slug===b){
        assert.equal((await call('admin','/api/trust')).status,401)
        const trust=(await admin('trust')).json()
@@ -280,7 +307,7 @@ try{
        assert.equal((await admin('soc')).json().enforce,false)
        assert.ok(soc.log.some(row=>row.scope==='Platform'&&row.result==='success'))
        assert.ok(soc.log.some(row=>row.scope===a&&row.result==='success'))
-       assert.ok(!JSON.stringify(soc).includes(login.json().token))
+       assert.ok(!JSON.stringify(soc).includes(auth.cookie.split('=')[1]))
        console.log('SOC gateway and staff sign-in telemetry OK')
        const market=body=>call(a,'/api/self-service',body,auth)
        const install={action:'market-install',code:'profile'}
@@ -412,6 +439,15 @@ try{
      console.log('Simulated finance, voucher, receipt, match, refund, cash flow and PDF OK')
    }
    const path='tenants/'+a
+   if(single){
+     assert.equal((await call('admin','/api/tenants',null,first)).status,401)
+     assert.equal((await call(a,'/api/auth/logout',{},first)).status,200)
+     assert.equal((await call(a,'/api/auth/me',null,first)).status,401)
+     assert.equal((await admin(path+'/schedule',{enabled:true,hour:2,keep:7})).status,200)
+     assert.equal((await admin(path+'/scheduled',{})).status,200)
+     assert.equal((await admin(path+'/schedule',{enabled:false,hour:2,keep:7})).status,200)
+     console.log('Cookie logout, revocation and scheduled backup OK')
+   }
    const copy=await admin(path+'/backup',{})
    assert.equal(copy.status,200)
    const {id}=copy.json()

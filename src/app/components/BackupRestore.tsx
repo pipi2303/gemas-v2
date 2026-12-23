@@ -7,7 +7,7 @@ import {
   Database, Activity, Users, Upload,
 } from 'lucide-react';
 import { Card } from './ui/card';
-import { api, getToken } from '../../lib/apiClient';
+import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   backupAllData, exportMembersToExcel, exportMembersToPDF,
@@ -166,7 +166,6 @@ export function BackupRestore() {
     setExportingJSON(true);
     try {
       const res = await tenantFetch('/api/backup/export', {
-        headers: { Authorization: `Bearer ${getToken() ?? ''}` },
         credentials: 'include',
       });
       if (!res.ok) {

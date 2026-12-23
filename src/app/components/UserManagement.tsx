@@ -102,7 +102,12 @@ export function UserManagement() {
     const assignedSectorId = isRoleSectorScoped(formData.role) ? (formData.assignedSectorId || undefined) : undefined;
 
     if (formMode === 'add') {
-      addUser({ ...formData, assignedSectorId } as any);
+      try {
+        await addUser({ ...formData, assignedSectorId } as any);
+      } catch (err: any) {
+        toast.error(err?.message || 'Gagal menambahkan pengguna');
+        return;
+      }
       toast.success(`Pengguna ${formData.name} berhasil ditambahkan`);
       setIsFormOpen(false);
     } else if (selectedUser) {
@@ -133,8 +138,8 @@ export function UserManagement() {
 
   const handleResetPassword = async () => {
     if (resetPasswordUser) {
-      const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-      const tempPassword = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      const tempPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
       try {
         await updateUser(resetPasswordUser.id, { password: tempPassword });
         setResetPasswordUser(null);
@@ -466,7 +471,7 @@ export function UserManagement() {
             <AlertDialogTitle>Reset Password</AlertDialogTitle>
             <AlertDialogDescription>
               Apakah Anda yakin ingin mereset password untuk <strong>{resetPasswordUser?.name}</strong>?
-              Password sementara akan digenerate secara acak dan ditampilkan setelah reset.
+              Sesi lama akan berakhir. Sampaikan kata sandi sementara melalui jalur pribadi. Pengguna wajib menggantinya saat masuk.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

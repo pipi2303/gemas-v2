@@ -2,19 +2,20 @@ import { tenantFetch, storagePrefix } from './tenantPath';
 import { collectionEnabled, loadAppConfig } from './appConfig';
 import { toast } from 'sonner';
 
-export function getToken(): string | null {
-  return localStorage.getItem(storagePrefix + 'token') || localStorage.getItem(storagePrefix + 'gemas_token') || null;
+// Only a successful server response may enable background writes.
+let signedIn = false;
+export function setSessionActive(active: boolean) {
+  signedIn = active;
 }
+export function hasSession() { return signedIn; }
 
-export function setToken(token: string) {
-  localStorage.setItem(storagePrefix + 'token', token);
-  localStorage.setItem(storagePrefix + 'gemas_token', token);
-}
-
-export function clearToken() {
-  localStorage.removeItem(storagePrefix + 'token');
-  localStorage.removeItem(storagePrefix + 'gemas_token');
-  localStorage.removeItem(storagePrefix + 'currentUser');
+// Remove credentials left by older builds. Browser storage never proves identity.
+export function removeLegacySession() {
+  try {
+    for (const key of ['token', 'gemas_token', 'currentUser']) {
+      localStorage.removeItem(storagePrefix + key);
+    }
+  } catch { /* storage may be disabled */ }
 }
 
 // Bug fix (produksi bahterakasih.raksadigital.com, 2026-10-02): payload.error
@@ -43,13 +44,9 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     if (method === 'GET' && url === '/api/data/' + collection) return [] as T;
     throw new Error('Fitur tidak tersedia untuk gereja ini.');
   }
-  const token = getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   let res: Response;
   try {
@@ -97,7 +94,10 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
   if (res.status === 401) {
     if (!url.includes('/api/auth/login')) {
-      clearToken();
+      if (signedIn) {
+        setSessionActive(false);
+        window.dispatchEvent(new Event('gemas:session-ended'));
+      }
     }
     throw new Error(extractErrorMessage(payload, 'Sesi telah berakhir atau tidak memiliki izin'));
   }
@@ -136,8 +136,7 @@ export const api = {
 /** Fire-and-forget upsert — tidak block UI */
 export function apiSave(collection: string, id: string, data: unknown) {
   if (!collectionEnabled(collection)) return;
-  const token = getToken();
-  if (!token) return; // Jangan request jika belum login
+  if (!hasSession()) return; // Jangan request jika belum login
   api.put(`/api/data/${collection}/${id}`, data)
     .catch(err => {
       console.warn(`[apiSave] ${collection}/${id}:`, err?.message || err);
@@ -146,8 +145,7 @@ export function apiSave(collection: string, id: string, data: unknown) {
 
 /** Fire-and-forget delete — tidak block UI */
 export function apiRemove(collection: string, id: string) {
-  const token = getToken();
-  if (!token) return; // Jangan request jika belum login
+  if (!hasSession()) return; // Jangan request jika belum login
   api.delete(`/api/data/${collection}/${id}`)
     .catch(err => {
       console.warn(`[apiRemove] ${collection}/${id}:`, err?.message || err);

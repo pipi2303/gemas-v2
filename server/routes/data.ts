@@ -1626,7 +1626,19 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
     if (auditErr) { res.status(403).json({ error: auditErr }); return; }
   }
 
+  let originalCredential: string | undefined;
   if (collection === 'users') {
+    const existingUser = await getOne<any>('users', id);
+    originalCredential = existingUser?.password;
+    if (process.env.GEMAS_LAB_SOCKET && data.password && isHashed(String(data.password))) {
+      res.status(400).json({error:'Masukkan kata sandi baru.'}); return;
+    }
+    if (existingUser && data.password === undefined) {
+      data.password = existingUser.password;
+      data.mustChangePassword = existingUser.mustChangePassword === true;
+    } else if (existingUser && data.password) {
+      data.mustChangePassword = true;
+    }
     const lastAdminErr = await blockLastAdminRemoval(id, data);
     if (lastAdminErr) { res.status(403).json({ error: lastAdminErr }); return; }
     const dupUsernameErr = await blockDuplicateUsername(id, data);
@@ -1750,7 +1762,14 @@ router.put('/:collection/:id', requireAuth, requirePermission(), async (req: Aut
       res.json({ ok: true, data: saved.data, ledgerError: saved.ledgerError });
       return;
     }
-    await upsert(collection, id, data);
+    if (collection === 'users' && process.env.GEMAS_LAB_SOCKET && originalCredential) {
+      const saved = await getPool().query(
+        "UPDATE gemas_store SET data=$1, updated_at=now() WHERE collection='users' AND id=$2 AND data::jsonb->>'password'=$3",
+        [JSON.stringify(data),id,originalCredential]);
+      if (!saved.rowCount) { res.status(409).json({error:'Akun berubah. Muat ulang halaman.'}); return; }
+    } else {
+      await upsert(collection, id, data);
+    }
     const action = beforeData ? 'Mengubah' : 'Menambahkan';
     await recordAuditLog(req, action, collection, id, beforeData, data);
     res.json({ ok: true });

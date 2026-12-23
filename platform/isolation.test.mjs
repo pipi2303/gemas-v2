@@ -76,13 +76,16 @@ test('isolasi tenant dan kontrol Super Admin',async()=>{
       assert.ok((await call(slug,'/api/config')).text.includes(slug))
       const login=await call(slug,'/api/auth/login',{username:'admin',password:adminPassword})
       assert.equal(login.status,200)
-      tokens.push({authorization:'Bearer '+JSON.parse(login.text).token})
+      tokens.push({cookie:login.cookie})
       const auth=tokens.at(-1)
       assert.equal((await call(slug,'/api/self-service',null,auth)).status,403)
       passwords.push(randomBytes(16).toString('hex'))
-      assert.equal((await call(slug,'/api/auth/change-password',{
+      const changed=await call(slug,'/api/auth/change-password',{
         currentPassword:adminPassword,newPassword:passwords.at(-1)
-      },auth,'PUT')).status,200)
+      },auth,'PUT')
+      assert.equal(changed.status,200)
+      assert.equal((await call(slug,'/api/auth/me',null,auth)).status,401)
+      auth.cookie=changed.cookie
       const write=await call(slug,'/api/data/sectors/same-id',{
         id:'same-id',name:slug,leader:'Simulasi',leaderContact:'000000000'
       },auth,'PUT')
@@ -197,7 +200,7 @@ test('isolasi tenant dan kontrol Super Admin',async()=>{
     assert.equal((await staff()).status,200)
     const loginStaff=await call(a,'/api/auth/login',{username:'staff',password:staffPassword})
     assert.equal(loginStaff.status,200)
-    const staffToken={authorization:'Bearer '+JSON.parse(loginStaff.text).token}
+    const staffToken={cookie:loginStaff.cookie}
     assert.equal((await call(a,portal,null,staffToken)).status,403)
     assert.equal((await addMember('Demo Tiga')).status,200)
     assert.deepEqual(JSON.parse((await admin('tenants/'+a)).text).usage,{members:2,users:2})
@@ -295,7 +298,7 @@ test('isolasi tenant dan kontrol Super Admin',async()=>{
     assert.equal((await me(a,0)).status,401)
     assert.equal((await me(b,1)).status,200)
     const login=await call(a,'/api/auth/login',{username:'admin',password:passwords[0]})
-    const data=await call(a,'/api/data/sectors',null,{authorization:'Bearer '+JSON.parse(login.text).token})
+    const data=await call(a,'/api/data/sectors',null,{cookie:login.cookie})
     assert.ok(data.text.includes(a) && !data.text.includes('Sesudah'))
     const log=JSON.parse((await admin('audit?q='+a)).text)
     assert.ok(log.rows.some(e=>e.action.includes('Pemulihan selesai')))

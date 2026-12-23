@@ -94,7 +94,7 @@ test('akun platform, hak akses, sesi, OTP hanya untuk Super Admin',async()=>{
     try{
       assert.equal((await request(owner,'email-mfa',{current,slug,mode:'always',email,username:'admin'})).status,410)
       const staff=await call(slug,'/api/auth/login',{username:'admin',password})
-      assert.ok(JSON.parse(staff.text).token)
+      assert.ok(staff.cookie && !('token' in JSON.parse(staff.text)))
       assert.equal((await call(slug,'/api/auth/email-otp',{})).status,410)
     }finally{
       await request(owner,'tenants/'+slug,{status:'suspended'})

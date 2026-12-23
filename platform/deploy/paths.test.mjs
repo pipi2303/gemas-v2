@@ -10,6 +10,7 @@ test('kode gereja memisahkan halaman dan API, tanpa memakai query sebagai tenant
 })
 test('cookie sesi, SSO dan logout dibatasi pada satu kode gereja',()=>{
  const cookies=tenantCookies(['gemas_token=jwt; Path=/; HttpOnly; Secure; SameSite=None','__Host-gemas-state=; Max-Age=0; Path=/; Secure','member=a; Path=/api/v2/jemaat; Secure'],'/g/qa')
+ assert.deepEqual(tenantCookies(cookies,'/g/qa'),cookies)
  assert.equal(cookies[0],'gemas_token=jwt; HttpOnly; Secure; Path=/g/qa/; SameSite=Lax')
  assert.match(cookies[1],/^__Secure-gemas-state=; Max-Age=0; Secure; Path=\/g\/qa\//)
  assert.ok(cookies[2].includes('Path=/g/qa/api/v2/jemaat;'))

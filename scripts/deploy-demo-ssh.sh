@@ -11,15 +11,15 @@ set -euo pipefail
 VPS_HOST="123.176.120.78"
 VPS_PORT="1880"
 VPS_USER="${VPS_USER:-root}"
-VPS_PASS="${VPS_PASS:-P@ssw0rd123\$}"  # override: VPS_PASS=xxx bash scripts/deploy-demo-ssh.sh
+VPS_KEY="${VPS_KEY:-$HOME/.ssh/id_ed25519_deploy}"
 STACK_DIR="/opt/stacks/demo-gemas-v2"
 IMAGE="ghcr.io/pipi2303/gemas-v2:latest"
 
-SSH="sshpass -p '${VPS_PASS}' ssh -p $VPS_PORT -o StrictHostKeyChecking=no -o PreferredAuthentications=password $VPS_USER@$VPS_HOST"
+SSH=(ssh -i "$VPS_KEY" -p "$VPS_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 "$VPS_USER@$VPS_HOST")
 
 echo "==> Connecting to $VPS_USER@$VPS_HOST:$VPS_PORT"
 
-eval "$SSH" bash -s << 'REMOTE'
+"${SSH[@]}" bash -s << 'REMOTE'
 set -euo pipefail
 
 STACK_DIR="/opt/stacks/demo-gemas-v2"

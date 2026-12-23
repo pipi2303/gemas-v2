@@ -3,7 +3,7 @@ import {staffEmail} from '../lib/staffEmail.js';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
-import { getAll, upsert } from '../lib/db.js';
+import { getAll, getPool, upsert } from '../lib/db.js';
 import { signToken, verifyToken } from '../lib/jwt.js';
 import { logger } from '../lib/logger.js';
 import { hashPassword, verifyPassword } from '../lib/passwordUtils.js';
@@ -16,7 +16,7 @@ function cookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+    sameSite: 'lax' as const,
     maxAge: COOKIE_MAX_AGE,
   };
 }
@@ -70,7 +70,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 function issueSession(req:Request,res:Response,user:any,method:string){
     if(process.env.GEMAS_LAB_SOCKET)res.set('X-Gemas-Session-Issued','1');
     const token = signToken({
-      ...sessionClaims(req,method),
+      ...sessionClaims(req,method,user.password),
       userId: user.id, username: user.username,
       role: user.role, name: user.name || user.fullName || user.username,
     });
@@ -78,7 +78,8 @@ function issueSession(req:Request,res:Response,user:any,method:string){
     res.cookie(COOKIE_NAME, token, cookieOptions());
     const { password: _pw, ...safeUser } = user;
     logger.info('User logged in', { username: user.username, role: user.role });
-    res.json({ token, user: safeUser });
+    res.set('Cache-Control','no-store');
+    res.json(process.env.GEMAS_LAB_SOCKET ? { user: safeUser } : { token, user: safeUser });
 }
 
 router.post('/sso/finish',loginLimiter,async(req:Request,res:Response)=>{
@@ -152,11 +153,25 @@ router.put('/change-password', async (req: Request, res: Response) => {
     const { valid } = await verifyPassword(currentPassword, user.password);
     if (!valid) { res.status(400).json({ error: 'Password saat ini salah' }); return; }
 
-    await upsert('users', user.id, {
-      ...user,
-      password: await hashPassword(newPassword),
-      mustChangePassword: false,
-    });
+    const password = await hashPassword(newPassword);
+    if (!process.env.GEMAS_LAB_SOCKET) {
+      await upsert('users', user.id, { ...user, password, mustChangePassword: false });
+    } else {
+      const changed = await getPool().query(
+        `UPDATE gemas_store SET data=(data::jsonb || $1::jsonb)::text,updated_at=now()
+         WHERE collection='users' AND id=$2 AND data::jsonb->>'password'=$3
+           AND coalesce(data::jsonb->>'isActive','true')='true'`,
+        [JSON.stringify({password,mustChangePassword:false}),user.id,user.password]);
+      if (!changed.rowCount) { res.status(409).json({error:'Akun berubah. Masuk kembali.'}); return; }
+
+      // Preserve original login time. Tokens held by other devices now fail validation.
+      const renewed = signToken({
+        ...sessionClaims(req,payload.method || 'password',password), iat:payload.iat,
+        userId:user.id, username:user.username, role:user.role, name:payload.name,
+      });
+      res.cookie(COOKIE_NAME,renewed,cookieOptions());
+      res.set('Cache-Control','no-store');
+    }
 
     logger.info('User changed own password', { username: user.username });
     res.json({ ok: true });
