@@ -46,8 +46,13 @@ case ${2:-} in
     docker exec "$db" pg_basebackup -U gemas_bootstrap -Ft -X fetch -D - |
       "${run[@]}" -v "$dir/repository:/vault" "$image" /ops/offline-container.sh backup
     ;;
+  retention)
+    "${run[@]}" -v "$dir/repository:/vault:ro" "$image" -ec '
+      restic --no-lock forget --dry-run --host gemas-single --tag offline --path /bundle \
+        --keep-within 7d --keep-daily 30 --keep-weekly 12 --keep-monthly 12'
+    ;;
   drill)
     "${run[@]}" -v "$dir/repository:/vault:ro" "$image" /ops/offline-container.sh drill
     ;;
-  *) echo 'Use init, backup or drill' >&2; exit 2;;
+  *) echo 'Use init, backup, drill or retention' >&2; exit 2;;
 esac

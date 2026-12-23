@@ -29,3 +29,15 @@ Di browser, masuk ke tenant A dan muat ulang halaman. Pastikan cookie memiliki s
 ## Catatan rilis 23 Desember 2026
 
 VPS menjalankan 77af3dc dengan lima layanan sehat dan nol tenant saat pemeriksaan. [Prosedur pemulihan offline](deploy/dr/README.md#uji-offline-untuk-satu-domain) lulus di QA dan VPS. Timer backup dan drill aktif setiap enam jam di VPS. Snapshot awal VPS 2026-12-23 07:21:15 UTC memulihkan nol tenant sesuai sumber. Salinan di luar VPS, penyimpanan kunci terpisah dan retensi masih perlu ditetapkan. Durasi simulasi mencakup pemeriksaan dan pemulihan database lokal, tanpa transfer antarhost, startup aplikasi, TLS publik, atau verifikasi login.
+
+### Pemeriksaan lanjutan pada 4efdf8e
+
+Backup VPS yang dijalankan manual pada 23 Desember 2026 pukul 16.15 WIB lulus uji restore. Dua snapshot dipertahankan dalam simulasi retensi. Timer pemantauan 15 menit aktif dan pesan uji tercatat di jurnal VPS. Periksa hasil pemicu otomatis pertama, tujuan di luar VPS, penyimpanan password terpisah, pengiriman peringatan keluar dan persetujuan retensi sebelum mengaktifkan penghapusan.
+
+### Salinan eksternal 23 Desember 2026
+
+Dua snapshot terenkripsi telah disalin sekali dari VPS ke Mac di luar pelacakan Git. Pemeriksaan Restic membaca kedua snapshot tanpa kesalahan. Restore snapshot 46f91632 (16.15 WIB) di container lokal tanpa jaringan memulihkan 48,676 MiB dan nol tenant sesuai sumber. Password dialirkan sementara dari VPS. Pemulihan mandiri saat VPS hilang masih membutuhkan brankas kunci terpisah dan jadwal penyalinan eksternal. Peringatan jurnal aktif. Dukungan email telah dipasang dalam keadaan nonaktif dan diuji memakai SMTP simulasi.
+
+### Keamanan kredensial dan persiapan pilot
+
+Kunci Restic stack demo tersimpan dan berhasil diverifikasi pada Keychain lokal Mac. Hak akses file rahasia stack diperiksa, direktori 0700 dan berkas 0600. Rotasi kredensial VPS bersama masih perlu dikoordinasikan. Pilot yang disiapkan menggunakan Gereja Demo, kode gereja-demo, paket starter tanpa tagihan. Verifikasi login Super Admin dengan OTP sebelum menjalankan onboarding.

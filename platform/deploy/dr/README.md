@@ -112,3 +112,37 @@ bash platform/deploy/dr/verify-copy.sh /lokasi/repository /lokasi-terpisah/passw
 ```
 
 Cocokkan waktu UTC snapshot dan jumlah tenant dengan catatan sumber. Perintah tidak memerlukan akses VPS atau stack sumber. Gunakan hanya arsip tepercaya karena container akan menjalankan PostgreSQL dari data yang dipulihkan.
+
+### Pemantauan dan simulasi retensi
+
+Service backup mencatat waktu sukses di verified-at hanya setelah backup dan drill selesai. Kemudian Restic menjalankan forget --dry-run pada mount hanya-baca untuk host gemas-single, tag offline dan path /bundle. Kebijakan simulasi mempertahankan semua snapshot dalam tujuh hari dari snapshot terbaru serta 30 harian, 12 mingguan dan 12 bulanan. Periode ini dapat bertumpang tindih. Tidak ada prune atau penghapusan.
+
+OnFailure memanggil demo-gemas-v2-saas-alert@failure.service. Timer demo-gemas-v2-saas-watch.timer mengecek bukti sukses setiap 15 menit. Bila bukti hilang atau berusia minimal delapan jam, peringatan lokal diulang paling sering setiap enam jam selama kondisi berlanjut. Jurnal lokal tidak menjangkau operator jika host mati. Perlu pengawasan eksternal untuk kondisi tersebut.
+
+```sh
+systemctl list-timers 'demo-gemas-v2-saas-*'
+journalctl -t gemas-v2-saas-backup --since yesterday
+systemctl start demo-gemas-v2-saas-alert@test.service
+```
+
+Unit ini memakai backup-status.py dan offline.sh dari ops/dr-20261223. Jika memasang ulang, validasi file service dan timer dengan systemd-analyze verify. Jalankan service backup hingga sukses sebelum mengaktifkan watch.timer. Jangan mengubah verified-at secara manual.
+
+### Penarikan dari host pemulihan
+
+Setelah tujuan disetujui, jalankan dari komputer pemulihan tepercaya dengan akses SSH yang sudah dikonfigurasi untuk stack demo. Argumen pertama adalah lokasi kunci SSH deploy. Kedua adalah direktori tujuan yang sudah ada dan privat. Jangan gunakan penyimpanan di dalam Git.
+
+```sh
+python3 platform/deploy/dr/pull-copy.py "$SSH_IDENTITY" "$BACKUP_DESTINATION"
+```
+
+Script menolak backup yang belum terverifikasi atau lebih lama dari delapan jam. Script hanya mengambil berkas repositori Restic, termasuk kunci Restic terbungkus, tanpa berkas password. Setiap penarikan menghasilkan salinan penuh baru. Jalankan verify-copy.sh dengan password dari brankas terpisah untuk memeriksa hasil. Pemeriksaan checksum sendiri tidak membuktikan keberhasilan restore. Jadwal penarikan otomatis belum dipasang.
+
+### Peringatan email opsional
+
+Tanpa berkas .gemas-recovery/demo-gemas-v2-saas/email-enabled, peringatan hanya masuk jurnal VPS. Jika pengiriman disetujui, berkas ini berisi satu alamat Gmail Super Admin yang sama dengan akun pengirim SMTP. Batasi izin berkas ke pemilik. Proses membaca sandi aplikasi dari .gemas-saas/otp_smtp, memakai TLS di port 465, dan hanya mengirim pesan status tetap ke akun tersebut. Tidak ada log mentah, data tenant, atau OTP di pesan. Mode test juga mengirim email jika konfigurasi aktif. Kegagalan SMTP dicatat tanpa rincian rahasia dan tidak menandai peringatan sebagai terkirim.
+
+Uji lokal tanpa jaringan dengan `python3 -B -m unittest discover -s platform/deploy/dr -p 'test_*.py'`.
+
+### Kunci pemulihan Mac
+
+store-recovery-key.swift menerima satu kunci Restic berbentuk 64 karakter heksadesimal melalui stdin dari koneksi SSH tepercaya. Kompilasi terlebih dahulu dengan swiftc. Program menambahkan entri lokal GEMAS v2 SaaS Restic dengan akun demo-gemas-v2-saas, membaca balik untuk membandingkan, dan menolak menimpa entri lama yang berbeda. Jangan memasukkan kunci ke argumen perintah, log, atau Git. Entri tidak disinkronkan ke iCloud. Salinan Mac dan Keychain lokal berada di perangkat yang sama. Siapkan pemulihan terpisah bila perangkat hilang.

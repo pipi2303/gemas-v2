@@ -1,0 +1,12 @@
+[Unit]
+Description=GEMAS v2 SaaS backup monitor (%i)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/demo-gemas-v2-saas
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/stacks/demo-gemas-v2-saas/.gemas-recovery/demo-gemas-v2-saas
+ExecStart=/usr/bin/python3 ops/dr-20261223/backup-status.py %i

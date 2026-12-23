@@ -1,0 +1,10 @@
+[Unit]
+Description=Check age of last verified SaaS backup
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=15min
+Unit=demo-gemas-v2-saas-alert@watch.service
+
+[Install]
+WantedBy=timers.target
