@@ -1,6 +1,6 @@
 # High availability dan disaster recovery GEMAS v2
 
-Lingkup perintah ini hanya proyek Docker gemas-v2-saas-qa dan proyek pemulihan baru. Gunakan Docker context lokal. Jalankan dari root repo. Pastikan kapasitas cukup untuk salinan lengkap, arsip, dan dua volume database tambahan saat simulasi.
+Lingkup perintah ini hanya proyek Docker gemas-v2-qa dan proyek pemulihan baru. Gunakan Docker context lokal. Jalankan dari root repo. Pastikan kapasitas cukup untuk salinan lengkap, arsip, dan dua volume database tambahan saat simulasi.
 
 ## Pemasangan sekali
 
@@ -74,11 +74,11 @@ Rujukan teknis [PostgreSQL failover](https://www.postgresql.org/docs/16/warm-sta
 
 ## Uji offline untuk satu domain
 
-Gunakan Docker lokal pada host stack. Jalankan dari direktori proyek QA atau /opt/stacks/demo-gemas-v2-saas di VPS. Pada VPS, gunakan direktori rilis yang memuat skrip terbaru sebagai nilai `ops`. Perintah ini hanya mendukung proyek QA dengan nama acak yang valid dan stack demo SaaS. Pastikan image dibangun dari sumber tepercaya.
+Gunakan Docker lokal pada host stack. Jalankan dari direktori proyek QA atau /opt/stacks/gemas-v2 di VPS. Pada VPS, gunakan direktori rilis yang memuat skrip terbaru sebagai nilai `ops`. Perintah ini hanya mendukung proyek QA dengan nama acak yang valid dan stack demo SaaS. Pastikan image dibangun dari sumber tepercaya.
 
 ```sh
 ops=platform/deploy/dr
-docker build -t gemas-v2-saas:dr-check -f "$ops/Dockerfile" "$ops"
+docker build -t gemas-v2:dr-check -f "$ops/Dockerfile" "$ops"
 # Setel project ke nama proyek Docker Compose yang sudah diperiksa.
 bash "$ops/offline.sh" "${project:?}" init
 bash "$ops/offline.sh" "$project" backup
@@ -93,19 +93,19 @@ Drill memeriksa seluruh data Restic, memulihkan snapshot terakhir, menjalankan p
 
 ### Jadwal VPS demo
 
-Unit demo-gemas-v2-saas-backup.service menjalankan backup kemudian drill dari ops/dr-20261223 di direktori stack. Timer menjalankannya pukul 00.20, 06.20, 12.20 dan 18.20 WIB dengan jeda acak maksimal lima menit. Periksa status dan jurnal setelah restart atau perubahan konfigurasi.
+Unit gemas-v2-backup.service menjalankan backup kemudian drill dari ops/dr-20261223 di direktori stack. Timer menjalankannya pukul 00.20, 06.20, 12.20 dan 18.20 WIB dengan jeda acak maksimal lima menit. Periksa status dan jurnal setelah restart atau perubahan konfigurasi.
 
 ```sh
-systemctl list-timers demo-gemas-v2-saas-backup.timer
-systemctl show demo-gemas-v2-saas-backup.service -p Result -p ExecMainStatus
-journalctl -u demo-gemas-v2-saas-backup.service -n 40 --no-pager
+systemctl list-timers gemas-v2-backup.timer
+systemctl show gemas-v2-backup.service -p Result -p ExecMainStatus
+journalctl -u gemas-v2-backup.service -n 40 --no-pager
 ```
 
 Jika gagal, periksa ruang disk, log dan proses backup yang masih berjalan sebelum mengatasi kunci busy. Backup dan drill berjalan berurutan. Simulasi yang gagal tetap dapat meninggalkan snapshot baru. Evaluasi biaya pemeriksaan penuh saat data bertambah. Timer tidak mengirim salinan ke luar VPS dan tidak menghapus snapshot.
 
 ### Verifikasi salinan pada host lain
 
-Gunakan host pemulihan tepercaya dengan image gemas-v2-saas:dr-check dari Dockerfile ini. Salin direktori repository setelah pekerjaan berakhir. Jangan salin password ke lokasi penyimpanan arsip. Ambil berkas password dari brankas terpisah, lalu jalankan dari root repo pada host pemulihan.
+Gunakan host pemulihan tepercaya dengan image gemas-v2:dr-check dari Dockerfile ini. Salin direktori repository setelah pekerjaan berakhir. Jangan salin password ke lokasi penyimpanan arsip. Ambil berkas password dari brankas terpisah, lalu jalankan dari root repo pada host pemulihan.
 
 ```sh
 bash platform/deploy/dr/verify-copy.sh /lokasi/repository /lokasi-terpisah/password
@@ -117,12 +117,12 @@ Cocokkan waktu UTC snapshot dan jumlah tenant dengan catatan sumber. Perintah ti
 
 Service backup mencatat waktu sukses di verified-at hanya setelah backup dan drill selesai. Kemudian Restic menjalankan forget --dry-run pada mount hanya-baca untuk host gemas-single, tag offline dan path /bundle. Kebijakan simulasi mempertahankan semua snapshot dalam tujuh hari dari snapshot terbaru serta 30 harian, 12 mingguan dan 12 bulanan. Periode ini dapat bertumpang tindih. Tidak ada prune atau penghapusan.
 
-OnFailure memanggil demo-gemas-v2-saas-alert@failure.service. Timer demo-gemas-v2-saas-watch.timer mengecek bukti sukses setiap 15 menit. Bila bukti hilang atau berusia minimal delapan jam, peringatan lokal diulang paling sering setiap enam jam selama kondisi berlanjut. Jurnal lokal tidak menjangkau operator jika host mati. Perlu pengawasan eksternal untuk kondisi tersebut.
+OnFailure memanggil gemas-v2-alert@failure.service. Timer gemas-v2-watch.timer mengecek bukti sukses setiap 15 menit. Bila bukti hilang atau berusia minimal delapan jam, peringatan lokal diulang paling sering setiap enam jam selama kondisi berlanjut. Jurnal lokal tidak menjangkau operator jika host mati. Perlu pengawasan eksternal untuk kondisi tersebut.
 
 ```sh
-systemctl list-timers 'demo-gemas-v2-saas-*'
-journalctl -t gemas-v2-saas-backup --since yesterday
-systemctl start demo-gemas-v2-saas-alert@test.service
+systemctl list-timers 'gemas-v2-*'
+journalctl -t gemas-v2-backup --since yesterday
+systemctl start gemas-v2-alert@test.service
 ```
 
 Unit ini memakai backup-status.py dan offline.sh dari ops/dr-20261223. Jika memasang ulang, validasi file service dan timer dengan systemd-analyze verify. Jalankan service backup hingga sukses sebelum mengaktifkan watch.timer. Jangan mengubah verified-at secara manual.
@@ -139,10 +139,10 @@ Script menolak backup yang belum terverifikasi atau lebih lama dari delapan jam.
 
 ### Peringatan email opsional
 
-Tanpa berkas .gemas-recovery/demo-gemas-v2-saas/email-enabled, peringatan hanya masuk jurnal VPS. Jika pengiriman disetujui, berkas ini berisi satu alamat Gmail Super Admin yang sama dengan akun pengirim SMTP. Batasi izin berkas ke pemilik. Proses membaca sandi aplikasi dari .gemas-saas/otp_smtp, memakai TLS di port 465, dan hanya mengirim pesan status tetap ke akun tersebut. Tidak ada log mentah, data tenant, atau OTP di pesan. Mode test juga mengirim email jika konfigurasi aktif. Kegagalan SMTP dicatat tanpa rincian rahasia dan tidak menandai peringatan sebagai terkirim.
+Tanpa berkas .gemas-recovery/gemas-v2/email-enabled, peringatan hanya masuk jurnal VPS. Jika pengiriman disetujui, berkas ini berisi satu alamat Gmail Super Admin yang sama dengan akun pengirim SMTP. Batasi izin berkas ke pemilik. Proses membaca sandi aplikasi dari .gemas-saas/otp_smtp, memakai TLS di port 465, dan hanya mengirim pesan status tetap ke akun tersebut. Tidak ada log mentah, data tenant, atau OTP di pesan. Mode test juga mengirim email jika konfigurasi aktif. Kegagalan SMTP dicatat tanpa rincian rahasia dan tidak menandai peringatan sebagai terkirim.
 
 Uji lokal tanpa jaringan dengan `python3 -B -m unittest discover -s platform/deploy/dr -p 'test_*.py'`.
 
 ### Kunci pemulihan Mac
 
-store-recovery-key.swift menerima satu kunci Restic berbentuk 64 karakter heksadesimal melalui stdin dari koneksi SSH tepercaya. Kompilasi terlebih dahulu dengan swiftc. Program menambahkan entri lokal GEMAS v2 SaaS Restic dengan akun demo-gemas-v2-saas, membaca balik untuk membandingkan, dan menolak menimpa entri lama yang berbeda. Jangan memasukkan kunci ke argumen perintah, log, atau Git. Entri tidak disinkronkan ke iCloud. Salinan Mac dan Keychain lokal berada di perangkat yang sama. Siapkan pemulihan terpisah bila perangkat hilang.
+store-recovery-key.swift menerima satu kunci Restic berbentuk 64 karakter heksadesimal melalui stdin dari koneksi SSH tepercaya. Kompilasi terlebih dahulu dengan swiftc. Program menambahkan entri lokal GEMAS v2 SaaS Restic dengan akun gemas-v2, membaca balik untuk membandingkan, dan menolak menimpa entri lama yang berbeda. Jangan memasukkan kunci ke argumen perintah, log, atau Git. Entri tidak disinkronkan ke iCloud. Salinan Mac dan Keychain lokal berada di perangkat yang sama. Siapkan pemulihan terpisah bila perangkat hilang.

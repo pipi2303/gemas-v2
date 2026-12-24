@@ -25,11 +25,11 @@ jobs:
       - run: npm run lint && npm run typecheck
       - run: node --test platform/deploy/*.test.mjs platform/{trust,soc,integrations,workflows,copilot,executive,partners,success,finance,metering,fair,autoscale,scale,releases,hardening,analytics,config,features,health,identity,monitor,notifications,payments,recovery}.test.mjs
       - run: docker pull postgres:16-alpine
-      - run: docker build -f platform/deploy/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA -t gemas-v2-saas:$GITHUB_SHA .
-      - run: npm run saas:release -- test gemas-v2-saas:$GITHUB_SHA
+      - run: docker build -f platform/deploy/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA -t gemas-v2:$GITHUB_SHA .
+      - run: npm run saas:release -- test gemas-v2:$GITHUB_SHA
       - run: npm audit --omit=dev --audit-level=critical
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        run: docker save gemas-v2-saas:$GITHUB_SHA | gzip > "$RUNNER_TEMP/saas.tar.gz"
+        run: docker save gemas-v2:$GITHUB_SHA | gzip > "$RUNNER_TEMP/saas.tar.gz"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
@@ -54,4 +54,4 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --exit-code HEAD -- platform/deploy
           docker load -i "$RUNNER_TEMP/gemas/saas.tar.gz"
-          bash platform/deploy/release/run.sh deploy gemas-v2-saas:$GITHUB_SHA --wait-approval
+          bash platform/deploy/release/run.sh deploy gemas-v2:$GITHUB_SHA --wait-approval

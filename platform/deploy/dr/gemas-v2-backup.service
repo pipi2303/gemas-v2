@@ -1,0 +1,15 @@
+[Unit]
+Description=GEMAS v2 SaaS encrypted backup and isolated restore verification
+OnFailure=gemas-v2-alert@failure.service
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/gemas-v2
+UMask=0077
+TimeoutStartSec=2h
+ExecStart=/bin/bash ops/dr-20261223/offline.sh gemas-v2 backup
+ExecStart=/bin/bash ops/dr-20261223/offline.sh gemas-v2 drill
+ExecStart=/usr/bin/python3 ops/dr-20261223/backup-status.py success
+ExecStart=/bin/bash ops/dr-20261223/offline.sh gemas-v2 retention

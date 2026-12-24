@@ -11,4 +11,4 @@ docker run --rm --network none --entrypoint sh \
   --mount "type=bind,src=$repo,dst=/vault,readonly" \
   --mount "type=bind,src=$key,dst=/run/secrets/drkey,readonly" \
   -e RESTIC_PASSWORD_FILE=/run/secrets/drkey -e RESTIC_REPOSITORY=/vault \
-  gemas-v2-saas:dr-check /ops/offline-container.sh drill
+  gemas-v2:dr-check /ops/offline-container.sh drill

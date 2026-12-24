@@ -59,10 +59,10 @@ Workflow [GEMAS v2 SaaS](../../.github/workflows/saas.yml) terpisah dari staging
 ### Pengujian lokal
 
 ```sh
-docker build -f platform/deploy/Dockerfile -t gemas-v2-saas:candidate .
-npm run saas:release -- test gemas-v2-saas:candidate
+docker build -f platform/deploy/Dockerfile -t gemas-v2:candidate .
+npm run saas:release -- test gemas-v2:candidate
 # Opsional, uji dari versi lain yang sudah mendukung kontrol edge
-npm run saas:release -- test gemas-v2-saas:candidate gemas-v2-saas:previous
+npm run saas:release -- test gemas-v2:candidate gemas-v2:previous
 ```
 
 Uji memakai port 10443, sertifikat baru, dua tenant sintetis dan proyek Docker acak. Pengujian memeriksa isolasi, backup, restore, respons HTTPS admin dan tenant saat pergantian, lalu memaksa penolakan kandidat untuk menguji rollback. Tanpa argumen baseline, uji memakai image yang sama untuk kedua versi.
@@ -73,7 +73,7 @@ Untuk instalasi lama, jadwalkan satu kali pemeliharaan untuk memasang edge baru 
 
 ```sh
 npm run saas:release -- status
-npm run saas:release -- deploy gemas-v2-saas:candidate
+npm run saas:release -- deploy gemas-v2:candidate
 # Bila ingin kembali ke image terakhir
 npm run saas:release -- rollback
 ```
@@ -88,7 +88,7 @@ Migrasi aplikasi berjalan saat startup. Tambahkan kolom atau tabel kompatibel da
 
 Buka Super Admin → Rilis & DevOps pada **stack yang dituju**. Lab 3195 dan QA 8443 menggunakan registry berbeda. Riwayat dimulai setelah gateway yang menyertakan platform_releases terpasang. Instalasi lama perlu pembaruan awal melalui jalur pemeliharaan di atas. Dashboard membaca status runner yang masuk ke registry, bukan seluruh proses GitHub Actions. Build yang gagal sebelum pengajuan tidak tercatat di sini.
 
-1. Jalankan `npm run saas:release -- propose gemas-v2-saas:candidate` untuk mendaftarkan kandidat dari image lokal. Perintah deploy juga mendaftarkan kandidat jika belum ada.
+1. Jalankan `npm run saas:release -- propose gemas-v2:candidate` untuk mendaftarkan kandidat dari image lokal. Perintah deploy juga mendaftarkan kandidat jika belum ada.
 2. Pemilik memeriksa ID image asal dan tujuan, commit dan nomor run bila tersedia. Isi catatan lalu setujui atau tolak. Admin memiliki akses baca. Persetujuan dapat dicabut sebelum eksekusi.
 3. Jalankan deploy dengan tag yang sama. Job CD otomatis menunggu sampai delapan menit sejak pengajuan. Jika waktu habis, jalankan ulang job deploy dengan artefak yang sama setelah disetujui. Persetujuan berlaku 24 jam dan dikonsumsi sekali. Bila image asal berubah, tolak pengajuan lama dan ajukan kembali.
 4. Untuk rollback manual, jalankan perintah rollback untuk mendaftarkan permintaan, setujui di panel lalu ulangi perintah rollback. Pemulihan otomatis karena probe gagal merupakan bagian dari eksekusi yang disetujui.
@@ -108,7 +108,7 @@ Di Super Admin → Infrastruktur, periksa pool registry, pool worker, koneksi me
 Untuk membandingkan dua image lokal yang mendukung kontrol edge, sediakan port 10443 kosong dan image postgres:16-alpine.
 
 ```sh
-npm run saas:release -- test gemas-v2-saas:scale-test gemas-v2-saas:release-center --scale
+npm run saas:release -- test gemas-v2:scale-test gemas-v2:release-center --scale
 ```
 
 Pengujian membuat dua tenant sintetis di proyek sementara. Setiap image menerima 240 GET HTTPS /api/health dengan 12 permintaan paralel dan koneksi keep-alive. Pengukuran memakai kueri SELECT 1 di tiap database. Setelah jeda 21 detik, catat RSS dan koneksi dari sampel monitor. Kedua fase dipisahkan oleh pergantian versi dan simulasi rollback. Ulangi dengan urutan terbalik dan beban transaksi representatif sebelum menetapkan target SLA. Perintah npm run lab:load hanya mengukur identitas publik lab di port 3195.
@@ -130,8 +130,8 @@ Skala ini mengatur proses dalam satu stack. Belum ada penambahan mesin, penyeimb
 ### Uji otomatis di lingkungan sementara
 
 ```sh
-docker build -f platform/deploy/Dockerfile -t gemas-v2-saas:worker-test .
-npm run saas:release -- test gemas-v2-saas:worker-test "" --idle
+docker build -f platform/deploy/Dockerfile -t gemas-v2:worker-test .
+npm run saas:release -- test gemas-v2:worker-test "" --idle
 ```
 
 Mode --idle menambah waktu tunggu hingga 85 detik. Pengujian memakai dua tenant sintetis, memeriksa logout, delapan permintaan bersamaan, antrean retensi, siklus idle, pemulihan database dan rollback. Pengaturan lab dan QA yang sudah ada tetap terpisah.

@@ -9,7 +9,7 @@ import time
 from email.message import EmailMessage
 from pathlib import Path
 
-ROOT = Path('.gemas-recovery/demo-gemas-v2-saas')
+ROOT = Path('.gemas-recovery/gemas-v2')
 MAX_AGE = 8 * 3600
 
 
@@ -43,7 +43,7 @@ def monitor(mode, root, now, emit):
     previous = read_time(marker)
     if mode == 'watch' and previous > last and 0 <= now - previous < 6 * 3600:
         return
-    emit('GEMAS v2 SaaS | ' + reasons[mode] + ' Periksa demo-gemas-v2-saas-backup.service.')
+    emit('GEMAS v2 SaaS | ' + reasons[mode] + ' Periksa gemas-v2-backup.service.')
     stamp(marker, now)
 
 
@@ -66,7 +66,7 @@ def notify(message, root=ROOT, secret=Path('.gemas-saas/otp_smtp'), smtp=smtplib
 
 
 def local_alert(message):
-    syslog.openlog('gemas-v2-saas-backup')
+    syslog.openlog('gemas-v2-backup')
     syslog.syslog(syslog.LOG_ERR, message)
     print(message, flush=True)
     try:

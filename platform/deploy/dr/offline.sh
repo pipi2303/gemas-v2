@@ -4,8 +4,8 @@ set -euo pipefail
 umask 077
 project=${1:?project}
 case "$project" in
-  demo-gemas-v2-saas)
-    [[ $PWD == /opt/stacks/demo-gemas-v2-saas && -x ./compose-single ]]
+  gemas-v2)
+    [[ $PWD == /opt/stacks/gemas-v2 && -x ./compose-single ]]
     keys="$PWD/.gemas-saas"
     ;;
   *)
@@ -15,7 +15,7 @@ case "$project" in
 esac
 dir="$PWD/.gemas-recovery/$project"
 ops="$(cd "$(dirname "$0")" && pwd)"
-image=gemas-v2-saas:dr-check
+image=gemas-v2:dr-check
 run=(docker run --rm -i --network none --entrypoint sh
   -v "$ops:/ops:ro" -v "$dir/password:/run/secrets/drkey:ro"
   -e RESTIC_PASSWORD_FILE=/run/secrets/drkey -e RESTIC_REPOSITORY=/vault)

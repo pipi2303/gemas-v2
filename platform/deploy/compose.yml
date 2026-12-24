@@ -1,11 +1,11 @@
-name: gemas-v2-saas
+name: gemas-v2
 x-service: &app
-  image: ${GEMAS_APP_IMAGE:-gemas-v2-saas:local}
+  image: ${GEMAS_APP_IMAGE:-gemas-v2:local}
   environment:
     GEMAS_STACK: saas
     GEMAS_SINGLE_DOMAIN: ${GEMAS_SINGLE_DOMAIN:-0}
     GEMAS_PROXY_IP: ${GEMAS_PROXY_IP:-}
-    GEMAS_APP_IMAGE: ${GEMAS_APP_IMAGE:-gemas-v2-saas:local}
+    GEMAS_APP_IMAGE: ${GEMAS_APP_IMAGE:-gemas-v2:local}
     GEMAS_ZONE: ${GEMAS_ZONE:-gemas-v2.test}
     GEMAS_HTTPS_PORT: ${GEMAS_HTTPS_PORT:-8443}
     NODE_ENV: production

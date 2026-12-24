@@ -16,7 +16,7 @@ let key = Data(value.utf8)
 let query: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
     kSecAttrService as String: "GEMAS v2 SaaS Restic",
-    kSecAttrAccount as String: "demo-gemas-v2-saas",
+    kSecAttrAccount as String: "gemas-v2",
     kSecAttrSynchronizable as String: false
 ]
 var item = query

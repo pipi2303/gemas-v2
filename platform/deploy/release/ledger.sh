@@ -1,7 +1,7 @@
 # Invoked only by the host-side controller. The web process has no Docker socket.
 ledger(){
   dc exec -T db psql -X -Atq -v ON_ERROR_STOP=1 -U gemas_bootstrap -d gemas_saas \
-    -v image="${candidate#gemas-v2-saas:}" -v kind="$kind" -v release="${release:-0}" \
+    -v image="${candidate#gemas-v2:}" -v kind="$kind" -v release="${release:-0}" \
     -v revision="${revision:-}" -v run="${GITHUB_RUN_ID:-}" -v result="${outcome:-failed}" -v previous="${sourceImage:-}" \
     -c 'SET ROLE gemas_runtime' -f -
 }

@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../../.."
 unset GEMAS_SAAS_KEYS GEMAS_RECOVERED_KEYS GEMAS_ZONE GEMAS_HTTPS_PORT GEMAS_APP_IMAGE GEMAS_SAAS_TEST_PASSWORD
-project=gemas-v2-saas-qa
+project=gemas-v2-qa
 source platform/deploy/release/ledger.sh
 release=
 kind=deploy
@@ -26,13 +26,13 @@ roll(){
     [[ $(docker inspect -f '{{.Image}}' "$(dc ps -q "$role")") == "$previous" ]]
   done
   if [[ -n $release ]]; then [[ $previous == "$sourceImage" ]]; fi
-  docker tag "$previous" "gemas-v2-saas:${previous#sha256:}"
+  docker tag "$previous" "gemas-v2:${previous#sha256:}"
   probe
   edge hold
   held=yes
   if ! switch_image "$@"; then
     echo 'Kandidat gagal, mengembalikan image sebelumnya' >&2
-    switch_image "gemas-v2-saas:${previous#sha256:}" || return 2
+    switch_image "gemas-v2:${previous#sha256:}" || return 2
     edge resume || return 2
     held=no
     outcome=reverted
@@ -42,7 +42,7 @@ roll(){
   outcome=unverified
   edge resume
   held=no
-  printf '%s\n' "gemas-v2-saas:${previous#sha256:}" > "$dir/previous"
+  printf '%s\n' "gemas-v2:${previous#sha256:}" > "$dir/previous"
   printf '%s\n' "$1" > "$dir/current"
 }
 cleanup(){
@@ -61,7 +61,7 @@ case ${1:-} in
  up)
    if [[ -f "$dir/current" ]]; then
      GEMAS_APP_IMAGE=$(cat "$dir/current")
-     [[ $GEMAS_APP_IMAGE =~ ^gemas-v2-saas:[0-9a-f]{64}$ ]]
+     [[ $GEMAS_APP_IMAGE =~ ^gemas-v2:[0-9a-f]{64}$ ]]
      export GEMAS_APP_IMAGE
    fi
    dc up -d --no-build --pull never --wait --wait-timeout 120
@@ -71,9 +71,9 @@ case ${1:-} in
  test|deploy|propose) candidate=${2:?Image GEMAS v2 diperlukan};;
  *) echo 'test IMAGE | deploy IMAGE | rollback | status'; exit 2;;
 esac
-[[ $candidate =~ ^gemas-v2-saas:[a-zA-Z0-9_.-]+$ ]]
+[[ $candidate =~ ^gemas-v2:[a-zA-Z0-9_.-]+$ ]]
 id=$(docker image inspect -f '{{.Id}}' "$candidate")
-candidate="gemas-v2-saas:${id#sha256:}"
+candidate="gemas-v2:${id#sha256:}"
 docker tag "$id" "$candidate"
 if [[ $1 == test && ! -d $dir ]]; then mkdir "$dir"; temporary=yes; fi
 mkdir "$dir/releasing"
@@ -83,7 +83,7 @@ if [[ $1 == test ]]; then
   dir="$dir/$project"
   bash platform/deploy/setup.sh "$project"
   baseline=${3:-$candidate}
-  [[ $baseline =~ ^gemas-v2-saas:[a-zA-Z0-9_.-]+$ ]]
+  [[ $baseline =~ ^gemas-v2:[a-zA-Z0-9_.-]+$ ]]
   export GEMAS_SAAS_KEYS="$dir" GEMAS_RECOVERED_KEYS="$dir" GEMAS_HTTPS_PORT=10443 GEMAS_APP_IMAGE="$baseline"
   dc up -d --no-build --pull never --wait --wait-timeout 120
   if [[ $baseline == "$candidate" ]]; then

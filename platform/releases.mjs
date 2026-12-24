@@ -25,7 +25,7 @@ export function releaseRoutes(app,pool,workerStats,deployed){
    const online=active.filter(t=>workerStats(t.slug).online).length
    res.json({rows,owner:role==='owner',environment:deployed?'SaaS':'Lab lokal',
      version:JSON.parse((await import('node:fs')).readFileSync('package.json','utf8')).version,
-     image:deployed?process.env.GEMAS_APP_IMAGE||'gemas-v2-saas:local':null,
+     image:deployed?process.env.GEMAS_APP_IMAGE||'gemas-v2:local':null,
      online,sleeping:active.filter(t=>workerStats(t.slug).sleeping).length,total:active.length,at:new Date()})
  })
  app.post('/api/releases',async(req,res)=>{

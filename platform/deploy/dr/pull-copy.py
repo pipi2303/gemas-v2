@@ -9,7 +9,7 @@ import sys
 import tarfile
 import tempfile
 
-PROJECT = 'demo-gemas-v2-saas'
+PROJECT = 'gemas-v2'
 SOURCE = '/opt/stacks/' + PROJECT + '/.gemas-recovery/' + PROJECT
 EXPORT = r"""
 set -eu

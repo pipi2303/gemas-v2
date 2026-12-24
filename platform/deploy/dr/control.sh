@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../../.."
 dir="$PWD/.gemas-recovery"
-project=gemas-v2-saas-qa
+project=gemas-v2-qa
 unset GEMAS_REPLICATION_KEY GEMAS_RECOVERED_KEYS GEMAS_SAAS_KEYS GEMAS_ZONE GEMAS_HTTPS_PORT
 files=(-f platform/deploy/compose.yml -f platform/deploy/dr/ha.yml)
 dc(){ docker compose -p "$project" "${files[@]}" "$@"; }
