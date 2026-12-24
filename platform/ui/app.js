@@ -507,7 +507,7 @@ async function openDetail(tenant,view='profile') {
   fields.welcome.value=tenant.welcome||''
   fields.brand_color.value=tenant.brand_color||'#144f6b'
   let color=tenant.brand_color
-  const existingLogo=data.logo?'data:image/png;base64,'+data.logo:'/mark.svg'
+  const existingLogo=data.logo?'data:image/png;base64,'+data.logo:'/pinus-dark.png'
   let logoPreview=existingLogo
   function previewIdentity(){
     const host=fields.custom_domain.value.trim().toLowerCase()
@@ -517,7 +517,7 @@ async function openDetail(tenant,view='profile') {
     $('previewName').textContent=fields.short_name.value.trim()||'GEMAS'
     $('previewWelcome').textContent=fields.welcome.value.trim()||'Selamat Datang'
     $('colorHelp').textContent=color&&!darkColor(color)?'Warna terlalu terang untuk teks putih. Pilih warna lebih gelap.':color||'Menggunakan warna bawaan.'
-    $('brandImage').src=fields.remove.checked?'/mark.svg':logoPreview
+    $('brandImage').src=fields.remove.checked?'/pinus-dark.png':logoPreview
   }
   fields.brand_color.oninput=()=>{color=fields.brand_color.value}
   $('resetColor').onclick=()=>{color=null;fields.brand_color.value='#144f6b';detail.dataset.edited='yes';previewIdentity()}

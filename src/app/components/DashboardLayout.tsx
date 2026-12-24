@@ -797,10 +797,13 @@ export function DashboardLayout({ children, currentPage, onNavigate }: Dashboard
 
           {/* Footer */}
           <footer
-            className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t mt-auto"
+            className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left text-xs text-gray-500 border-t mt-auto"
             style={{ borderColor: '#e2d8c4', background: '#faf7f0' }}
           >
             <p>© {new Date().getFullYear()} {churchName || defaultChurchName()} — {appConfig.church.brandName || 'Gereja Manajemen Sistem (GEMAS)'}</p>
+            {!appConfig.church.brandName && (
+              <p className="shrink-0 text-slate-600">powered by <span className="font-medium">Pinus Technology</span></p>
+            )}
           </footer>
         </main>
       </div>

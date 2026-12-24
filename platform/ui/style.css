@@ -492,3 +492,6 @@ summary{cursor:pointer;font-weight:600}
 #resendLink{display:block;margin:0 auto;padding:6px 12px;border:none;background:none;color:#00685f;font-size:14px;text-decoration:underline}
 #resendLink:disabled{cursor:default;text-decoration:none;color:#526976;font-variant-numeric:tabular-nums;opacity:1}
 #resendNotice:not(:empty){margin-bottom:12px;font-size:13px}
+
+.platformCredit{display:block;margin-top:16px;text-align:center;font-size:12px;line-height:1.5;color:#52647a}
+.platformCredit span{font-weight:600}

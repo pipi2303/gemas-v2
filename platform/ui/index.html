@@ -5,11 +5,11 @@
 <title>GEMAS · Super Admin</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/mitra/partner.css">
-<link rel="icon" href="/mark.svg">
+<link rel="icon" href="/pinus-dark.png">
 <link rel="stylesheet" href="/shell.css">
 <body>
 <aside id="sidebar" hidden>
-<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span><button id="closeMenu" aria-label="Tutup menu" data-icon="X"></button></div>
+<div class="brand"><img src="/pinus-light.png" alt=""><span class="platformName">GEMAS</span><button id="closeMenu" aria-label="Tutup menu" data-icon="X"></button></div>
 <nav aria-label="Menu utama">
 <small>Platform</small>
 <button id="overviewTab" data-icon="LayoutDashboard" aria-pressed="true">Ringkasan</button>
@@ -58,7 +58,7 @@
 </header>
 <main>
 <form id="login" hidden>
-<div class="brand"><img src="mark.svg" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p id="loginHint">Gunakan email Super Admin yang terdaftar.</p><p id="loginSupport" hidden></p>
+<div class="brand"><img src="/pinus-light.png" alt=""><span class="platformName">GEMAS</span></div><h1>Masuk ke Super Admin</h1><p id="loginHint">Gunakan email Super Admin yang terdaftar.</p><p id="loginSupport" hidden></p>
 <label><span id="loginLabel">Alamat email</span><input type="email" autofocus name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan email Super Admin" maxlength="160"></label>
 <label class="passSlot">Kata sandi<input type="password" name="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
@@ -70,6 +70,7 @@
 <button id="forgotOwner" type="button" hidden>Lupa kata sandi?</button>
 <button id="staffLogin" type="button">Masuk dengan nama pengguna</button>
 </div>
+<small class="platformCredit">powered by <span>Pinus Technology</span></small>
 </form>
 <section id="dashboard" hidden>
 <section id="overview" hidden>
@@ -629,7 +630,9 @@
 <p id="range" aria-live="polite"></p><div class="actions"><button id="prevPage">Sebelumnya</button><button id="nextPage">Berikutnya</button></div></div></article>
 <article><h2>Aktivitas terbaru</h2><div id="events"></div></article>
 </div>
-</section></section>
+</section>
+<small class="platformCredit">powered by <span>Pinus Technology</span></small>
+</section>
 <p role="alert" id="message"></p>
 </main>
 <dialog id="onboarding" aria-labelledby="onTitle">
@@ -701,7 +704,7 @@
 <button type="button" id="resetColor">Warna bawaan</button></div>
 <p id="colorHelp"></p>
 <label>Logo dan favicon (PNG hingga 64 KiB)<input type="file" name="logo" accept="image/png"></label>
-<div id="brandPreview"><img id="brandImage" src="/mark.svg" alt=""><div><b id="previewName"></b><p id="previewWelcome"></p></div></div>
+<div id="brandPreview"><img id="brandImage" src="/pinus-dark.png" alt=""><div><b id="previewName"></b><p id="previewWelcome"></p></div></div>
 <label id="removeLogo"><input type="checkbox" name="remove">Hapus logo khusus</label>
 </div>
 </fieldset>

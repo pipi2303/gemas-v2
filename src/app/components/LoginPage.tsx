@@ -373,6 +373,9 @@ export function LoginPage() {
                 Sistem Internal · Hanya untuk Pengurus &amp; Majelis
               </p>
             </div>
+            {!church.brandName && (
+              <p className="mt-2 text-center text-xs text-slate-600">powered by <span className="font-medium">Pinus Technology</span></p>
+            )}
           </div>
         </div>
       </div>

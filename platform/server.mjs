@@ -226,7 +226,6 @@ app.use(helmet({strictTransportSecurity:false,contentSecurityPolicy:{directives:
 }}}))
 if(single){
   app.get(['/logo-gemas.png','/logo-gemas-outline.png'],(req,res)=>res.sendFile(req.path.slice(1),{root:'.gemas-local/web'}))
-  app.get('/icons/icon-96x96.png',(_req,res)=>res.sendFile('icon-192x192.png',{root:'.gemas-local/web/icons'}))
   app.use('/icons',express.static('.gemas-local/web/icons',{index:false}))
   app.get(['/manifest.webmanifest','/jemaat/manifest.webmanifest'],(_req,res)=>res.status(204).end())
   app.get(['/admin/','/index.html'],(req,res,next)=>req.path==='/admin'?next():res.redirect(302,'/admin'))

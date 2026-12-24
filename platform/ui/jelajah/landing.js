@@ -1,10 +1,15 @@
 const $=id=>document.getElementById(id)
 const form=$('request'),fields=form.elements,activation=$('activate'),status=$('status')
-if(['/', '/register'].includes(location.pathname))$('enter').hidden=false
+if(['/', '/register','/register/'].includes(location.pathname)){
+ $('enter').hidden=$('member').hidden=false
+}
 const params=new URLSearchParams(location.search)
 const code=params.get('ref')||'direct'
 let token=new URLSearchParams(location.hash.slice(1)).get('trial')
-if(token)history.replaceState(null,'',location.pathname)
+if(token){
+ document.body.classList.add('activation')
+ history.replaceState(null,'',location.pathname)
+}
 async function call(path,body){
  const res=await fetch('/api/public/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
  if(res.status===204)return
@@ -47,6 +52,10 @@ async function start(){
  const {active}=await call('visit',{code})
  if(!active)throw Error('Kampanye tidak tersedia. Gunakan tautan aktif dari pengelola.')
  fields.intent.options[1].disabled=!data.days||!data.plans.length
+ if(!data.plans.length){
+   $('paket').hidden=$('pricing').hidden=true
+   document.querySelector('.actions a[href="#paket"]').hidden=true
+ }
  $('days').textContent=fields.intent.options[1].disabled?'Ajukan demo bersama tim kami.':'Trial '+data.days+' hari setelah persetujuan, tanpa tagihan otomatis.'
  fields.intent.onchange=()=>{fields.plan.required=fields.intent.value==='Trial'}
  for(const p of data.plans){
@@ -60,11 +69,14 @@ async function start(){
    $('offers').append(card)
  }
  form.hidden=false
+ if(location.pathname.startsWith('/register')||location.hash==='#demo')$('demo').scrollIntoView()
  submit(form,async()=>{
    const body=Object.fromEntries(new FormData(form))
    await call('register',{...body,code,plan:body.plan||null,consent:true})
    status.textContent='Terima kasih. Tim akan meninjau permintaan Anda. Permintaan berulang dengan kontak yang sama tidak membuat prospek baru.'
    $('paket').hidden=$('pricing').hidden=true
+   document.body.classList.add('submitted')
+   $('demo').scrollIntoView()
  })
 }
 start().catch(e=>{status.textContent=e.message})
