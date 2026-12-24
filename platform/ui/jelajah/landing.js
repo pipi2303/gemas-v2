@@ -59,13 +59,36 @@ async function start(){
  $('days').textContent=fields.intent.options[1].disabled?'Ajukan demo bersama tim kami.':'Trial '+data.days+' hari setelah persetujuan, tanpa tagihan otomatis.'
  fields.intent.onchange=()=>{fields.plan.required=fields.intent.value==='Trial'}
  for(const p of data.plans){
-   const price=p.price?'Rp'+p.price.toLocaleString('id-ID')+' / bulan':'Gratis'
-   fields.plan.add(new Option(p.title+' · '+price,p.id))
+   const price=Number(p.price)>0?'Rp'+Number(p.price).toLocaleString('id-ID')+' / bulan':''
+   fields.plan.add(new Option(price?p.title+' · '+price:p.title,p.id))
    const card=document.createElement('article')
-   for(const [tag,label] of [['h2',p.title],['b',price],['p','Jemaat '+(p.members??'tanpa batas')+' · Pengurus '+(p.users??'tanpa batas')],['button','Pilih paket']]){
-     const el=document.createElement(tag);el.textContent=label;card.append(el)
-     if(tag==='button')el.onclick=()=>{fields.plan.value=p.id;form.hidden=false;fields.name.focus()}
+   function add(parent,tag,text){
+     const el=document.createElement(tag)
+     el.textContent=text
+     parent.append(el)
+     return el
    }
+   add(card,'h2',p.title)
+   if(price)add(card,'b',price)
+   if(p.description)add(card,'p',p.description)
+   add(card,'p','Jemaat '+(p.members??'tanpa batas')+' · Pengurus '+(p.users??'tanpa batas')).className='capacity'
+   const features=p.features??[]
+   function list(parent,items){
+     const ul=add(parent,'ul','')
+     for(const label of items)add(ul,'li',label)
+   }
+   if(features.length){
+     add(card,'h3','Fitur utama')
+     list(card,features.slice(0,6))
+     if(features.length>6){
+       const details=add(card,'details','')
+       add(details,'summary','Lihat '+(features.length-6)+' fitur lainnya')
+       list(details,features.slice(6))
+     }
+   }
+   const choose=add(card,'button','Pilih paket')
+   choose.setAttribute('aria-label','Pilih paket '+p.title)
+   choose.onclick=()=>{fields.plan.value=p.id;form.hidden=false;fields.name.focus()}
    $('offers').append(card)
  }
  form.hidden=false

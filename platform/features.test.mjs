@@ -21,3 +21,18 @@ test('izin khusus tidak melewati prasyarat dan tidak mengubah paket gereja lain'
   assert.ok(!definition.safeParse({id:'aa',title:'Ab',price:0,users:null,members:null,
     archived:false,links:false,branding:false,features:{assets:1}}).success)
 })
+
+test('landing page menampilkan fitur aktif sesuai prasyarat dan paket',async()=>{
+  const {landing}=await import('./growth.mjs')
+  const db={query:async sql=>({rows:sql.includes('platform_config')?[{settings:{}}]:[
+    {id:'starter',price:0,features:{members:false},links:false,branding:false},
+    {id:'plus',price:150000,features:{},links:true,branding:true}
+  ]})}
+  const {plans:[starter,plus]}=await landing(db)
+  assert.ok(!starter.features.includes('Data keluarga'))
+  assert.ok(!starter.features.includes('Tautan Penting'))
+  assert.ok(plus.features.includes('Data keluarga'))
+  assert.ok(plus.features.includes('Tautan Penting'))
+  assert.match(plus.description,/logo/)
+  assert.equal(new Set(plus.features).size,plus.features.length)
+})

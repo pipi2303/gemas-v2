@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {createHash,randomBytes} from 'node:crypto'
 import {movementsSQL} from './accounting.mjs'
+import {ids,names,resolve} from './ui/features.js'
 import {readConfig} from './config.mjs'
 
 const today="(now() AT TIME ZONE 'Asia/Jakarta')::date"
@@ -38,7 +39,18 @@ const digest=s=>createHash('sha256').update(s).digest('hex')
 const trialDays=s=>s.onboarding?Math.min(s.trialDays,s.maxTrial):0
 export async function landing(db){
  const {settings}=await readConfig(db)
- const {rows:plans}=await db.query('SELECT id,title,price,members,users FROM plans WHERE NOT archived ORDER BY price,id')
+ const {rows}=await db.query('SELECT id,title,price,members,users,features,links,branding FROM plans WHERE NOT archived ORDER BY price,id')
+ const priority=['custom-domain','branding','links','members','families','worship-schedules','finance-reports','sensus-report','portal']
+ const order=[...new Set([...priority,...ids])]
+ const plans=rows.map(({id,title,price,members,users,...policy})=>{
+   const enabled=resolve(policy)
+   const description=enabled.branding
+     ? 'Tampilkan nama, logo, dan warna gereja agar jemaat mudah mengenali layanan Anda.'
+     : enabled.members && enabled.families && enabled['worship-schedules']
+       ? 'Bantu pengurus memperbarui data keluarga dan menyusun jadwal petugas ibadah setiap minggu.'
+       : 'Sesuaikan pilihan dengan tugas pengurus dan jumlah jemaat yang dilayani.'
+   return {id,title,price,members,users,description,features:order.filter(key=>enabled[key]).map(key=>names[key])}
+ })
  return {name:settings.name,days:trialDays(settings),plans}
 }
 export async function visit(db,value){

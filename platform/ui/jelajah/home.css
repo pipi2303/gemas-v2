@@ -63,3 +63,12 @@ footer{border-top:1px solid var(--line);color:#476065;font-weight:400;flex-wrap:
  #demo{padding:24px 12px}
  .intro{padding:8px}
 }
+#offers article{display:flex;flex-direction:column;align-items:stretch}
+#offers .capacity{border-block:1px solid var(--line);padding:12px 0;font-size:14px;color:var(--teal);font-weight:600}
+#offers h3{margin:0;font-size:16px}
+#offers ul{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:15px}
+#offers li{display:flex;gap:10px}
+#offers li::before{content:"✓";font-weight:700;color:var(--teal)}
+#offers summary{color:var(--teal);cursor:pointer;font-weight:600;font-size:14px}
+#offers details[open] summary{margin-bottom:12px}
+#offers button{align-self:stretch;margin-top:auto}
