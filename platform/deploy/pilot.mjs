@@ -33,7 +33,7 @@ export function dataFor({slug,label,count}){
 }
 
 export function client(dir){
-  const servername=dir?'demo.gemas-v2.test':'demo-gemas-v2-saas.raksadigital.com'
+  const servername=dir?'demo.gemas-v2.test':'gemas-v2.1.raksadigital.com'
   const host=servername+(dir?':11443':'')
   const ca=dir?fs.readFileSync(dir+'/cert.pem'):undefined
   return (slug,path,cookie='',body,status=200,method=body?'POST':'GET')=>new Promise((resolve,reject)=>{
@@ -120,7 +120,7 @@ async function main(){
     if(dir){
       session=(await call('','login','',{username:'owner',password:fs.readFileSync(dir+'/owner','utf8').trim()},204)).cookie
     }else{
-      console.log('GEMAS v2 | demo-gemas-v2-saas.raksadigital.com | Alpha dan Beta. Input disembunyikan.')
+      console.log('GEMAS v2 | gemas-v2.1.raksadigital.com | Alpha dan Beta. Input disembunyikan.')
       console.log('Login melalui API resmi. Login email dan OTP pertama menutup akses lama dengan nama owner.')
       console.log('Siapkan sandi sementara dan permanen yang berbeda untuk setiap admin tenant. Simpan di pengelola sandi Anda.')
       const username=(await ask('Email Super Admin')).trim()

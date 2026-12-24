@@ -23,3 +23,19 @@ test('profil SaaS menerima satu label pada zona dan port terpilih',async()=>{
    }
  }
 })
+
+test('domain GEMAS v2.1 memakai jalur tenant dan HTTPS standar',async()=>{
+ const env={GEMAS_STACK:'saas',GEMAS_ZONE:'gemas-v2.1.raksadigital.com',GEMAS_HTTPS_PORT:'443',GEMAS_SINGLE_DOMAIN:'1'}
+ const saved={...process.env}
+ try{
+   Object.assign(process.env,env)
+   const m=await import('./runtime.mjs?single-domain')
+   assert.equal(m.platformBase,'https://gemas-v2.1.raksadigital.com')
+   assert.equal(m.tenantBase('demo-alpha'),m.platformBase+'/g/demo-alpha')
+ }finally{
+   for(const key of Object.keys(env)){
+     if(saved[key]===undefined)delete process.env[key]
+     else process.env[key]=saved[key]
+   }
+ }
+})
