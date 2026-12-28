@@ -1,3 +1,5 @@
+> **Arsip prosedur lama.** Jangan gunakan target Portainer atau petunjuk rilis di bawah untuk KC74. Lihat [status staging dan CI](platform/deploy/STAGING.md).
+
 # GEMAS v2 — Staging
 
 Repo ini adalah jalur pengembangan **GEMAS v2.0**, terpisah dari production

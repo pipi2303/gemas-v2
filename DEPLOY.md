@@ -1,3 +1,5 @@
+> **Arsip prosedur lama.** Jangan gunakan target Portainer atau petunjuk rilis di bawah untuk KC74. Lihat [status staging dan CI](platform/deploy/STAGING.md).
+
 # Panduan Deploy GEMAS ke Production
 
 > Dokumen ini menggantikan versi lama yang menjelaskan setup PM2 + Turso --
