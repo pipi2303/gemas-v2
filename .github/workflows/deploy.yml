@@ -2,7 +2,7 @@ name: GEMAS v2 integration tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, stabilization/gemas-v2-fase2]
   pull_request:
     branches: [main]
 
