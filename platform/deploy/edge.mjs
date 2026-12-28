@@ -2,6 +2,13 @@ import {install} from "./release/drain.mjs"
 import https from 'node:https'
 import http from 'node:http'
 import {canonical,suffix,single,publicHost} from './runtime.mjs'
+// KC74 Caddy already sets HSTS. All other deployments keep the edge default.
+export function responseHeaders(upstream, proxyHsts){
+ const headers={...upstream,'x-content-type-options':'nosniff'}
+ if(proxyHsts)delete headers['strict-transport-security']
+ else headers['strict-transport-security']='max-age=86400'
+ return headers
+}
 export function start({cert,key}){
  const server=https.createServer({cert,key,minVersion:'TLSv1.2'},install((req,res)=>{
    const host=req.headers.host||''
@@ -16,7 +23,7 @@ export function start({cert,key}){
    delete headers['x-real-ip']
    headers['x-forwarded-proto']='https'
    const proxy=http.request({socketPath:'/edge/http',path:req.url,headers,method:req.method},up=>{
-     res.writeHead(up.statusCode,{...up.headers,'strict-transport-security':'max-age=86400','x-content-type-options':'nosniff'})
+     res.writeHead(up.statusCode,responseHeaders(up.headers,process.env.GEMAS_HSTS_AT_PROXY==='1'))
      up.on('error',()=>res.destroy())
      up.pipe(res)
    })

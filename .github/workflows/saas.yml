@@ -27,7 +27,7 @@ jobs:
       - run: docker pull postgres:16-alpine
       - run: docker build -f platform/deploy/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA -t gemas-v2:$GITHUB_SHA .
       - run: npm run saas:release -- test gemas-v2:$GITHUB_SHA
-      - run: npm audit --omit=dev --audit-level=critical
+      - run: npm audit --audit-level=high
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: docker save gemas-v2:$GITHUB_SHA | gzip > "$RUNNER_TEMP/saas.tar.gz"
       - uses: actions/upload-artifact@v4

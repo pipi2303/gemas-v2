@@ -1,0 +1,40 @@
+# Use with the repository's unmodified compose.yml behind the KC74 Caddy site.
+services:
+  smtp:
+    image: ${GEMAS_APP_IMAGE:?}
+    restart: unless-stopped
+    read_only: true
+    user: "1001:1001"
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    pids_limit: 40
+    networks:
+      outbound: {}
+      mail:
+        aliases: [smtp.gmail.com]
+    entrypoint: ["node", "platform/deploy/gmail-relay.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "platform/deploy/smtp-health.mjs"]
+      interval: 5m
+      timeout: 12s
+      retries: 3
+      start_period: 30s
+  gateway:
+    networks: [data,mail]
+    secrets: [otp_smtp]
+    environment:
+      GEMAS_OTP_SMTP_HOST: smtp.gmail.com
+      GEMAS_OTP_SMTP_USER: ${GEMAS_OWNER_EMAIL:?}
+      GEMAS_OTP_FROM: ${GEMAS_OWNER_EMAIL:?}
+      GEMAS_OWNER_EMAIL: ${GEMAS_OWNER_EMAIL:?}
+  edge:
+    ports: !override
+      - "127.0.0.1:8443:8443"
+    environment:
+      GEMAS_HSTS_AT_PROXY: "1"
+networks:
+  mail: {internal: true}
+  outbound: {}
+secrets:
+  otp_smtp: {file: "${GEMAS_SAAS_KEYS:-../../.gemas-saas}/otp_smtp"}

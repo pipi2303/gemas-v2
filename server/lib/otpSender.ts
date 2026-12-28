@@ -21,7 +21,7 @@
 // Di NODE_ENV=test, default-nya console dan kode terakhir disimpan di memori
 // (lastOtpForTests) supaya test bisa login tanpa server email sungguhan.
 // ============================================================
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { logger } from './logger.js';
 
 export type OtpProvider = 'disabled' | 'smtp' | 'console';
@@ -77,8 +77,8 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-let transport: nodemailer.Transporter | null = null;
-function smtp(): nodemailer.Transporter {
+let transport: Transporter | null = null;
+function smtp(): Transporter {
   if (!transport) {
     const port = parseInt(process.env.SMTP_PORT || '587', 10);
     transport = nodemailer.createTransport({

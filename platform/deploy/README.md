@@ -397,3 +397,13 @@ Gunakan / untuk halaman utama, /admin untuk operator platform, /register untuk p
 Cookie tenant memakai path /g/kode/ dan token ditandatangani dengan kunci database tenant masing-masing. Cache aplikasi memakai awalan kode gereja. Pendaftaran service worker dinonaktifkan pada mode path. Semua halaman berbagi origin sehingga pemisahan ini tidak melindungi dari skrip berbahaya pada origin tersebut. Jangan menyajikan HTML atau skrip pengguna dari domain aplikasi.
 
 Konfigurasi OTP hanya di gateway. Mount secret otp_smtp sebagai berkas /run/secrets/otp_smtp dan sediakan variabel SMTP selain kata sandi sesuai bagian OTP. Jangan menyalin secret dari lab saat rilis biasa.
+
+### Profil KC74 — Caddy dan Gmail
+
+Gunakan Node 22 atau 24 dan Docker Compose yang mendukung `!override`. Pakai `platform/deploy/compose.yml` dari repo bersama `-f platform/deploy/kc74.yml` sebagai berkas kedua. Profil ini untuk stack satu domain dengan Caddy di host. Jangan menumpuknya di atas definisi relay inline lama. Pertahankan nama proyek, volume, jaringan yang diperlukan, kunci lama, dan direktori data saat memperbarui instalasi. Jangan menjalankan setup ulang.
+
+- Tetapkan GEMAS_APP_IMAGE ke image kandidat yang memuat probe, GEMAS_SINGLE_DOMAIN=1, GEMAS_ZONE ke domain, GEMAS_HTTPS_PORT=443, GEMAS_PROXY_IP ke alamat gateway ingress yang diverifikasi dan GEMAS_OWNER_EMAIL ke pengirim Gmail. Pertahankan secret otp_smtp dalam direktori kunci privat.
+- Pastikan Caddy menetapkan satu header Strict-Transport-Security pada HTTPS dan memvalidasi sertifikat upstream di 127.0.0.1:8443. Hanya aktifkan GEMAS_HSTS_AT_PROXY=1 dengan syarat itu. Profil lain tetap mengirim HSTS dari edge.
+- Relay meneruskan TCP ke smtp.gmail.com port 465 dan memakai resolver 1.1.1.1 serta 8.8.8.8 untuk menghindari alias Docker lokal. Health check memeriksa TLS dan respons SMTP 220 tanpa login atau pengiriman email. Periksa status setelah 30 detik pertama, lalu setiap 5 menit. Setelah tiga kegagalan Docker menandai relay unhealthy. Uji OTP terpisah diperlukan untuk membuktikan autentikasi dan penerimaan pesan.
+- Sebelum pengalihan, periksa hasil Compose, izin volume, snapshot terakhir, dan mekanisme persetujuan hash image monitor. Setelah pengalihan, cek status container, satu header HSTS, login OTP, serta dashboard tenant. Jika gagal kembalikan image, konfigurasi dan acuan monitor sebelumnya tanpa menghapus volume.
+- Override npm terbatas pada glob milik workbox-build dan tar milik @tailwindcss/oxide. Evaluasi ulang ketika paket induk menerima versi aman. CI memeriksa advisory high dan critical pada pohon dependensi lengkap.
