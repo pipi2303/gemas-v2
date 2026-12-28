@@ -407,3 +407,17 @@ Gunakan Node 22 atau 24 dan Docker Compose yang mendukung `!override`. Pakai `pl
 - Relay meneruskan TCP ke smtp.gmail.com port 465 dan memakai resolver 1.1.1.1 serta 8.8.8.8 untuk menghindari alias Docker lokal. Health check memeriksa TLS dan respons SMTP 220 tanpa login atau pengiriman email. Periksa status setelah 30 detik pertama, lalu setiap 5 menit. Setelah tiga kegagalan Docker menandai relay unhealthy. Uji OTP terpisah diperlukan untuk membuktikan autentikasi dan penerimaan pesan.
 - Sebelum pengalihan, periksa hasil Compose, izin volume, snapshot terakhir, dan mekanisme persetujuan hash image monitor. Setelah pengalihan, cek status container, satu header HSTS, login OTP, serta dashboard tenant. Jika gagal kembalikan image, konfigurasi dan acuan monitor sebelumnya tanpa menghapus volume.
 - Override npm terbatas pada glob milik workbox-build dan tar milik @tailwindcss/oxide. Evaluasi ulang ketika paket induk menerima versi aman. CI memeriksa advisory high dan critical pada pohon dependensi lengkap.
+
+### Stabilisasi dan pemeriksaan dari luar VPS
+
+Untuk QA satu domain yang dibuat khusus dari setup.sh pada port 11443, isi Alpha dan Beta dengan pilot.mjs --qa. Setelah itu jalankan perintah berikut dari akar repo. Gunakan proyek baru yang tidak berisi data riil. Ganti nilai project dengan nama proyek QA Anda.
+
+```bash
+project=gemas-v2-ci-0123456789
+node platform/deploy/pilot-load.mjs ".gemas-saas/$project"
+bash platform/deploy/qa-mail/run.sh "$project"
+```
+
+Pilot-load membaca 36 respons pada setiap tingkat konkurensi 1, 3 dan 6. Setiap respons harus mengandung total anggota sesuai tenant. P95 mencakup koneksi TLS baru setiap permintaan. Uji email harus terakhir karena mengganti password pemilik simulasi dengan nilai acak dan membatalkan sesi. Penampung SMTP hanya berada di jaringan internal Docker. Gunakan kedua file Compose ketika menghentikan stack agar mailtest juga berhenti. Jangan gunakan overlay email QA pada lingkungan nyata.
+
+Pada Mac tepercaya, jalankan `bash platform/deploy/watch/install.sh` untuk memasang pemantauan HTTPS produksi per pengguna. LaunchAgent com.gemasv2.kc74-watch membaca /admin dan /api/identity setiap lima menit. Lihat status.json dan events.log di ~/Library/Application Support/GEMAS-KC74/watch. Notifikasi lokal setelah tiga kegagalan beruntun, pengingat setelah satu jam dan notifikasi pemulihan. Izinkan notifikasi macOS. Monitor memerlukan Mac menyala, pengguna login dan internet aktif. Gangguan internet Mac juga bisa memicu notifikasi. Untuk menghentikan pemantauan jalankan `launchctl bootout "gui/$(id -u)/com.gemasv2.kc74-watch"` dan pindahkan plist terkait dari ~/Library/LaunchAgents.

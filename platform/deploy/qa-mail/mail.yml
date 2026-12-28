@@ -1,0 +1,17 @@
+services:
+  mailtest:
+    image: ${GEMAS_APP_IMAGE:?}
+    entrypoint: ["node","/qa/smtp.mjs"]
+    volumes: ["${GEMAS_SAAS_KEYS:?}/test-mail:/qa"]
+    networks:
+      data:
+        aliases: [smtp.gemas-v2.test]
+  gateway:
+    volumes: ["${GEMAS_SAAS_KEYS:?}/cert.pem:/qa-ca.pem:ro"]
+    environment:
+      GEMAS_OWNER_EMAIL: owner@example.test
+      GEMAS_OTP_FROM: owner@example.test
+      GEMAS_OTP_SMTP_HOST: smtp.gemas-v2.test
+      GEMAS_OTP_SMTP_USER: owner@example.test
+      GEMAS_OTP_SMTP_PASSWORD: synthetic-qa-only
+      NODE_EXTRA_CA_CERTS: /qa-ca.pem
