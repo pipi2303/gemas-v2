@@ -34,11 +34,13 @@ export function dataFor({slug,label,count}){
 
 export function client(dir){
   const servername=dir?'demo.gemas-v2.test':'gemas-v2.1.raksadigital.com'
-  const host=servername+(dir?':11443':'')
+  const port=dir?Number(process.env.GEMAS_HTTPS_PORT || 11443):443
+  check(Number.isInteger(port)&&port>0&&port<=65535,'Port QA tidak valid')
+  const host=servername+(dir?':'+port:'')
   const ca=dir?fs.readFileSync(dir+'/cert.pem'):undefined
   return (slug,path,cookie='',body,status=200,method=body?'POST':'GET')=>new Promise((resolve,reject)=>{
     const route=(slug?'/g/'+slug:'')+'/api/'+path
-    const req=https.request({hostname:dir?'127.0.0.1':servername,port:dir?11443:443,servername,ca,
+    const req=https.request({hostname:dir?'127.0.0.1':servername,port,servername,ca,
       path:route,method,agent:false,signal:AbortSignal.timeout(120000),headers:{host,origin:'https://'+host,cookie,'content-type':'application/json'}},res=>{
       let text=''
       res.on('data',chunk=>text+=chunk)

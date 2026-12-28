@@ -19,6 +19,13 @@ image=gemas-v2:dr-check
 run=(docker run --rm -i --network none --entrypoint sh
   -v "$ops:/ops:ro" -v "$dir/password:/run/secrets/drkey:ro"
   -e RESTIC_PASSWORD_FILE=/run/secrets/drkey -e RESTIC_REPOSITORY=/vault)
+# Apply only to the disposable helper, never to the database or API.
+case ${GEMAS_DR_PROFILE:-default} in
+  default) ;;
+  polite) run+=(--cpu-shares=128 -e GOMAXPROCS=2) ;;
+  shared) run+=(--cpus=1 --cpu-shares=256 -e GOMAXPROCS=1) ;;
+  *) echo 'GEMAS_DR_PROFILE must be default, polite or shared' >&2; exit 2 ;;
+esac
 if [[ ${2:-} == init ]]; then
   docker image inspect "$image" >/dev/null
   mkdir -p "$PWD/.gemas-recovery"
@@ -32,6 +39,12 @@ mkdir "$dir/busy"
 trap 'rmdir "$dir/busy"' EXIT
 case ${2:-} in
   backup)
+    checkpoint=${GEMAS_DR_CHECKPOINT:-spread}
+    case $checkpoint in
+      spread) ;;
+      fast) [[ $project != gemas-v2 ]] || { echo 'Fast checkpoint is QA only' >&2; exit 2; } ;;
+      *) echo 'Unknown checkpoint mode' >&2; exit 2 ;;
+    esac
     db="${project}-db-1"
     [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$db") == "$project" ]]
     for key in bootstrap registry master owner cert.pem key.pem; do
@@ -43,7 +56,7 @@ case ${2:-} in
       [[ $(docker volume inspect -f '{{index .Labels "com.docker.compose.project"}}' "$name") == "$project" ]]
       run+=(--mount "type=volume,src=$name,dst=/input/$vol,readonly")
     done
-    docker exec "$db" pg_basebackup -U gemas_bootstrap -Ft -X fetch -D - |
+    docker exec "$db" pg_basebackup --checkpoint="$checkpoint" -U gemas_bootstrap -Ft -X fetch -D - |
       "${run[@]}" -v "$dir/repository:/vault" "$image" /ops/offline-container.sh backup
     ;;
   retention)

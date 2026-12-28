@@ -32,3 +32,28 @@ LaunchAgent Mac memeriksa produksi setiap 300 detik. Logika gagal dan pulih diuj
 ## Keputusan
 
 Tunda migrasi nyata sampai kandidat dirilis melalui jalur yang terverifikasi, pengujian latensi diulang, serta rekonsiliasi data dan pemulihan pada host pengganti lulus. Sediakan pemantauan independen yang selalu menyala bila memerlukan cakupan 24 jam.
+
+## Pengujian lanjutan backup lokal
+
+Docker Desktop 8 CPU, proyek CI baru dengan 2 tenant dan 600 anggota sintetis. Backup awal dengan pengaturan standar memakan waktu sekitar 280 detik termasuk menunggu checkpoint PostgreSQL. Restic melaporkan 2 detik untuk 2.838 berkas (70,575 MiB). Inisialisasi repositori terpisah. Angka ini tidak mengukur waktu backup produksi.
+
+Setiap seri diawali pemanasan. Tiap baris menguji 36 permintaan per tingkat paralel mulai satu detik setelah perintah pemulihan dijalankan. Semua pemulihan memakai snapshot yang sama. Angka latensi mewakili jendela pengujian singkat di awal proses.
+
+| Seri | Profil | Pemulihan (detik) | P95 1 (ms) | P95 3 (ms) | P95 6 (ms) |
+|---|---|---:|---:|---:|---:|
+| 1 | default | 43 | 104 | 51 | 88 |
+| 1 | shared | 33 | 359 | 122 | 186 |
+| 1 | shared | 17 | 270 | 89 | 113 |
+| 1 | default | 12 | 56 | 46 | 186 |
+| 2 | default | 13 | 95 | 240 | 137 |
+| 2 | polite | 11 | 65 | 58 | 482 |
+| 2 | polite | 8 | 28 | 69 | 57 |
+| 2 | default | 8 | 41 | 35 | 68 |
+
+Seluruh 8 pemulihan dan 1.080 permintaan termasuk pemanasan lulus. Pembatasan CPU belum memberikan penurunan latensi konsisten. Pertahankan profil default dan ulangi pada staging setara VPS dengan data yang lebih besar.
+
+### Checkpoint cepat khusus QA
+
+Empat backup lanjutan memakai --checkpoint=fast pada stack yang sama. Default 6 detik, polite 5 dan 4 detik, default 3 detik. Semua 432 permintaan berhasil. P95 pada paralel 6 berturut-turut 209, 46, 54 dan 30 ms. Restic check --read-data lulus, snapshot terakhir dipulihkan dan 2.842 berkas terverifikasi. PostgreSQL membaca dua tenant dan pg_amcheck lulus. Ini bukan perbandingan langsung dengan backup pertama karena cache dan deduplikasi berbeda. Waktu ini tidak mencakup rotasi atau ekspor. Uji beban ini tidak mengukur I/O produksi.
+
+Validasi akhir skrip dengan profil polite dan checkpoint cepat selesai dalam 4,595 detik tanpa beban API tambahan. Pemeriksaan keenam snapshot dan pemulihan snapshot terakhir lulus.

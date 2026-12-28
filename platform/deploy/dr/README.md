@@ -146,3 +146,22 @@ Uji lokal tanpa jaringan dengan `python3 -B -m unittest discover -s platform/dep
 ### Kunci pemulihan Mac
 
 store-recovery-key.swift menerima satu kunci Restic berbentuk 64 karakter heksadesimal melalui stdin dari koneksi SSH tepercaya. Kompilasi terlebih dahulu dengan swiftc. Program menambahkan entri lokal GEMAS v2 SaaS Restic dengan akun gemas-v2, membaca balik untuk membandingkan, dan menolak menimpa entri lama yang berbeda. Jangan memasukkan kunci ke argumen perintah, log, atau Git. Entri tidak disinkronkan ke iCloud. Salinan Mac dan Keychain lokal berada di perangkat yang sama. Siapkan pemulihan terpisah bila perangkat hilang.
+
+## Pengukuran beban pada host bersama
+
+Gunakan proyek CI sintetis yang sudah diisi oleh pilot.mjs dan memiliki snapshot offline yang valid. Jalankan dari root repo dan gunakan port loopback stack QA.
+
+```sh
+bash platform/deploy/dr/test-profile.sh
+GEMAS_HTTPS_PORT=29443 bash platform/deploy/dr/benchmark.sh "$project"
+```
+
+Skrip melakukan pemanasan API dan empat pemulihan terisolasi dengan urutan default, shared, shared, default. Pengukuran API dimulai satu detik setelah perintah pemulihan. Bandingkan durasi dan P95 per tingkat paralel. Perhatikan bila pengujian API berlangsung lebih lama dari pemulihan. Jangan menjalankan benchmark di produksi.
+
+Profil opsional `GEMAS_DR_PROFILE=shared` pada offline.sh membatasi container pembantu ke satu CPU dengan bobot relatif 256 dan GOMAXPROCS=1. Kuota mencakup PostgreSQL sementara saat pemulihan. Profil ini tidak membatasi proses pg_basebackup di container database aktif, I/O disk, atau skrip rotasi dan ekspor eksternal. Semua verifikasi tetap berjalan. Hapus variabel atau gunakan `default` untuk kembali ke pengaturan awal pada proses berikutnya.
+
+KC74 menggunakan salinan khusus yang menyertakan otp_smtp dan direktori berbeda. Jangan menimpa skrip tersebut dengan offline.sh generik. Saat menyiapkan rilis, pindahkan hanya blok profil ke salinan khusus, periksa perubahan dan uji pemulihan lengkap sebelum mengaktifkannya pada timer.
+
+Untuk membandingkan prioritas relatif tanpa kuota CPU tetap, tambahkan argumen kedua `polite` ke benchmark.sh. Profil `GEMAS_DR_PROFILE=polite` memberi container bobot CPU 128 dan membatasi paralelisme Go melalui GOMAXPROCS=2. Efek bobot bergantung pada persaingan CPU dan dukungan cgroup host.
+
+Untuk memperpendek siklus QA pada data sintetis kecil, gunakan `GEMAS_DR_CHECKPOINT=fast bash platform/deploy/dr/offline.sh "$project" backup`. Mode ini meminta PostgreSQL segera menyelesaikan checkpoint sehingga penulisan disk dapat terkonsentrasi. Mode ini ditolak untuk proyek gemas-v2. Pengaturan bawaan tetap `spread`. Jalankan drill setelah backup.
