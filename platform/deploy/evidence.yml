@@ -1,0 +1,9 @@
+services:
+  gateway:
+    volumes:
+      - type: bind
+        source: ${GEMAS_EVIDENCE_DIR:?Gunakan direktori bukti khusus di host}
+        target: /run/gemas-evidence
+        read_only: true
+        bind:
+          create_host_path: false

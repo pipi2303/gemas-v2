@@ -1,4 +1,5 @@
-import {deployed,database} from './deploy/runtime.mjs'
+import {readEvidence} from './readiness-evidence.mjs'
+import {deployed,database,platformBase} from './deploy/runtime.mjs'
 import fs from 'node:fs'
 import dotenv from 'dotenv'
 
@@ -54,8 +55,9 @@ export async function readiness(pool){
   const estimate=db.active*4+10
   add('Anggaran koneksi',estimate<=db.capacity*0.8,estimate+' slot pool dari '+db.capacity+' koneksi · batas perencanaan 80%')
   add('Hak akses registry',!db.privileged,!db.privileged?'Akun registry tanpa hak provisioning.':'Pisahkan akun provisioning dari proses gateway sebelum rilis.')
-  add('Transport publik',false,deployed?'TLS internal aktif. Verifikasi sertifikat dan ingress publik masih diperlukan.':'Lab menggunakan HTTP loopback. TLS dan cookie Secure untuk domain publik belum diterapkan.')
-  add('Pemulihan di luar host',false,'Uji pemulihan registry, kunci dan salinan terenkripsi di host terpisah belum tercatat.')
+  const scope={origin:platformBase,image:process.env.GEMAS_APP_IMAGE}
+  add('Transport publik',...(deployed?readEvidence('transport',scope):[false,'Lab menggunakan HTTP loopback.']))
+  add('Pemulihan di luar host',...(deployed?readEvidence('recovery',scope):[false,'Perlu bukti pemulihan terpisah untuk lingkungan produksi.']))
   add('Deployment multitenant',deployed,deployed?'Gateway, worker, provisioning, PostgreSQL dan proxy HTTPS terpisah.':'Image aplikasi saat ini melayani satu gereja. Gateway, worker dan penyimpanan lab masih terikat host.')
   return {checked:new Date(),ready:checks.every(c=>c.pass),checks}
 }

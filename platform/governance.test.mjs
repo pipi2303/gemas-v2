@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import * as XLSX from 'xlsx'
 import {pool} from './registry.mjs'
@@ -34,7 +34,7 @@ test('retensi hanya membersihkan tanggapan lama pada kasus tertutup',async()=>{
    assert.deepEqual(data.cases.map(c=>c.response),['Simulasi',null])
    assert.equal(data.cases[1].state,'Selesai')
    assert.equal((await call('b',{op:'list'})).cases.length,0)
- }finally{db.release(true);await pool.end()}
+ }finally{db.release(true)}
 })
 test('laporan memakai string literal dan PDF mendukung 200 entri',()=>{
  const row={at:new Date(),area:'System',action:'=1+1',level:'normal'}
@@ -44,3 +44,21 @@ test('laporan memakai string literal dan PDF mendukung 200 entri',()=>{
  assert.equal(sheet.C202.v,row.action)
  assert.equal(documentBuffer({...data,format:'pdf'}).subarray(0,5).toString(),'%PDF-')
 })
+
+test('active platform MFA counts owner email or legacy secret once',async()=>{
+ const {platformMfaSql}=await import('./platform-mfa.mjs')
+ const {rows:[row]}=await pool.query(`SELECT count(*)::int AS enabled,
+   count(*) FILTER(WHERE ${platformMfaSql})::int AS mfa
+   FROM (VALUES
+    ('owner',true,NULL,'owner@example.test'),
+    ('owner',true,'legacy','both@example.test'),
+    ('viewer',true,'legacy',NULL),
+    ('admin',true,NULL,'unused@example.test'),
+    ('owner',true,NULL,''),
+    ('viewer',true,NULL,NULL),
+    ('owner',false,NULL,'disabled@example.test')
+   ) AS accounts(role,enabled,secret,otp_email) WHERE enabled`)
+ assert.deepEqual(row,{enabled:6,mfa:3})
+})
+
+after(()=>pool.end())

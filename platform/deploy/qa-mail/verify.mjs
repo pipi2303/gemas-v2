@@ -30,6 +30,14 @@ async function signin(){
  cookie=(await api('login',{...base,challenge,code})).cookie
  const {data}=await api('security',null,200)
  assert(data.emailOnly&&data.mfa&&data.role==='owner')
+ const {data:{security}}=await api('governance',null,200)
+ const enabled=data.accounts.filter(account=>account.enabled)
+ assert.equal(security.enabled,enabled.length)
+ assert.equal(security.mfa,enabled.filter(account=>account.mfa).length)
+ assert(security.mfa>=1)
+ const {data:{checks}}=await api('readiness',null,200)
+ assert(checks.find(check=>check.name==='2FA platform')?.pass)
+ console.log('MFA security, governance and readiness agree')
 }
 cookie=(await api('login',{username:'owner',password})).cookie
 await api('security',{action:'setup',email,current:password},200)

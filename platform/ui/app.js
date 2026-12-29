@@ -307,7 +307,10 @@ function setupWizard(){
         ['Administrator',f.adminName.value+' (admin)']
       ]
       $('onReview').replaceChildren(...rows.flatMap(([key,value])=>[element('dt',key),element('dd',value)]))
-      $('onSummary').textContent=$('onTerms').textContent
+      $('onSummary').textContent=monthly()?$('onTerms').textContent
+        :f.until.value?'Akses berakhir pada '+dateID(f.until.value)+'. Tidak ada invoice otomatis.'
+        :plan().price?'Akses manual tanpa tanggal akhir dan tanpa invoice otomatis.'
+        :'Gereja ini mendapat akses gratis tanpa tanggal akhir. Kembali ke langkah paket untuk membatasi masa akses.'
     }
     dialog.scrollTop=0
     $('stepTitle').focus()

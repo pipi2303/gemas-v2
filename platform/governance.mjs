@@ -1,3 +1,4 @@
+import {platformMfaSql} from './platform-mfa.mjs'
 import {z} from 'zod'
 import {jsPDF} from 'jspdf'
 import * as XLSX from 'xlsx'
@@ -73,7 +74,7 @@ export async function overview(db){
    (SELECT max(drilled) FROM snapshots WHERE tenant=t.id AND NOT invalid) drilled
    FROM tenants t LEFT JOIN audit_permissions a USING(slug) ORDER BY t.name`)).rows
  const cases=(await db.query('SELECT * FROM privacy_cases ORDER BY (closed IS NULL) DESC,id DESC')).rows
- const {rows:[security]}=await db.query(`SELECT count(*)::int enabled,count(secret)::int mfa,
+ const {rows:[security]}=await db.query(`SELECT count(*)::int enabled,count(*) FILTER (WHERE ${platformMfaSql})::int mfa,
    (SELECT count(*)::int FROM events WHERE outcome='failed' AND at>=now()-interval '24 hours') failures,
    (SELECT days FROM privacy_policy) days FROM platform_accounts WHERE enabled`)
  return {tenants,cases,security}

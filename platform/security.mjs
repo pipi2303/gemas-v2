@@ -1,3 +1,4 @@
+import {platformMfaSql} from './platform-mfa.mjs'
 import {pamSchema,pamAction,pamReport} from './pam.mjs'
 import {stepUp,changeTrust,trustReport} from './trust.mjs'
 import {socReport,changeSOC,startSOC} from './soc.mjs'
@@ -182,7 +183,7 @@ export async function installSecurity(app,pool,bootstrap,key){
   app.get('/api/security',async(req,res)=>{
     prune()
     const s=req.staff,owner=s.role==='owner'
-    const accounts=owner?(await pool.query("SELECT username,role,enabled,(secret IS NOT NULL OR (role='owner' AND otp_email IS NOT NULL)) AS mfa FROM platform_accounts ORDER BY username")).rows:[]
+    const accounts=owner?(await pool.query(`SELECT username,role,enabled,${platformMfaSql} AS mfa FROM platform_accounts ORDER BY username`)).rows:[]
     const active=[...sessions.values()].filter(v=>owner||v.user===s.user).map(v=>({id:v.id,user:v.user,created:v.created,expires:deadline(v),agent:v.agent,current:v.id===s.id}))
     res.json({emailOnly:owner&&!!req.account.email_login_at,ownerEmail:owner?(req.account.otp_email||ownerEmail):undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
   })
