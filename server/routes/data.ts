@@ -105,6 +105,7 @@ function validateUserData(data: Record<string, any>): string | null {
   if (!data.name || typeof data.name !== 'string' || !data.name.trim()) return 'Nama wajib diisi';
   if (!data.username || typeof data.username !== 'string' || !data.username.trim()) return 'Username wajib diisi';
   if (!data.password || typeof data.password !== 'string' || !data.password.trim()) return 'Password wajib diisi';
+  if (data.password.length < 8) return 'Password minimal 8 karakter';
   if (!data.role || typeof data.role !== 'string' || !data.role.trim()) return 'Role wajib diisi';
   return null;
 }

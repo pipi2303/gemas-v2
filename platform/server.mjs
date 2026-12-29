@@ -540,7 +540,7 @@ const schema = z.object({
   adminName:z.string().trim().min(2).max(80).optional(),
   slug:z.string().regex(/^[a-z][a-z0-9-]{0,30}[a-z0-9]$/).refine(v=>v!=='admin'),
   name:z.string().trim().min(2).max(80),
-  adminPassword:z.string().min(12).refine(v=>Buffer.byteLength(v)<=72)
+  adminPassword:z.string().min(8).refine(v=>Buffer.byteLength(v)<=72)
 })
 const busy = new Set()
 let changing=false

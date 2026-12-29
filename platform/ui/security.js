@@ -8,7 +8,6 @@ export function access(operator){
   rights.gateway=role==='owner'||role==='finance'
   rights.provider=operator.gateway
   rights.restore=role==='owner'
-  rights.passwordMin=role==='owner'?8:12
   $('staffName').textContent=username
   $('staffRole').textContent=roles[role]
   for(const id of ['quickAdd','add','newPlan','submitPlan','save'])$(id).hidden=!rights.manage
@@ -24,7 +23,6 @@ export function setupSecurity({api,element,run,showPanel}){
   $('secClose').onclick=()=>dialog.close()
   function edit(action,title,note,fields,values={},secret=''){
     clear()
-    form.elements.password.minLength=action==='password'?rights.passwordMin:12
     $('secTitle').textContent=title
     $('secNote').textContent=note
     $('secSecret').textContent=secret
@@ -117,8 +115,8 @@ export function setupSecurity({api,element,run,showPanel}){
     showPanel('security')
     if(data.role==='owner')await readiness()
   }
-  $('accountAdd').onclick=()=>edit('create','Tambah akun','Nama pengguna 3–32 karakter, diawali huruf kecil. Kata sandi minimal 12 karakter dan maksimal 72 byte.',['username','role','password','current'])
-  $('changePass').onclick=()=>edit('password','Ganti kata sandi',`Gunakan ${rights.passwordMin} karakter atau lebih, maksimal 72 byte. Sesi lain akan berakhir.`,['current','password'])
+  $('accountAdd').onclick=()=>edit('create','Tambah akun','Nama pengguna 3–32 karakter, diawali huruf kecil. Kata sandi minimal 8 karakter dan maksimal 72 byte.',['username','role','password','current'])
+  $('changePass').onclick=()=>edit('password','Ganti kata sandi',`Gunakan 8 karakter atau lebih, maksimal 72 byte. Sesi lain akan berakhir.`,['current','password'])
   $('securityTab').onclick=$('securityRefresh').onclick=e=>run(e.currentTarget,load)
   $('securityAudit').onclick=()=>{ $('auditQuery').value='Platform';$('auditOutcome').value='';$('auditTab').click() }
 }

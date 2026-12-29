@@ -45,8 +45,8 @@ test('OTP tidak valid dapat dikoreksi tanpa mengulang login atau mencetak kode',
 })
 
 test('Sandi pendek, berulang dan konfirmasi berbeda dapat diperbaiki dalam sesi yang sama',async()=>{
-  const valid='a'.repeat(16),used='b'.repeat(16)
-  const inputs=['short',used,valid,'typo',valid,valid]
+  const valid='a'.repeat(8),used='b'.repeat(16)
+  const inputs=['short!!',used,valid,'typo',valid,valid]
   assert.equal(await askNewPassword(async()=>inputs.shift(),'Demo',new Set([used])),valid)
   assert.equal(inputs.length,0)
 })

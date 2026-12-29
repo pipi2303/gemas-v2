@@ -23,7 +23,7 @@ export const partnerSchema=`
 `
 const label=z.string().trim().min(2).max(80)
 const email=z.string().trim().toLowerCase().email().max(160)
-const password=z.string().min(12).refine(s=>Buffer.byteLength(s)<=72)
+const password=z.string().min(8).refine(s=>Buffer.byteLength(s)<=72)
 const credentials=z.object({email,password}).strict()
 const application=credentials.extend({name:label,region:label,kind:z.enum(['Mitra','Reseller','Afiliasi']),consent:z.literal(true)})
 const id=z.string().regex(/^[1-9]\d{0,17}$/)
@@ -45,7 +45,7 @@ async function audit(db,partner,actor,action){
 
 export async function applyPartner(db,body){
  const parsed=application.safeParse(body)
- if(!parsed.success)fail('Periksa isian, persetujuan, dan kata sandi 12–72 byte.')
+ if(!parsed.success)fail('Periksa isian, persetujuan, dan kata sandi minimal 8 karakter dan maksimal 72 byte.')
  const v=parsed.data
  const hash=await bcrypt.hash(v.password,12)
  const {rows:[row]}=await db.query(`INSERT INTO partners(email,name,region,kind,hash)

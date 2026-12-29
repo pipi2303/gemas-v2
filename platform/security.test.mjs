@@ -25,9 +25,10 @@ test('akun platform, hak akses, sesi, OTP hanya untuk Super Admin',async()=>{
   const owner=(await request(null,'login',{password:current,code:process.env.GEMAS_TEST_CODE})).cookie
   assert.ok(owner,'Login pemilik gagal')
   const username='test-'+randomBytes(6).toString('hex')
-  const password=randomBytes(16).toString('hex')
+  const password=randomBytes(6).toString('base64url')
   const login=code=>request(null,'login',{username,password,code})
   const manage=body=>request(owner,'security',{username,current,...body})
+  assert.equal((await manage({action:'create',role:'viewer',password:password.slice(1)})).status,400)
   assert.equal((await manage({action:'create',role:'viewer',password})).status,204)
   try{
     const preflight=await request(owner,'readiness')

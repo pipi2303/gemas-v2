@@ -93,8 +93,8 @@ export async function verifyPilotLogin(call,ask,credentials,notify=console.log){
 
 export async function askNewPassword(ask,label,passwords){
   while(true){
-    const value=await ask(label+' (minimal 12 karakter, maksimal 72 byte)')
-    if(value.length<12||Buffer.byteLength(value)>72||passwords.has(value)){
+    const value=await ask(label+' (minimal 8 karakter, maksimal 72 byte)')
+    if(value.length<8||Buffer.byteLength(value)>72||passwords.has(value)){
       console.log('Periksa panjang sandi dan gunakan sandi yang berbeda. Silakan ulangi.')
       continue
     }
@@ -155,7 +155,7 @@ async function main(){
       const key=dir?dir+'/'+slug+'.pilot':null
       if(dir&&!exists&&!fs.existsSync(key))fs.writeFileSync(key,randomBytes(24).toString('hex'),{flag:'wx',mode:0o600})
       const password=dir?fs.readFileSync(key,'utf8'):exists?await ask('Sandi admin saat ini '+name):await askNewPassword(ask,'Buat sandi sementara '+name,passwords)
-      check(password.length>=12&&Buffer.byteLength(password)<=72&&!passwords.has(password),'Gunakan sandi berbeda dengan panjang 12–72 byte')
+      check(password.length>=8&&Buffer.byteLength(password)<=72&&!passwords.has(password),'Gunakan sandi berbeda minimal 8 karakter dan maksimal 72 byte')
       passwords.add(password)
       if(!exists){
         await admin('tenants',{slug,name,plan,expectedPrice:0,adminName:'Admin '+name,adminPassword:password},201)
@@ -165,7 +165,7 @@ async function main(){
       cookies.set(slug,auth.cookie)
       if(auth.data.user.mustChangePassword){
         const newPassword=dir?randomBytes(24).toString('hex'):await askNewPassword(ask,'Buat sandi permanen '+name,passwords)
-        check(newPassword.length>=12&&Buffer.byteLength(newPassword)<=72&&!passwords.has(newPassword),'Gunakan sandi permanen yang unik')
+        check(newPassword.length>=8&&Buffer.byteLength(newPassword)<=72&&!passwords.has(newPassword),'Gunakan sandi permanen yang unik')
         passwords.add(newPassword)
         const changed=await call(slug,'auth/change-password',auth.cookie,{currentPassword:password,newPassword},200,'PUT')
         if(dir)fs.writeFileSync(key,newPassword,{mode:0o600})

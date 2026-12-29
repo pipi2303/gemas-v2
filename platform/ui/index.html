@@ -657,8 +657,8 @@
 </div>
 <div class="onStage" hidden>
 <label>Nama administrator<input name="adminName" required minlength="2" maxlength="80" autocomplete="off"></label>
-<label>Kata sandi sementara untuk akun admin<input type="password" name="adminPassword" autocomplete="new-password" minlength="12" maxlength="72" required></label>
-<p>Gunakan minimal 12 karakter dan maksimal 72 byte. Sampaikan kata sandi melalui saluran pribadi. Admin wajib menggantinya saat pertama masuk.</p>
+<label>Kata sandi sementara untuk akun admin<input type="password" name="adminPassword" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+<p>Gunakan minimal 8 karakter dan maksimal 72 byte. Sampaikan kata sandi melalui saluran pribadi. Admin wajib menggantinya saat pertama masuk.</p>
 </div>
 <div class="onStage" hidden><dl id="onReview"></dl><p id="onSummary"></p></div>
 <p role="alert" id="error"></p>
@@ -789,7 +789,7 @@
 <label>Nama pengguna<input name="username" required minlength="3" maxlength="32" pattern="[a-z][a-z0-9_.\-]{2,31}" autocomplete="off"></label>
 <label>Peran<select name="role"><option value="viewer">Auditor</option><option value="finance">Keuangan</option><option value="admin">Admin</option></select></label>
 <label>Status<select name="enabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>
-<label>Kata sandi baru<input name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+<label>Kata sandi baru<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
 <label>Sandi Aplikasi Google<input name="gmail" type="password" autocomplete="off" required minlength="16" maxlength="32" placeholder="16 karakter"></label>
 <label>Email verifikasi<input name="email" type="email" required autocomplete="email"></label>
 <label>Kata sandi Anda saat ini<input name="current" type="password" required autocomplete="current-password"></label>

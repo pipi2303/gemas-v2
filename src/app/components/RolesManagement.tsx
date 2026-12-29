@@ -248,8 +248,8 @@ export function RolesManagement() {
     if (users.find(u => u.username === addUserForm.username.trim())) {
       setAddUserError('Username sudah digunakan.'); return;
     }
-    if (addUserForm.password.length < 6) {
-      setAddUserError('Password minimal 6 karakter.'); return;
+    if (addUserForm.password.length < 8) {
+      setAddUserError('Password minimal 8 karakter.'); return;
     }
     if (addUserForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addUserForm.email.trim())) {
       setAddUserError('Format email tidak valid.'); return;
@@ -313,7 +313,7 @@ export function RolesManagement() {
     }
   };
   const handleResetPassword = async (userId: string) => {
-    if (!newPassword || newPassword.length < 6) { toast.error('Password minimal 6 karakter'); return; }
+    if (!newPassword || newPassword.length < 8) { toast.error('Password minimal 8 karakter'); return; }
     try {
       await updateUser(userId, { password: newPassword });
       setResetPwConfirm(null);
@@ -818,7 +818,7 @@ export function RolesManagement() {
                 { label: 'Nama Lengkap', key: 'name',     type: 'text',     placeholder: 'Contoh: Budi Santoso'    },
                 { label: 'Username',     key: 'username', type: 'text',     placeholder: 'Contoh: budi.santoso'   },
                 { label: 'Email',        key: 'email',    type: 'email',    placeholder: 'email@contoh.com'       },
-                { label: 'Password',     key: 'password', type: 'password', placeholder: 'Min. 6 karakter'        },
+                { label: 'Password',     key: 'password', type: 'password', placeholder: 'Min. 8 karakter'        },
               ].map((f, fi) => (
                 <div key={f.key}>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{f.label}</label>
@@ -956,7 +956,7 @@ export function RolesManagement() {
               </div>
               <input type="password" value={newPassword} autoFocus
                 onChange={e => setNewPassword(e.target.value)}
-                placeholder="Password baru (min. 6 karakter)"
+                placeholder="Password baru (min. 8 karakter)"
                 className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[#144f6b] mb-4"
                 style={{ borderColor: '#e2e8f0' }} />
               <div className="flex gap-3">
