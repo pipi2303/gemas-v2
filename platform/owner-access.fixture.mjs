@@ -36,8 +36,9 @@ export async function testOwnerAccess(db){
   assert.equal(await requestReset(db,before.otp_email,send),true)
   assert.notEqual((await read()).reset_digest,token)
   assert.equal(await requestReset(db,before.otp_email,send),false)
-  const password='Local test only 2026'
-  assert.equal(await finishReset(db,token,'short'),false)
+  const password='Qa8!test'
+  assert.equal(await finishReset(db,token,password.slice(1)),false)
+  assert.equal(await finishReset(db,token,'a'.repeat(73)),false)
   assert.equal(await finishReset(db,token,password),true)
   assert.equal(await finishReset(db,token,password),false)
   const changed=await read()

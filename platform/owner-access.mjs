@@ -50,9 +50,11 @@ export async function requestReset(db,identifier,send){
   }
 }
 
+export const ownerPasswordMin=8
+
 export async function finishReset(db,token,password){
   if(typeof token!=='string'||!/^[0-9a-f]{64}$/.test(token)||typeof password!=='string'||
-    password.length<12||Buffer.byteLength(password)>72)return false
+    password.length<ownerPasswordMin||Buffer.byteLength(password)>72)return false
   const hash=digest(token)
   const where=`username='owner' AND enabled AND otp_email IS NOT NULL AND reset_digest=$1
     AND reset_version=version AND reset_sent > now()-interval '15 minutes'`

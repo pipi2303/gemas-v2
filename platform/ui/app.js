@@ -1526,7 +1526,7 @@ recoveryDialog.onclose=()=>{
 if(resetToken){
   history.replaceState(null,'',location.pathname)
   $('recoveryHeading').textContent='Ganti kata sandi Super Admin'
-  $('recoveryHelp').textContent='Gunakan minimal 12 karakter, maksimal 72 byte. Setelah disimpan, semua sesi akan berakhir. OTP email tetap wajib.'
+  $('recoveryHelp').textContent='Gunakan minimal 8 karakter, maksimal 72 byte. Setelah disimpan, semua sesi akan berakhir. OTP email tetap wajib.'
   $('recoveryEmail').hidden=recoveryForm.elements.email.disabled=true
   $('recoveryPassword').hidden=$('recoveryPassword').disabled=false
   $('recoverySend').textContent='Simpan kata sandi'

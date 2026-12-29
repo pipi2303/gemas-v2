@@ -5,7 +5,7 @@ import {socReport,changeSOC,startSOC} from './soc.mjs'
 import {transaction} from './billing.mjs'
 import {labConfig} from './readiness.mjs'
 import {emailService,address,ownerMail,sealOwnerGmail,deliver,deliverReset,smtpReady} from './email-mfa.mjs'
-import {ownerMigration,loginAllowed,confirmEmailLogin,requestReset,finishReset} from './owner-access.mjs'
+import {ownerPasswordMin,ownerMigration,loginAllowed,confirmEmailLogin,requestReset,finishReset} from './owner-access.mjs'
 import {deployed,platformBase,single} from './deploy/runtime.mjs'
 import {absolute as ttl,deadline,touch,remember} from './session-policy.mjs'
 import {randomBytes,randomUUID,createHash,createDecipheriv} from 'node:crypto'
@@ -19,7 +19,8 @@ const cookieKey=req=>digest(typeof req.cookies.lab==='string'?req.cookies.lab:''
 const cookie={secure:deployed,httpOnly:true,sameSite:'strict',path:'/api'}
 const role=z.enum(['admin','finance','viewer'])
 const user=z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_.-]{2,31}$/)
-const password=z.string().min(12).refine(v=>Buffer.byteLength(v)<=72)
+const passwordSchema=min=>z.string().min(min).refine(v=>Buffer.byteLength(v)<=72)
+const password=passwordSchema(12)
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const limiter=()=>rateLimit({windowMs:600000,limit:12,skipSuccessfulRequests:true})
 const fail=(res,error,status=400)=>res.status(status).json({error})
@@ -194,7 +195,7 @@ export async function installSecurity(app,pool,bootstrap,key){
       z.object({action:z.literal('create'),username:user,role,password}),
       z.object({action:z.literal('edit'),username:user,role,enabled:z.boolean()}),
       z.object({action:z.literal('revoke'),id:z.string().uuid()}),
-      z.object({action:z.literal('password'),password}),
+      z.object({action:z.literal('password'),password:s.role==='owner'?passwordSchema(ownerPasswordMin):password}),
       z.object({action:z.literal('setup'),email:address.optional(),gmail:z.string().max(32).optional()}),z.object({action:z.literal('enable'),code:z.string().trim().length(6)}),
       z.object({action:z.literal('disable'),code:z.string().trim().max(32).default('')})
     ]).safeParse(req.body)
