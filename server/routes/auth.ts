@@ -4,7 +4,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { getAll, getPool, upsert } from '../lib/db.js';
-import { signToken, verifyToken } from '../lib/jwt.js';
+import { credentialVersion, signToken, verifyToken } from '../lib/jwt.js';
 import { logger } from '../lib/logger.js';
 import { hashPassword, verifyPassword } from '../lib/passwordUtils.js';
 import { blacklistToken, isBlacklisted } from '../lib/tokenBlacklist.js';
@@ -32,7 +32,9 @@ const loginLimiter = rateLimit({
 
 const router = Router();
 
+const proof={challenge:z.string().regex(/^[a-f0-9]{64}$/).optional(),code:z.string().regex(/^\d{6}$/).optional()};
 const LoginSchema = z.object({
+  ...proof,
   username: z.string().min(1),
   password: z.string().min(1),
 });
@@ -60,7 +62,8 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       await upsert('users',user.id,user);
     }
 
-    if(await staffEmail(res,user))issueSession(req,res,user,'password');
+    const {challenge,code}=parsed.data;
+    if(await staffEmail(res,user,{...sessionClaims(req,'password',user.password),version:credentialVersion(user.password),challenge,code}))issueSession(req,res,user,'password');
   } catch (err) {
     logger.error('Login error', { message: String(err) });
     res.status(500).json({ error: 'Server error' });
@@ -93,11 +96,37 @@ router.post('/sso/finish',loginLimiter,async(req:Request,res:Response)=>{
     res.status(403).json({error:'Hubungi admin untuk mengaktifkan akun atau menyelesaikan penggantian kata sandi.'});return;
   }
   res.set('Cache-Control','no-store');
-  if(await staffEmail(res,user))issueSession(req,res,user,'sso');
+  if(await staffEmail(res,user,{method:'sso'}))issueSession(req,res,user,'sso');
+});
+
+const AdminOtpSchema=z.object({
+  action:z.enum(['status','enable','disable']),email:z.string().trim().email().max(160).optional(),
+  currentPassword:z.string().min(1).max(256).optional(),...proof
+}).strict();
+
+router.post('/admin-otp',loginLimiter,async(req:Request,res:Response)=>{
+  if(!process.env.GEMAS_LAB_SOCKET)return res.sendStatus(404);
+  const input=AdminOtpSchema.safeParse(req.body);
+  if(!input.success)return res.status(400).json({error:'Periksa email dan kode.'});
+  const token=req.cookies?.[COOKIE_NAME];
+  if(!token)return res.sendStatus(401);
+  try{
+    const payload=verifyToken(token);
+    if(payload.jti&&isBlacklisted(payload.jti))return res.sendStatus(401);
+    const user=(await getAll<any>('users')).find(u=>u.id===payload.userId&&u.isActive!==false);
+    if(!user||user.role!=='Admin'||user.mustChangePassword)return res.sendStatus(403);
+    if(!checkStaffSession(req,res,payload,user))return;
+    const {action,email,currentPassword,challenge,code}=input.data;
+    if(action!=='status'&&(!currentPassword||!(await verifyPassword(currentPassword,user.password)).valid)){
+      return res.status(400).json({error:'Kata sandi salah.'});
+    }
+    await staffEmail(res,user,{action,email,challenge,code,version:credentialVersion(user.password),
+      browser:payload.browser,epoch:payload.epoch});
+  }catch{return res.sendStatus(401);}
 });
 
 router.post('/email-otp',(_req,res)=>{
-  res.status(410).json({error:'OTP email tenant tidak digunakan. Silakan masuk kembali.'});
+  res.status(410).json({error:'Gunakan halaman login untuk verifikasi OTP Admin.'});
 });
 
 router.post('/logout', async (req: Request, res: Response) => {

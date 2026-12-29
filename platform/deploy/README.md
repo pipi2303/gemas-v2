@@ -333,9 +333,9 @@ Di **Super Admin → Integration Hub → SSO Enterprise**, Owner memilih penyedi
 
 Uji lokal `npm run lab:billing` memakai tabel sementara dan respons IdP bertanda tangan simulasi untuk kedua penyedia. Verifikasi end-to-end dengan akun uji resmi pada staging HTTPS sebelum mewajibkan SSO.
 
-### OTP email khusus Super Admin
+### OTP email Super Admin dan Admin gereja
 
-OTP email hanya berlaku untuk Super Admin multi-tenant (role owner). Admin tenant adalah Owner bisnis dan masuk tanpa OTP email, sama seperti staf lainnya. Kebijakan ini berlaku untuk kata sandi dan SSO. Pendaftaran OTP tenant lama diabaikan dan API verifikasi tenant lama mengembalikan HTTP 410. Pembatasan SOC tetap diperiksa.
+Admin gereja dapat mengaktifkan OTP lewat profil setelah mengganti password awal. Aktivasi dan penonaktifan memerlukan password serta kode email. Setiap perubahan mengakhiri seluruh sesi staf gereja itu. Saat aktif, gunakan password dan kode email untuk masuk. SSO tidak tersedia untuk akun tersebut. Pendaftaran tenant lama tetap diabaikan dan endpoint verifikasi lama tetap mengembalikan HTTP 410. Uji lokal dengan `bash platform/deploy/admin-otp-qa.sh NAMA_IMAGE`.
 
 Kode enam digit berlaku 5 menit, maksimal 5 percobaan, dan hanya dapat dipakai sekali. Penerbitan ulang untuk tantangan aktif memerlukan jeda 60 detik dan menggantikan kode lama. Kegagalan pengiriman tidak menghasilkan sesi. Jangan mencatat isi email, kode, atau data permintaan autentikasi.
 

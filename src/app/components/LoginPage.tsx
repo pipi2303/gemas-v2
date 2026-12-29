@@ -11,6 +11,8 @@ export function LoginPage() {
   const { church,plan } = useAppConfig();
   const brand = church.brandName || 'GEMAS';
   const [username, setUsername] = useState('');
+  const [pending,setPending] = useState<{challenge:string;masked:string}>();
+  const [code,setCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +45,10 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      await login(username.trim(),password);
+      const next=await login(username.trim(),password,false,pending?{challenge:pending.challenge,code}:undefined);
+      setCode('');
+      if(next){setPending(next);return;}
+      setPending(undefined);
       setPassword('');
     } catch (err: any) {
       // Security fix (QA pass 2026-09-15): login() sekarang melempar error
@@ -277,7 +282,7 @@ export function LoginPage() {
                   </div>
                   <input
                     type="text"
-                    value={username}
+                    readOnly={!!pending} value={username}
                     onChange={e => setUsername(e.target.value)}
                     placeholder="Masukkan username Anda"
                     className="w-full pl-10 pr-4 py-3 rounded-xl outline-none transition-all"
@@ -299,7 +304,7 @@ export function LoginPage() {
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    value={password}
+                    readOnly={!!pending} value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder="Masukkan password Anda"
                     className="w-full pl-10 pr-12 py-3 rounded-xl outline-none transition-all"
@@ -332,7 +337,12 @@ export function LoginPage() {
                 </div>
               )}
 
-              {/* Submit */}
+               {pending && <div className="space-y-2 text-sm">
+                <label>Kode email untuk {pending.masked}
+                  <input autoFocus className="w-full border rounded-lg p-3" value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6}/>
+                </label>
+                <button type="button" disabled={loading} onClick={()=>{setPending(undefined);setCode('');setError('');}}>Kembali untuk meminta kode baru</button>
+              </div>}
               <div className="fade-up-3 pt-1">
                 <button
                   type="submit"
@@ -352,7 +362,7 @@ export function LoginPage() {
                   ) : (
                     <>
                       <Lock className="w-4 h-4" />
-                      {'Masuk ke '+brand}
+                      {pending?'Verifikasi kode':'Masuk ke '+brand}
                     </>
                   )}
                 </button>

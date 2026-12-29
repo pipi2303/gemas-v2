@@ -41,7 +41,7 @@ interface AppContextType {
   dbReady: boolean;
   // Auth
   currentUser: User | null;
-  login: (username: string, password: string, sso?: boolean) => Promise<void>;
+  login: (username: string, password: string, sso?: boolean, proof?: {challenge:string;code:string}) => Promise<void | {challenge:string;masked:string}>;
   logout: () => Promise<void>;
   
   // Existing Data
@@ -947,13 +947,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // siapa pun yang tahu kredensial di atas (terlihat jelas di bundle JS)
   // bisa "login" sebagai Admin tanpa pernah tersentuh backend auth.
   // Dihapus total; login sekarang murni bergantung pada /api/auth/login.
-  const login = async (username: string, password: string, sso=false): Promise<void> => {
+  const login = async (username: string, password: string, sso=false, proof?: {challenge:string;code:string}): Promise<void | {challenge:string;masked:string}> => {
     try {
-      const result=await api.post<{user:User}>(
+      const result=await api.post<{user:User} | {challenge:string;masked:string}>(
         sso?'/api/auth/sso/finish':'/api/auth/login',
-        sso?{}:{ username, password }
+        sso?{}:{ username, password, ...proof }
       );
 
+      if ('challenge' in result) return result;
       const {user}=result;
       if (!user) throw new Error('Sesi tidak dapat dibuat.');
       setSessionActive(true);

@@ -1,3 +1,4 @@
+import { AdminOtp } from './AdminOtp';
 import React, { ReactNode, useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
@@ -158,6 +159,7 @@ function ChangePasswordModal({ onClose, forced = false, onSuccess }: { onClose: 
 }
 
 function ProfileDropdown({ user, onLogout, onClose }: { user: any; onLogout: () => void; onClose: () => void }) {
+  const {plan}=useAppConfig();
   const [showChangePassword, setShowChangePassword] = useState(false);
   return (
     <>
@@ -197,6 +199,7 @@ function ProfileDropdown({ user, onLogout, onClose }: { user: any; onLogout: () 
           </div>
         )}
         <div className="px-4 pb-3 space-y-2">
+          {plan && user?.role==='Admin' && !user.mustChangePassword && <AdminOtp/>}
           <button
             onClick={() => setShowChangePassword(true)}
             className="w-full flex items-center justify-center gap-2 py-2 rounded-xl transition-all bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold"

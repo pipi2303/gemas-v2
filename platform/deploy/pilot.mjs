@@ -38,10 +38,11 @@ export function client(dir){
   check(Number.isInteger(port)&&port>0&&port<=65535,'Port QA tidak valid')
   const host=servername+(dir?':'+port:'')
   const ca=dir?fs.readFileSync(dir+'/cert.pem'):undefined
-  return (slug,path,cookie='',body,status=200,method=body?'POST':'GET')=>new Promise((resolve,reject)=>{
+  return (slug,path,cookie='',body,status=200,method=body?'POST':'GET',step)=>new Promise((resolve,reject)=>{
     const route=(slug?'/g/'+slug:'')+'/api/'+path
     const req=https.request({hostname:dir?'127.0.0.1':servername,port,servername,ca,
-      path:route,method,agent:false,signal:AbortSignal.timeout(120000),headers:{host,origin:'https://'+host,cookie,'content-type':'application/json'}},res=>{
+      path:route,method,agent:false,signal:AbortSignal.timeout(120000),headers:{host,origin:'https://'+host,cookie,
+        ...(dir&&step?{'x-gemas-step':step.challenge,'x-gemas-otp':step.code}:{}),'content-type':'application/json'}},res=>{
       let text=''
       res.on('data',chunk=>text+=chunk)
       res.on('end',()=>{
@@ -103,7 +104,8 @@ export async function askNewPassword(ask,label,passwords){
 }
 
 async function main(){
-  const mode=process.argv[2],dir=process.argv[3]
+  const drill=['--demo-drill','--qa-drill'].includes(process.argv[2])
+  const mode=drill?process.argv[2].replace('-drill',''):process.argv[2],dir=process.argv[3]
   check(mode==='--demo'?(!dir&&process.stdin.isTTY&&process.stdout.isTTY):
     mode==='--qa'&&/^\.gemas-saas\/gemas-v2-ci-[a-f0-9]{10}$/.test(dir),'Pilih --qa dengan direktori QA, atau --demo di Terminal interaktif.')
   const call=client(dir)
@@ -125,6 +127,10 @@ async function main(){
       console.log('GEMAS v2 | gemas-v2.1.raksadigital.com | Alpha dan Beta. Input disembunyikan.')
       console.log('Login melalui API resmi. Login email dan OTP pertama menutup akses lama dengan nama owner.')
       console.log('Siapkan sandi sementara dan permanen yang berbeda untuk setiap admin tenant. Simpan di pengelola sandi Anda.')
+      if(drill){
+        console.log('PRODUKSI: dua gereja demo (100 dan 500 jemaat sintetis) akan muncul dalam statistik. Backup dan simulasi pemulihan tidak menimpa data aktif.')
+        check((await ask('Ketik PILOT untuk melanjutkan')).trim()==='PILOT','Pilot dibatalkan')
+      }
       const username=(await ask('Email Super Admin')).trim()
       check(username.includes('@'),'Gunakan email Super Admin')
       const password=await ask('Kata sandi Super Admin')
@@ -193,6 +199,23 @@ async function main(){
       for(const path of ['members','families','sectors'])await call(other,'data/'+path,cookie,null,401)
     }
     console.log('Isolasi dua arah terverifikasi')
+    if(drill){
+      for(const {slug,count} of pilots){
+        const base='tenants/'+slug+'/'
+        const {data:{id,bytes}}=await admin(base+'backup',{})
+        check(id&&bytes>0,'Snapshot kosong '+slug)
+        check((await admin(base+'verify',{id})).data.verified,'Verifikasi gagal '+slug)
+        check((await admin(base+'drill',{id})).data.drilled,'Simulasi gagal '+slug)
+        const copy=(await admin(base+'snapshots')).data.find(item=>item.id===id)
+        check(copy?.verified&&copy.drilled&&!copy.invalid,'Status salinan tidak valid '+slug)
+        const {data}=await call(slug,'v2/members?pageSize=10',cookies.get(slug))
+        check(data.meta.total===count,'Jumlah anggota berubah '+slug)
+        console.log('Pemulihan terverifikasi',slug,bytes,'byte',count,'jemaat aktif')
+      }
+      const {data:result}=await admin('readiness')
+      for(const item of result.checks)console.log(item.pass?'Lulus':'Tinjau',item.name)
+      console.log('Kontrol lulus',result.checks.filter(c=>c.pass).length,'/',result.checks.length)
+    }
   }finally{
     rl?.close()
     await Promise.allSettled([...cookies].map(([slug,cookie])=>call(slug,'auth/logout',cookie,{})))

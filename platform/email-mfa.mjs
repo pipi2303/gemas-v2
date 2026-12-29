@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS staff_email_mfa(
  device text,until_at timestamptz,last_verified timestamptz,PRIMARY KEY(slug,staff));
 ALTER TABLE staff_email_mfa ADD COLUMN IF NOT EXISTS business_owner boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS one_business_owner ON staff_email_mfa(slug) WHERE business_owner;
+CREATE TABLE IF NOT EXISTS tenant_admin_otp(
+ slug text NOT NULL REFERENCES tenants(slug),staff text NOT NULL,email text NOT NULL,
+ enrolled timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(slug,staff));
 CREATE TABLE IF NOT EXISTS email_challenges(
  principal text PRIMARY KEY,challenge text UNIQUE,proof text,answer text,attempts int DEFAULT 0,
  sent timestamptz NOT NULL,expires timestamptz NOT NULL);
@@ -86,7 +89,33 @@ export function emailService(db,key,send=deliver){
  }
  async function staff(slug,msg){
   const {user}=msg
-  if(msg.challenge)invalid('OTP email tenant tidak digunakan.')
+  if(msg.role==='Admin'){
+   const {rows:[row]}=await db.query('SELECT email FROM tenant_admin_otp WHERE slug=$1 AND staff=$2',[slug,user])
+   const action=msg.action||'login'
+   if(action==='status')return {enabled:!!row}
+   if(!['login','enable','disable'].includes(action))invalid('Tindakan tidak dikenal.')
+   if(action==='login'&&!row&&!msg.challenge)return {ok:true}
+   if(action==='enable'&&row||action!=='enable'&&!row)invalid('Status OTP berubah. Silakan ulangi.')
+   if(action==='login'&&msg.method==='sso')invalid('Gunakan kata sandi dan OTP email untuk akun Admin ini.')
+   const target=address.safeParse(action==='enable'?msg.email:row.email)
+   if(!target.success||!msg.version)invalid('Periksa alamat email dan akun.')
+   const email=target.data
+   const principal='tenant-admin:'+JSON.stringify([slug,user,action])
+   const context=[msg.version,msg.epoch,msg.browser,action]
+   if(!msg.challenge)return begin(principal,email,context)
+   if(!await verify(principal,email,context,msg.challenge,msg.code))invalid('Kode OTP salah, terpakai atau kedaluwarsa.')
+   if(action==='login')return {ok:true}
+   const change=action==='enable'
+    ? 'INSERT INTO tenant_admin_otp(slug,staff,email) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING slug'
+    : 'DELETE FROM tenant_admin_otp WHERE slug=$1 AND staff=$2 AND email=$3 RETURNING slug'
+   const updated=await db.query(`WITH changed AS (${change}), revoked AS (
+     UPDATE tenants SET trust_epoch=trust_epoch+1 WHERE slug IN (SELECT slug FROM changed))
+     INSERT INTO events(slug,actor,action) SELECT slug,$4,$5 FROM changed`,
+     [slug,user,email,'Admin '+user,action==='enable'?'Aktifkan OTP Admin':'Nonaktifkan OTP Admin'])
+   if(!updated.rowCount)invalid('Status OTP berubah. Silakan ulangi.')
+   return {enabled:action==='enable',changed:true}
+  }
+  if(msg.challenge||msg.action)invalid('OTP ini khusus Admin gereja.')
   if(msg.role&&msg.role!=='Admin'&&(await db.query('SELECT FROM soc_holds WHERE scope=$1 AND staff=$2 AND until_at>now()',[slug,user])).rowCount)
    return {limited:true}
   return {ok:true}

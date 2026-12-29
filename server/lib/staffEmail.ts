@@ -1,12 +1,12 @@
 import {randomUUID} from 'node:crypto';
 import type {Response} from 'express';
 
-type Reply={limited?:boolean;ok?:boolean;};
+type Reply={limited?:boolean;ok?:boolean;challenge?:string;masked?:string;enabled?:boolean;changed?:boolean;};
 const waiting=new Map<string,(result:Reply,error?:string)=>void>();
 if(process.env.GEMAS_LAB_SOCKET)process.on('message',(msg:any)=>{
  if(msg?.kind==='staff-email-result')waiting.get(msg.id)?.(msg.data,msg.error);
 });
-export async function staffEmail(res:Response,user:any){
+export async function staffEmail(res:Response,user:any,fields:Record<string,unknown>={}){
  if(!process.env.GEMAS_LAB_SOCKET)return true;
  res.set('Cache-Control','no-store');
  if(!process.send||!process.connected||waiting.size>=32){
@@ -20,11 +20,14 @@ export async function staffEmail(res:Response,user:any){
     clearTimeout(timer);waiting.delete(id);
     if(error)reject(Error(error));else resolve(value);
    });
-   process.send!({kind:'staff-email',id,user:user.id,role:user.role},()=>{});
+   process.send!({...fields,kind:'staff-email',id,user:user.id,role:user.role},()=>{});
   });
   if(data.limited){
    res.status(429).json({error:'Login dibatasi sementara oleh SOC. Hubungi Owner atau coba lagi setelah 10 menit.'});
    return false;
+  }
+  if(data.challenge||typeof data.enabled==='boolean'){
+   res.json(data);return false;
   }
   if(data.ok)return true;
   res.status(503).json({error:'Pemeriksaan akses belum tersedia.'});
