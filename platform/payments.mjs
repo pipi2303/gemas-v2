@@ -114,7 +114,7 @@ export function buildGateway(config,send=fetch){
     const order=(await pool.query(`SELECT a.* FROM payment_attempts a JOIN invoices i ON i.id=a.invoice
       WHERE i.slug=$1 AND i.id=$2 AND a.order_id=$3`,[slug,id,parsed.data.order])).rows[0]
     if(!order)reject('Transaksi tidak ditemukan.')
-    if(action!=='check' && !(simulate && order.provider==='local'))reject('Simulasi tidak diizinkan.')
+    if(action!=='check' && !(simulate && provider==='local' && order.provider==='local'))reject('Simulasi tidak diizinkan.')
     if(order.state!=='pending')return {state:order.state}
     if(order.provider==='local'){
       if(action==='check')return {state:'pending'}

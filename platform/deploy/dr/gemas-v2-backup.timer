@@ -1,10 +1,10 @@
 [Unit]
-Description=Verify GEMAS v2 SaaS backups every six hours
+Description=Verify GEMAS v2 SaaS backups monthly
 
 [Timer]
-OnCalendar=*-*-* 00,06,12,18:20:00 Asia/Jakarta
+OnCalendar=*-*-01 00:20:00 Asia/Jakarta
 Persistent=true
-RandomizedDelaySec=5min
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target

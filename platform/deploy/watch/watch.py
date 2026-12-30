@@ -49,9 +49,31 @@ def update(old, result, now):
                 lastAlert=old.get('lastAlert', 0)), alert
 
 
+def trim_logs(state, now):
+    import calendar
+    year, month = divmod(now.year*12+now.month-4,12)
+    limit = now.replace(year=year,month=month+1,day=min(now.day,calendar.monthrange(year,month+1)[1])).timestamp()
+    events = state/'events.log'
+    if events.is_file() and not events.is_symlink():
+        lines = events.read_text().splitlines(True)
+        keep = [line for line in lines if datetime.datetime.fromisoformat(line.split()[0]).timestamp() >= limit]
+        if keep != lines:
+            tmp = events.with_suffix('.new')
+            tmp.write_text(''.join(keep))
+            tmp.replace(events)
+    for rel in ('p1-20261229/samples.jsonl','readiness/last-drill.log','readiness/errors.log'):
+        file = state.parent/rel
+        if file.is_file() and not file.is_symlink() and file.stat().st_mtime < limit:
+            file.unlink()
+
+
 def main():
     os.umask(0o077)
     STATE.mkdir(parents=True, exist_ok=True)
+    try:
+        trim_logs(STATE,datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))))
+    except (OSError,ValueError,IndexError):
+        print('GEMAS log retention failed')
     file = STATE / 'status.json'
     old = json.loads(file.read_text()) if file.exists() else {}
     now = int(time.time())

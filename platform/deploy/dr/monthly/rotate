@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+[[ $PWD == /opt/gemas-v2 ]]
+d="$PWD/.gemas-recovery/gemas-v2"
+test -s "$d/repository/config"
+test -s "$d/password"
+mkdir "$d/busy"
+trap 'rmdir "$d/busy"' EXIT
+run=(docker run --rm --network none --entrypoint restic -v /usr/share/zoneinfo/Asia/Jakarta:/etc/localtime:ro -e RESTIC_PASSWORD_FILE=/run/drkey -e RESTIC_REPOSITORY=/vault -v "$d/password:/run/drkey:ro" -v "$d/repository:/vault" gemas-v2:dr-check)
+keep=(--host gemas-single --tag offline --path /bundle --keep-monthly 3)
+"${run[@]}" forget --dry-run "${keep[@]}"
+if [[ ${1:-preview} == apply ]]; then
+  latest=$(find "$d/repository/snapshots" -type f -mmin -120 -print -quit)
+  test -n "$latest"
+  "${run[@]}" forget --prune "${keep[@]}"
+  "${run[@]}" check --read-data
+fi

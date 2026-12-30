@@ -2,8 +2,8 @@
 Description=Check age of last verified SaaS backup
 
 [Timer]
-OnBootSec=15min
-OnUnitActiveSec=15min
+OnBootSec=30min
+OnUnitActiveSec=30min
 Unit=gemas-v2-alert@watch.service
 
 [Install]

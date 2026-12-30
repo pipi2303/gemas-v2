@@ -10,7 +10,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 ROOT = Path('.gemas-recovery/gemas-v2')
-MAX_AGE = 8 * 3600
+MAX_AGE = 32 * 86400
 
 
 def read_time(path):
@@ -35,7 +35,7 @@ def monitor(mode, root, now, emit):
     if mode == 'watch' and last and 0 <= now - last < MAX_AGE:
         return
     reasons = {
-        'watch': 'Tidak ada bukti backup dan restore sukses dalam delapan jam terakhir.',
+        'watch': 'Tidak ada bukti backup dan restore sukses dalam 32 hari terakhir.',
         'failure': 'Pekerjaan backup, verifikasi restore atau pemeriksaan retensi gagal.',
         'test': 'TEST simulasi peringatan. Tidak ada perubahan data.',
     }
@@ -69,13 +69,6 @@ def local_alert(message):
     syslog.openlog('gemas-v2-backup')
     syslog.syslog(syslog.LOG_ERR, message)
     print(message, flush=True)
-    try:
-        notify(message)
-    except Exception:
-        syslog.syslog(syslog.LOG_ERR, 'GEMAS v2 SaaS backup alert delivery failed')
-        raise SystemExit(1) from None
-
-
 if __name__ == '__main__':
     os.umask(0o077)
     monitor(sys.argv[1], ROOT, int(time.time()), local_alert)

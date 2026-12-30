@@ -1,3 +1,4 @@
+import {lookupTenant} from './registry-read.mjs'
 import {single,publicHost,tenantBase} from './deploy/runtime.mjs'
 import {trustSchema} from './trust.mjs'
 import {socSchema,guard as guardLogin} from './soc.mjs'
@@ -139,10 +140,10 @@ app.use(async (req,res,next)=>{
   const hostname=host.slice(0,-5)
   const churchHost=canonical(host)
   if(!churchHost && !permittedDomain(hostname))return res.sendStatus(404)
-  const row=(await pool.query(`SELECT slug,status,sso_providers,sso_required,trust_epoch,trust_device,trust_minutes,
+  const row=await lookupTenant(pool,`SELECT slug,status,sso_providers,sso_required,trust_epoch,trust_device,trust_minutes,
     (trust_risk AND EXISTS(SELECT FROM soc_cases c WHERE c.scope=t.slug AND c.ip=$2::inet AND c.closed IS NULL AND c.risk>=80
       AND c.recent>now()-interval '15 minutes')) AS restricted,p.fair,p.price>0 AS priority,${expired} AS expired FROM tenants t JOIN plans p ON p.id=t.plan
-    WHERE ${churchHost?'slug=$1':"custom_domain=$1 AND coalesce((overrides->>'custom-domain')::boolean,(features->>'custom-domain')::boolean,false)"}`,[churchHost||hostname,req.ip||null])).rows[0]
+    WHERE ${churchHost?'slug=$1':"custom_domain=$1 AND coalesce((overrides->>'custom-domain')::boolean,(features->>'custom-domain')::boolean,false)"}`,[churchHost||hostname,req.ip||null],()=>res.destroyed)
   if(!row)return res.sendStatus(404)
   const slug=row.slug
   res.locals.scope=slug
@@ -702,7 +703,9 @@ app.use((err,_req,res,_next)=>{
   if (err.domain) return res.status(409).json({error:err.message})
   if (err.billing) return res.status(409).json({error:err.message})
   if (err.constraint==='invoices_reference_key') return res.status(409).json({error:'Referensi pembayaran ini sudah tercatat.'})
-  console.error('Platform error',err.code || err.name)
+  if(err.registryUnavailable)return res.set('Retry-After','3').status(503).json({error:'Registry sedang sibuk. Coba lagi sebentar.'})
+  const route=_req.path==='/api/auth/login'?'login':_req.path.startsWith('/api/data/')?'collection':'other'
+  console.error('Platform error',_req.method,route,err.code||err.name,'pool waiting',pool.waitingCount)
   res.sendStatus(err.code==='23505'?409:err.status===400?400:500)
 })
 if(deployed){

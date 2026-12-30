@@ -4,7 +4,9 @@ import { toast } from 'sonner';
 
 // Only a successful server response may enable background writes.
 let signedIn = false;
+let sessionVersion = 0;
 export function setSessionActive(active: boolean) {
+  if (!active) sessionVersion++;
   signedIn = active;
 }
 export function hasSession() { return signedIn; }
@@ -126,8 +128,25 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return (payload ?? {}) as T;
 }
 
+// Bound concurrent collection reads during startup. Never queue writes or authentication.
+const waiting: Array<() => void> = [];
+let activeReads = 0;
+async function readCollection<T>(url: string): Promise<T> {
+  const version = sessionVersion;
+  if (activeReads < 4) activeReads++;
+  else await new Promise<void>(resume => waiting.push(resume));
+  try {
+    if (version !== sessionVersion) throw new Error('Sesi telah berubah.');
+    return await request<T>('GET', url);
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else activeReads--;
+  }
+}
+
 export const api = {
-  get:    <T>(url: string)                => request<T>('GET',    url),
+  get:    <T>(url: string)                => url.startsWith('/api/data/') ? readCollection<T>(url) : request<T>('GET', url),
   post:   <T>(url: string, body: unknown) => request<T>('POST',   url, body),
   put:    <T>(url: string, body: unknown) => request<T>('PUT',    url, body),
   delete: <T>(url: string)                => request<T>('DELETE', url),

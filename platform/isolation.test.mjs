@@ -53,7 +53,9 @@ test('isolasi tenant dan kontrol Super Admin',async()=>{
         assert.ok(row.recurring && row.trial && row.until===row.trial_end)
         assert.equal(row.overrides.assets,false)
         const overview=JSON.parse((await admin('tenants/'+b)).text)
-        assert.deepEqual(overview.accounts,[{name:'Admin Simulasi',username:'admin',role:'Admin',active:true}])
+        const accountId=overview.accounts[0].id
+        assert.match(accountId,/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i)
+        assert.deepEqual(overview.accounts,[{id:accountId,name:'Admin Simulasi',username:'admin',role:'Admin',active:true}])
         assert.equal(overview.invoices.length,1)
         assert.equal(overview.invoices[0].slug,b)
         assert.equal(overview.invoices[0].state,'open')

@@ -6,35 +6,73 @@ const XLSX=require('xlsx')
 async function main(){
   const dir=process.argv[2]
   assert.match(dir,/^\.gemas-saas\/gemas-v2-ci-[a-f0-9]{10}$/)
+  const port=Number(process.env.GEMAS_HTTPS_PORT||11443)
+  assert(Number.isInteger(port)&&port>0&&port<=65535)
   const {pilots}=await import('./pilot.mjs')
   const browser=await chromium.launch({channel:'chrome',args:['--host-resolver-rules=MAP demo.gemas-v2.test 127.0.0.1','--no-proxy-server']})
   try{
     for(const {slug,label,count} of pilots){
       const page=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}})
-      page.setDefaultTimeout(12000)
-      const origin='https://demo.gemas-v2.test:11443'
+      page.setDefaultTimeout(45000)
+      const origin='https://demo.gemas-v2.test:'+port
+      const failures=[]
+      page.on('pageerror',e=>failures.push(e.name))
+      page.on('response',r=>{if(r.status()>=500)failures.push({status:r.status(),method:r.request().method(),path:new URL(r.url()).pathname})})
+      const overflow=()=>page.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-innerWidth))
+      await page.setViewportSize({width:390,height:844})
       await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+      let resume
+      const gate=new Promise(done=>{resume=done})
+      await page.route('**/api/data/families',async r=>{
+        await gate
+        await r.fulfill({status:500,json:{error:'Test family outage'}})
+      },{times:1})
       const menu=t=>page.getByText(t,{exact:true}).first()
       console.log(slug)
       await page.goto(origin+'/g/'+slug+'/')
+      await page.getByPlaceholder('Masukkan username Anda').waitFor()
+      const mobileLogin=await overflow()
       await page.getByPlaceholder('Masukkan username Anda').fill('admin')
       const password=page.getByPlaceholder('Masukkan password Anda')
       await password.fill(fs.readFileSync(dir+'/'+slug+'.pilot','utf8'))
       await password.press('Enter')
+      await page.getByPlaceholder('Masukkan username Anda').waitFor({state:'hidden'})
+      await page.setViewportSize({width:1440,height:900})
       await menu('Database Jemaat').waitFor()
       const open=async t=>{
         if(!await menu(t).isVisible())await menu('Database Jemaat').click()
         await menu(t).click()
       }
+      await open('Laporan Sensus Jemaat')
+      await menu('Memuat data sensus jemaat…').waitFor()
+      assert.equal(await menu('Ekspor Excel').count(),0)
+      resume()
+      await menu('Muat ulang data sensus').waitFor()
+      assert.equal(await menu('Ekspor Excel').count(),0)
+      assert.equal(await menu('Cetak Sensus').count(),0)
+      assert.deepEqual(failures.splice(0),[{status:500,method:'GET',path:'/g/'+slug+'/api/data/families'}])
+      await menu('Muat ulang data sensus').click()
+      await menu('Ekspor Excel').waitFor()
+      console.log('Loading, error and retry verified')
       await open('Database Warga')
       const search=page.getByPlaceholder(/Cari nama, no. induk/)
       const target='Simulasi '+label+' '+String(count).padStart(4,'0')
       await search.fill(target)
       await page.getByText(target,{exact:true}).first().waitFor()
+      const desktopSearch=await overflow()
+      await page.setViewportSize({width:390,height:844})
+      await search.waitFor()
+      const mobileSearch=await overflow()
+      await page.setViewportSize({width:1440,height:900})
       await open('Laporan Sensus Jemaat')
-      const download=page.waitForEvent('download')
-      await menu('Ekspor Excel').click()
-      const sheet=XLSX.readFile(await (await download).path()).Sheets['Per Sektor']
+      console.log(JSON.stringify({slug,mobileLogin,desktopSearch,mobileSearch}))
+      const button=page.getByRole('button',{name:'Ekspor Excel',exact:true}).first()
+      await button.waitFor()
+      const start=Date.now()
+      const [download]=await Promise.all([page.waitForEvent('download'),button.click()])
+      const file=await download.path()
+      console.log('Ekspor ms',Date.now()-start)
+      const sheet=XLSX.readFile(file).Sheets['Per Sektor']
       const rows=XLSX.utils.sheet_to_json(sheet,{header:1})
       assert.equal(rows.length,7)
       const names=new Set(Array.from({length:5},(_,i)=>'Sektor '+label+' '+(i+1)))
@@ -44,6 +82,8 @@ async function main(){
       }
       assert.deepEqual(rows.at(-1).slice(2,7),[count,count/2,count/2,count/4,count])
       console.log('Pencarian, ekspor Excel, lima sektor dan total lulus')
+      console.log(JSON.stringify({slug,mobileLogin,desktopSearch,mobileSearch,failures}))
+      assert.deepEqual(failures,[])
       await page.close()
     }
   }finally{await browser.close()}

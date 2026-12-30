@@ -34,7 +34,7 @@ const SENSUS_TABLE_DEFAULT_WIDTHS: Record<string, number> = {
 };
 
 export function LaporanSensus() {
-  const { members, sectors, families, baptisms, sidis, marriages, sensusSnapshots, archiveSensusSnapshot, churchName } = useApp();
+  const { censusStatus, reloadData, members, sectors, families, baptisms, sidis, marriages, sensusSnapshots, archiveSensusSnapshot, churchName } = useApp();
   const [activeTab, setActiveTab] = useState('sensus');
   // Laporan ini selalu menampilkan data per hari ini (bukan snapshot historis per tahun -
   // dropdown pilih tahun yang sebelumnya ada di sini cuma mengubah teks judul/nama file,
@@ -849,6 +849,20 @@ export function LaporanSensus() {
     printWin.document.close();
     printWin.print();
   };
+
+  if (censusStatus !== 'ready') {
+    const failed = censusStatus === 'error';
+    return (
+      <section className="space-y-3 rounded-xl border bg-white p-6">
+        <h1 className="text-2xl font-bold">Laporan Sensus Jemaat</h1>
+        <p role={failed ? 'alert' : 'status'}>
+          {failed ? 'Sebagian data sensus gagal dimuat. Muat ulang sebelum mencetak, mengekspor, atau mengarsipkan laporan.'
+                  : 'Memuat data sensus jemaat…'}
+        </p>
+        {failed && <Button onClick={() => void reloadData()}>Muat ulang data sensus</Button>}
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -1,0 +1,13 @@
+[Unit]
+Description=GEMAS daily operational digest
+After=network-online.target
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/lib/gemas-v2-readiness/digest.py
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/gemas-v2-readiness
+PrivateTmp=yes
+TimeoutStartSec=90

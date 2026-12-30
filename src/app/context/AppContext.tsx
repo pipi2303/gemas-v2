@@ -39,6 +39,7 @@ function asArray<T>(value: T[] | any): T[] {
 interface AppContextType {
   // DB
   dbReady: boolean;
+  censusStatus: 'loading' | 'ready' | 'error';
   // Auth
   currentUser: User | null;
   login: (username: string, password: string, sso?: boolean, proof?: {challenge:string;code:string}) => Promise<void | {challenge:string;masked:string}>;
@@ -351,19 +352,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [builtinRoleOverrides, setBuiltinRoleOverrides] = useState<BuiltinRoleOverride[]>([]);
   const [sectorTransfers, setSectorTransfers] = useState<SectorTransfer[]>([]);
 
+  const [censusStatus, setCensusStatus] = useState<AppContextType['censusStatus']>('loading');
+  const censusRevision = React.useRef(0);
+  function resetCensusStatus() {
+    censusRevision.current++;
+    setCensusStatus('loading');
+  }
+
   // Load semua koleksi dari API setelah login berhasil
   async function loadAllData() {
     if (!hasSession()) return;
 
+    resetCensusStatus();
+    const revision = censusRevision.current;
+    let censusFailed = false;
+    const censusSources = new Set(['members','families','sectors','baptisms','sidis','marriages','sensusSnapshots']);
     const load = async <T,>(col: string, setter: React.Dispatch<React.SetStateAction<T[]>>): Promise<T[]> => {
+      let items: T[] = [];
       try {
-        const items = asArray<T>(await api.get<T[]>(`/api/data/${col}`));
-        setter(items);
-        return items;
+        const response = await api.get<T[]>(`/api/data/${col}`);
+        if (!Array.isArray(response)) throw new Error('Invalid collection');
+        items = response;
       } catch {
-        setter([]);
-        return [];
+        if (censusSources.has(col)) censusFailed = true;
       }
+      if (revision === censusRevision.current) setter(items);
+      return items;
     };
 
     const [
@@ -372,21 +386,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadedWorshipSchedules, , , , , , , , , , ,
       loadedMarriages,
     ] = await Promise.all([
-      api.get<Member[]>('/api/data/members').then(items => { const arr = asArray<Member>(items); setMembers(arr); return arr; }).catch(err => {
-        console.warn('Failed to load members:', err?.message || err);
-        setMembers([]);
-        return [] as Member[];
-      }),
-      api.get<Family[]>('/api/data/families').then(items => { const arr = asArray<Family>(items); setFamilies(arr); return arr; }).catch(err => {
-        console.warn('Failed to load families:', err?.message || err);
-        setFamilies([]);
-        return [] as Family[];
-      }),
-      api.get<Sector[]>('/api/data/sectors').then(items => { const arr = asArray<Sector>(items); setSectors(arr); return arr; }).catch(err => {
-        console.warn('Failed to load sectors:', err?.message || err);
-        setSectors([]);
-        return [] as Sector[];
-      }),
+      load<Member>('members', setMembers),
+      load<Family>('families', setFamilies),
+      load<Sector>('sectors', setSectors),
       load<User>('users', setUsers),
       load<Ministry>('ministries', setMinistries),
       load<Event>('events', setEvents),
@@ -406,6 +408,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       load<Baptism>('baptisms', setBaptisms),
       load<Sidi>('sidis', setSidis),
       load<Marriage>('marriages', setMarriages),
+      load<SensusSnapshot>('sensusSnapshots', setSensusSnapshots),
       load<Notification>('notifications', (items) => {
         const seenIds = new Set<string>();
         const sanitized = (items || []).map((item, idx) => {
@@ -429,6 +432,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNotificationsLoaded(true);
       }),
     ]);
+
+    if (revision !== censusRevision.current || !hasSession()) return;
+    setCensusStatus(censusFailed ? 'error' : 'ready');
 
     // Fetch sisa koleksi secara paralel (bukan berurutan) supaya setState-nya bisa
     // di-batch React jadi satu kali render, bukan satu render terpisah per request.
@@ -760,14 +766,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOrgLetterhead(loaded);
     }
 
-    // Arsip Sensus Jemaat: koleksi independen, tidak perlu logic seeding
-    try {
-      const snaps = asArray<SensusSnapshot>(await api.get<SensusSnapshot[]>('/api/data/sensusSnapshots'));
-      setSensusSnapshots(snaps);
-    } catch {
-      setSensusSnapshots([]);
-    }
-
     // Arsip Pusat Laporan Konsolidasi: koleksi independen, tidak perlu logic seeding
     try {
       const rcSnaps = asArray<ConsolidatedReportSnapshot>(await api.get<ConsolidatedReportSnapshot[]>('/api/data/consolidatedReportSnapshots'));
@@ -806,7 +804,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const endSession = () => setCurrentUser(null);
+    const endSession = () => { resetCensusStatus(); setCurrentUser(null); };
     window.addEventListener('gemas:session-ended', endSession);
     checkAuth();
     return () => window.removeEventListener('gemas:session-ended', endSession);
@@ -957,6 +955,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if ('challenge' in result) return result;
       const {user}=result;
       if (!user) throw new Error('Sesi tidak dapat dibuat.');
+      resetCensusStatus();
       setSessionActive(true);
       setCurrentUser(user);
       if (tenantPath) history.replaceState(null, '', tenantPath+'/app/dashboard'+location.hash);
@@ -2524,7 +2523,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={{
-      dbReady,
+      dbReady, censusStatus,
       currentUser,
       login,
       logout,

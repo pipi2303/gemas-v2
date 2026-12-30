@@ -12,7 +12,7 @@ install -m600 watch.py "$state/watch.py"
 import plistlib,sys
 with open(sys.argv[1],'wb') as f:
     plistlib.dump(dict(Label=sys.argv[2], ProgramArguments=['/usr/bin/python3','-I',sys.argv[3]],
-                       StartInterval=300, RunAtLoad=True, ProcessType='Background'), f)
+                       StartInterval=1800, RunAtLoad=True, ProcessType='Background'), f)
 PY
 plutil -lint "$plist"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi

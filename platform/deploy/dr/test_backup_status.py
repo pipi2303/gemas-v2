@@ -28,13 +28,13 @@ class BackupStatusTest(unittest.TestCase):
 
     def test_stale_and_recovery(self):
         self.check('success')
-        self.check('watch', 28799)
+        self.check('watch', 32*86400-1)
         self.assertFalse(self.messages)
-        self.check('watch', 28800)
-        self.check('watch', 29700)
+        self.check('watch', 32*86400)
+        self.check('watch', 32*86400+900)
         self.assertEqual(len(self.messages), 1)
-        self.check('success', 30000)
-        self.check('watch', 31000)
+        self.check('success', 32*86400+1200)
+        self.check('watch', 32*86400+2200)
         self.assertEqual(len(self.messages), 1)
 
     def test_failure_never_updates_success(self):

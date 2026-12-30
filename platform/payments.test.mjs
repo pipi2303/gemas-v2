@@ -23,3 +23,13 @@ test('verifikasi pembayaran, ketidaksesuaian nominal dan status nonfinal',async(
   assert.equal((await verify({transaction_status:'expire'})).state,'failed')
   assert.equal((await verify({})).state,'paid')
 })
+
+test('checkout simulasi lama tidak bisa dilunasi setelah pindah mode',async()=>{
+  const pool={query:async()=>({rows:[{provider:'local',state:'pending'}]})}
+  for(const config of [{LAB_PAYMENT_MODE:'disabled'},{LAB_PAYMENT_MODE:'midtrans-sandbox',LAB_MIDTRANS_SERVER_KEY:'SB-Mid-server-fixture'}]){
+    const gateway=buildGateway(config,()=>assert.fail('Tidak boleh menghubungi penyedia'))
+    for(const action of ['simulate-paid','simulate-failed']){
+      await assert.rejects(gateway.act(pool,'demo',{id:'1',order:'old',action},'owner',true),/Simulasi tidak diizinkan/)
+    }
+  }
+})

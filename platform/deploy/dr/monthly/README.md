@@ -1,0 +1,6 @@
+# Operasional GEMAS v2 di VPS 74
+
+- Backup tanggal 1 pukul 00.20 WIB. Setelah verifikasi, Restic menyimpan satu snapshot per bulan untuk tiga bulan terakhir yang memiliki snapshot. Jalankan `bash ops/dr/rotate preview` dari /opt/gemas-v2 untuk simulasi. Salinan terenkripsi Pike disinkronkan tanggal 1 pukul 02.30 WIB, saat disk tersambung dan secara berkala untuk mencoba ulang.
+- Ringkasan pukul 08.00 WIB memakai alamat backup yang sudah dikonfigurasi. Penanda soc-digest mengaktifkan jumlah insiden 24 jam. Email langsung SOC dinonaktifkan di soc_policy dan email.enabled pada readiness tidak dipasang. OTP dan pemulihan akun tetap berjalan.
+- Setiap hari pukul 00.45 WIB prune.py memeriksa events, activityLogs dan audit_logs tenant aktif atau ditangguhkan, respons SOC dan kasus tertutup. Batas dihitung mundur tiga bulan kalender WIB. Log berkas ops/dr dan releases memakai waktu modifikasi terakhir. Retensi SOC yang lebih pendek tetap berlaku. Jalankan tanpa argumen untuk pratinjau. Timer gemas-v2-log-retention menjalankan mode apply.
+- Log sistem bersama dan isi arsip terenkripsi yang sudah dibuat tidak diubah. Periksa hasil layanan dengan `journalctl -u gemas-v2-log-retention.service`.

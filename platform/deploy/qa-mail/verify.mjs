@@ -55,5 +55,16 @@ cookie=''
 await api('owner/reset',{token,password},400)
 console.log('Password reset + revoked session + single-use link OK')
 await signin()
+if(process.argv[3]==='--soc'){
+ const before=(await api('soc',null,200)).data
+ assert(before.ready&&!before.enforce&&!before.email)
+ const change={action:'email',enabled:true}
+ const {data:{challenge}}=await api('soc',change,428)
+ assert(challenge)
+ await request('','soc',cookie,change,200,'POST',{challenge,code:await otp()})
+ const after=(await api('soc',null,200)).data
+ assert(after.email&&!after.enforce)
+ console.log('SOC email enabled with OTP, enforcement still off')
+}
 await api('logout',{})
 console.log('New password + OTP + logout OK')

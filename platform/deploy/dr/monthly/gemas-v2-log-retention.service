@@ -1,0 +1,12 @@
+[Unit]
+Description=Expire GEMAS application logs older than three calendar months
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/gemas-v2-readiness/prune.py apply
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/gemas-v2
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=15min

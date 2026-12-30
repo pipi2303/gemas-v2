@@ -911,6 +911,10 @@ function paymentControls(b){
     controls.append(element('p','Menunggu pembayaran · '+gatewayLabel(order.provider)))
     if(order.checked)controls.append(element('p','Pemeriksaan terakhir '+stamp(order.checked)))
     if(!rights.gateway)return
+    if(order.provider!==mode){
+      controls.append(element('p','Mode pembayaran berubah. Tinjau transaksi tertunda sebelum melanjutkan.'))
+      return
+    }
     if(order.provider==='local'){
       button('Simulasikan lunas','simulate-paid')
       button('Simulasikan gagal','simulate-failed')
