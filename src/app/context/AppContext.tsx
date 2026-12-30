@@ -376,27 +376,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch {
         if (censusSources.has(col)) censusFailed = true;
       }
-      if (revision === censusRevision.current) setter(items);
+      if (revision === censusRevision.current && hasSession()) {
+        setter(items);
+        if (censusSources.delete(col) && censusSources.size === 0) {
+          setCensusStatus(censusFailed ? 'error' : 'ready');
+        }
+      }
       return items;
     };
 
-    const [
-      loadedMembers, , , , ,
-      loadedEvents, , , , ,
-      loadedWorshipSchedules, , , , , , , , , , ,
-      loadedMarriages,
-    ] = await Promise.all([
-      load<Member>('members', setMembers),
+    // Queue the seven report sources first. Other collections can finish later.
+    const membersRequest = load<Member>('members', setMembers);
+    const marriagesRequest = load<Marriage>('marriages', setMarriages);
+    const otherCensusRequests = [
       load<Family>('families', setFamilies),
       load<Sector>('sectors', setSectors),
+      load<Baptism>('baptisms', setBaptisms),
+      load<Sidi>('sidis', setSidis),
+      load<SensusSnapshot>('sensusSnapshots', setSensusSnapshots),
+    ];
+    const [loadedMembers, loadedMarriages, loadedEvents, loadedWorshipSchedules] = await Promise.all([
+      membersRequest,
+      marriagesRequest,
+      load<Event>('events', setEvents),
+      load<WorshipSchedule>('worshipSchedules', setWorshipSchedules),
+      ...otherCensusRequests,
       load<User>('users', setUsers),
       load<Ministry>('ministries', setMinistries),
-      load<Event>('events', setEvents),
       load<PrayerRequest>('prayerRequests', setPrayerRequests),
       load<Attendance>('attendance', setAttendance),
       load<Announcement>('announcements', setAnnouncements),
       load<MinistrySchedule>('ministrySchedules', setMinistrySchedules),
-      load<WorshipSchedule>('worshipSchedules', setWorshipSchedules),
       load<Warta>('wartas', setWartas),
       load<Liturgy>('liturgies', setLiturgies),
       load<Offering>('offerings', setOfferings),
@@ -405,10 +415,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       load<Resource>('resources', setResources),
       load<RoomBooking>('roomBookings', setRoomBookings),
       load<Attestation>('attestations', setAttestations),
-      load<Baptism>('baptisms', setBaptisms),
-      load<Sidi>('sidis', setSidis),
-      load<Marriage>('marriages', setMarriages),
-      load<SensusSnapshot>('sensusSnapshots', setSensusSnapshots),
       load<Notification>('notifications', (items) => {
         const seenIds = new Set<string>();
         const sanitized = (items || []).map((item, idx) => {
@@ -434,8 +440,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]);
 
     if (revision !== censusRevision.current || !hasSession()) return;
-    setCensusStatus(censusFailed ? 'error' : 'ready');
-
     // Fetch sisa koleksi secara paralel (bukan berurutan) supaya setState-nya bisa
     // di-batch React jadi satu kali render, bukan satu render terpisah per request.
     const [

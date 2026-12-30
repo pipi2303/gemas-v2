@@ -154,13 +154,16 @@ router.get('/members', requirePermission('members'), async (req: AuthRequest, re
     }
 
     const pool = getPool();
-    const [rows, count] = await Promise.all([
-      pool.query(
-        `SELECT data FROM jemaat.members ${w.sql()} ORDER BY ${order(req, MEMBER_SORT, 'name')}
-          LIMIT ${pageSize} OFFSET ${offset}`, w.params),
-      pool.query(`SELECT COUNT(*)::int AS n FROM jemaat.members ${w.sql()}`, w.params),
-    ]);
-    res.json({ data: rows.rows.map((r: any) => r.data), meta: paginationMeta(count.rows[0].n, page, pageSize) });
+    // Substring search scans several columns. Count its matches in the same
+    // scan. For browsing, keep the index-backed LIMIT and a narrow count.
+    const countSql = `SELECT COUNT(*)::int AS n FROM jemaat.members ${w.sql()}`;
+    const totalColumn = search ? '(COUNT(*) OVER ())::int' : `(${countSql})`;
+    const { rows } = await pool.query(
+      `SELECT data, ${totalColumn} AS total FROM jemaat.members ${w.sql()}
+       ORDER BY ${order(req, MEMBER_SORT, 'name')} LIMIT ${pageSize} OFFSET ${offset}`, w.params);
+    // An out-of-range page has no row carrying the total. Preserve its metadata.
+    const total = rows.length ? rows[0].total : offset ? (await pool.query(countSql, w.params)).rows[0].n : 0;
+    res.json({ data: rows.map((r: any) => r.data), meta: paginationMeta(total, page, pageSize) });
   } catch (err: any) {
     logger.error('GET /api/v2/members gagal', { error: err?.message });
     res.status(500).json({ error: 'Gagal memuat data anggota' });

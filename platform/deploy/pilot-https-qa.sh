@@ -20,6 +20,12 @@ cleanup(){
 }
 trap cleanup EXIT
 dc up --no-build --pull never -d --wait --wait-timeout 240
+if [[ ${2:-} == --capacity ]]; then
+  node "$ops/pilot.mjs" --qa "$dir"
+  node "$ops/capacity-qa.mjs" "$dir"
+  exit 0
+fi
 node "$ops/pilot.mjs" --qa-drill "$dir"
 node "$ops/pilot-load.mjs" "$dir" --extended
 node "$ops/uat-ui.cjs" "$dir"
+node "$ops/onboarding-qa.mjs" "$dir"

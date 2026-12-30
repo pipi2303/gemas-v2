@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 import { useSortable } from '../../hooks/useSortable';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { ColResizeHandle } from './ui/resizable-th';
-import { liveAge } from '../../lib/age';
+import { ageTotals, sectorTotals } from '../../lib/census';
 import { pdfHBarChart, pdfGroupedVBarChart, pdfDonutChart } from '../utils/pdfCharts';
 import { LVBody, LVRow, LVTable } from './ui/list-view';
 import { defaultChurchName } from '../../lib/appConfig';
@@ -56,13 +56,8 @@ export function LaporanSensus() {
   // Dihitung dari liveAge() (usia real-time dari birthDate), bukan field `age` yang
   // tersimpan statis sejak data terakhir diedit — supaya kelompok usia di sensus ini
   // selalu akurat, tidak meleset dari kenyataan seiring berjalannya waktu.
-  const ageGroups = [
-    { name: 'Anak (0–12)', value: members.filter(m => liveAge(m) <= 12).length },
-    { name: 'Remaja (13–17)', value: members.filter(m => liveAge(m) >= 13 && liveAge(m) <= 17).length },
-    { name: 'Pemuda (18–35)', value: members.filter(m => liveAge(m) >= 18 && liveAge(m) <= 35).length },
-    { name: 'Dewasa (36–60)', value: members.filter(m => liveAge(m) >= 36 && liveAge(m) <= 60).length },
-    { name: 'Lansia (60+)', value: members.filter(m => liveAge(m) > 60).length },
-  ];
+  const today = new Date().toISOString().slice(0, 10);
+  const ageGroups = useMemo(() => ageTotals(members), [members, today]);
 
   const statusData = [
     { name: 'Aktif', value: members.filter(m => !m.membershipStatus || m.membershipStatus === 'Aktif').length },
@@ -93,30 +88,8 @@ export function LaporanSensus() {
     { name: 'Duda/Janda', value: members.filter(m => m.maritalStatus === 'Duda' || m.maritalStatus === 'Janda').length },
   ];
 
-  const sectorSensus = useMemo(() => {
-    const sorted = [...sectors].sort((a, b) => {
-      const na = parseInt(a.name.replace(/\D/g, ''), 10) || 0;
-      const nb = parseInt(b.name.replace(/\D/g, ''), 10) || 0;
-      return na !== nb ? na - nb : a.name.localeCompare(b.name);
-    });
-    return sorted.map(sector => {
-      const sm = members.filter(m => m.sectorId === sector.id);
-      const total = sm.length || sector.memberCount;
-      return {
-        name: sector.name.replace('Sektor ', 'Sek. '),
-        fullName: sector.name,
-        total,
-        laki: sm.filter(m => m.gender === 'Laki-laki').length,
-        perempuan: sm.filter(m => m.gender === 'Perempuan').length,
-        keluarga: families.filter(f => f.sectorId === sector.id).length,
-        aktif: sm.filter(m => !m.membershipStatus || m.membershipStatus === 'Aktif').length,
-        baptis: sm.filter(m => m.baptismStatus === 'Sudah').length,
-        sidi: sm.filter(m => m.sidiStatus === 'Sudah').length,
-        tamu: sm.filter(m => m.membershipType === 'Warga Tamu').length,
-        simpatisan: sm.filter(m => m.membershipType === 'Simpatisan').length,
-      };
-    });
-  }, [sectors, members, families]);
+  const sectorSensus = useMemo(() => sectorTotals(sectors, members, families), [sectors, members, families]);
+  const unassigned = totalMembers - sectorSensus.reduce((sum, row) => sum + row.total, 0);
 
   const { sorted: sortedSensus, sortKey: sensusSortKey, sortDir: sensusSortDir, requestSort: sensusSort } = useSortable(sectorSensus);
   const { widths: sensusColW, startResize: sensusStartResize } = useResizableColumns('laporan-sensus-detail', SENSUS_TABLE_DEFAULT_WIDTHS);
@@ -423,7 +396,7 @@ export function LaporanSensus() {
         'Remaja (13–17)': 'Persekutuan Teruna (PT)',
         'Pemuda (18–35)': 'Gerakan Pemuda (GP)',
         'Dewasa (36–60)': 'Persekutuan Kaum Perempuan (PKP) / Kaum Bapak (PKB)',
-        'Lansia (60+)': 'Persekutuan Kaum Lanjut Usia (PKLU)',
+        'Lansia (61+)': 'Persekutuan Kaum Lanjut Usia (PKLU)',
       };
 
       autoTable(doc, {
@@ -866,6 +839,16 @@ export function LaporanSensus() {
 
   return (
     <div className="space-y-6">
+      {totalMembers === 0 && (
+        <p role="status" className="rounded-lg bg-blue-50 p-4 text-blue-900">
+          Belum ada data jemaat. Siapkan sektor dan keluarga, lalu tambahkan anggota di Database Warga.
+        </p>
+      )}
+      {unassigned > 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 p-4 text-amber-900">
+          {unassigned} anggota belum terhubung ke sektor yang tersedia. Mereka tetap dihitung dalam total jemaat. Periksa sektor di Database Warga sebelum mengekspor laporan.
+        </p>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

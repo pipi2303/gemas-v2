@@ -51,9 +51,19 @@ async function main(){
       assert.equal(await menu('Ekspor Excel').count(),0)
       assert.equal(await menu('Cetak Sensus').count(),0)
       assert.deepEqual(failures.splice(0),[{status:500,method:'GET',path:'/g/'+slug+'/api/data/families'}])
+      let release
+      const unrelated=new Promise(resolve=>{release=resolve})
+      await page.route('**/api/data/roomBookings',async r=>{
+        await unrelated
+        await r.continue()
+      },{times:1})
+      const pending=page.waitForRequest('**/api/data/roomBookings')
+      const retryStart=Date.now()
       await menu('Muat ulang data sensus').click()
+      await pending
       await menu('Ekspor Excel').waitFor()
-      console.log('Loading, error and retry verified')
+      release()
+      console.log('Census ready with room bookings pending, ms',Date.now()-retryStart)
       await open('Database Warga')
       const search=page.getByPlaceholder(/Cari nama, no. induk/)
       const target='Simulasi '+label+' '+String(count).padStart(4,'0')
@@ -83,6 +93,7 @@ async function main(){
       assert.deepEqual(rows.at(-1).slice(2,7),[count,count/2,count/2,count/4,count])
       console.log('Pencarian, ekspor Excel, lima sektor dan total lulus')
       console.log(JSON.stringify({slug,mobileLogin,desktopSearch,mobileSearch,failures}))
+      assert.deepEqual([mobileLogin,desktopSearch,mobileSearch],[0,0,0])
       assert.deepEqual(failures,[])
       await page.close()
     }
