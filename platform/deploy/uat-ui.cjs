@@ -95,6 +95,21 @@ async function main(){
       console.log(JSON.stringify({slug,mobileLogin,desktopSearch,mobileSearch,failures}))
       assert.deepEqual([mobileLogin,desktopSearch,mobileSearch],[0,0,0])
       assert.deepEqual(failures,[])
+      await page.setViewportSize({width:1440,height:900})
+      await page.locator('button:has(svg.lucide-user):has(span.truncate)').first().click()
+      await menu('Perangkat dan sesi').click()
+      const dialog=page.getByRole('dialog',{name:'Perangkat dan sesi'})
+      await dialog.getByText('· Sesi ini',{exact:true}).waitFor()
+      await page.setViewportSize({width:390,height:844})
+      assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth))
+      await dialog.getByRole('button',{name:'Tutup'}).click()
+      const api=origin+'/g/'+slug+'/api/auth/'
+      const headers={origin}
+      const login=await page.request.post(api+'login',{headers,data:{username:'admin',password:fs.readFileSync(dir+'/'+slug+'.pilot','utf8')}})
+      assert.equal(login.status(),200)
+      const devices=await (await page.request.get(api+'sessions',{headers})).json()
+      assert.equal(devices.find(s=>s.current).fresh,false)
+      console.log('Session panel desktop, mobile and returning browser OK')
       await page.close()
     }
   }finally{await browser.close()}

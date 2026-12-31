@@ -22,7 +22,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return; }
   try {
     req.user = verifyToken(token);
-    if (req.user.jti && isBlacklisted(req.user.jti)) {
+    if (req.user.jti && await isBlacklisted(req.user.jti)) {
       res.status(401).json({ error: 'Token telah dicabut' });
       return;
     }

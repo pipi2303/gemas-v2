@@ -1,3 +1,5 @@
+import {requireAuth,type AuthRequest} from '../middleware/auth.js';
+import {registerSession,listSessions,revokeSession} from '../lib/deviceSessions.js';
 import {sessionClaims,checkStaffSession} from '../lib/sessionTrust.js';
 import {staffEmail} from '../lib/staffEmail.js';
 import { Router, Request, Response } from 'express';
@@ -68,15 +70,15 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     }
 
     const {challenge,code}=parsed.data;
-    if(await staffEmail(res,user,{...sessionClaims(req,'password',user.password),version:credentialVersion(user.password),challenge,code}))issueSession(req,res,user,'password');
+    if(await staffEmail(res,user,{...sessionClaims(req,'password',user.password),version:credentialVersion(user.password),challenge,code}))await issueSession(req,res,user,'password');
   } catch (err) {
     logger.error('Login error', { message: String(err) });
     res.status(500).json({ error: 'Server error' });
   }
 });
 
-function issueSession(req:Request,res:Response,user:any,method:string){
-    if(process.env.GEMAS_LAB_SOCKET)res.set('X-Gemas-Session-Issued','1');
+async function issueSession(req:Request,res:Response,user:any,method:string){
+
     const token = signToken({
       ...sessionClaims(req,method,user.password),
       userId: user.id, username: user.username,
@@ -84,6 +86,9 @@ function issueSession(req:Request,res:Response,user:any,method:string){
     });
 
     res.cookie(COOKIE_NAME, token, cookieOptions());
+    try{await registerSession(req,res,token);}
+    catch{res.removeHeader('Set-Cookie');throw Error('Pencatatan sesi gagal');}
+    if(process.env.GEMAS_LAB_SOCKET)res.set('X-Gemas-Session-Issued','1');
     const { password: _pw, ...safeUser } = user;
     logger.info('User logged in', { username: user.username, role: user.role });
     res.set('Cache-Control','no-store');
@@ -101,7 +106,7 @@ router.post('/sso/finish',loginLimiter,async(req:Request,res:Response)=>{
     res.status(403).json({error:'Hubungi admin untuk mengaktifkan akun atau menyelesaikan penggantian kata sandi.'});return;
   }
   res.set('Cache-Control','no-store');
-  if(await staffEmail(res,user,{method:'sso'}))issueSession(req,res,user,'sso');
+  if(await staffEmail(res,user,{method:'sso'}))await issueSession(req,res,user,'sso');
 });
 
 const AdminOtpSchema=z.object({
@@ -117,7 +122,7 @@ router.post('/admin-otp',loginLimiter,async(req:Request,res:Response)=>{
   if(!token)return res.sendStatus(401);
   try{
     const payload=verifyToken(token);
-    if(payload.jti&&isBlacklisted(payload.jti))return res.sendStatus(401);
+    if(payload.jti&&await isBlacklisted(payload.jti))return res.sendStatus(401);
     const user=(await getAll<any>('users')).find(u=>u.id===payload.userId&&u.isActive!==false);
     if(!user||user.mustChangePassword)return res.sendStatus(403);
     if(!checkStaffSession(req,res,payload,user))return;
@@ -174,7 +179,7 @@ router.put('/change-password', async (req: Request, res: Response) => {
 
   try {
     const payload = verifyToken(token);
-    if(payload.jti && isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
+    if(payload.jti && await isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
     const users = await getAll<any>('users');
     const user = users.find((u: any) => u.id === payload.userId && u.isActive !== false);
     if (!user) { res.status(401).json({ error: 'User tidak ditemukan' }); return; }
@@ -204,6 +209,8 @@ router.put('/change-password', async (req: Request, res: Response) => {
         userId:user.id, username:user.username, role:user.role, name:payload.name,
       });
       res.cookie(COOKIE_NAME,renewed,cookieOptions());
+      try{await registerSession(req,res,renewed);}
+      catch{res.removeHeader('Set-Cookie');throw Error('Pencatatan sesi gagal');}
       res.set('Cache-Control','no-store');
     }
 
@@ -219,7 +226,7 @@ router.get('/me', async (req: Request, res: Response) => {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return; }
   try {
     const payload = verifyToken(token);
-    if(payload.jti && isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
+    if(payload.jti && await isBlacklisted(payload.jti)){ res.status(401).json({error:'Token telah dicabut'}); return; }
     const users = await getAll<any>('users');
     const user = users.find((u: any) => u.id === payload.userId && u.isActive !== false);
     if (!user) { res.status(401).json({ error: 'User tidak ditemukan' }); return; }
@@ -230,5 +237,19 @@ router.get('/me', async (req: Request, res: Response) => {
     res.status(401).json({ error: 'Token invalid' });
   }
 });
+
+if(process.env.GEMAS_LAB_SOCKET){
+  router.get('/sessions',requireAuth,async(req:AuthRequest,res)=>{
+    res.set('Cache-Control','no-store');
+    res.json(await listSessions(req.user!,Number(req.get('x-gemas-minutes'))));
+  });
+  router.post('/sessions/revoke',requireAuth,async(req:AuthRequest,res)=>{
+    const id=z.string().uuid().safeParse(req.body?.id);
+    if(!id.success)return res.sendStatus(400);
+    if(!await revokeSession(req.user!,id.data,Number(req.get('x-gemas-minutes'))))
+      return res.status(404).json({error:'Sesi lain tidak ditemukan atau sudah berakhir.'});
+    res.json({ok:true});
+  });
+}
 
 export default router;

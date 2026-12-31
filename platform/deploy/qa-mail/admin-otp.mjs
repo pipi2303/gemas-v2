@@ -24,6 +24,23 @@ const passwordFor=s=>fs.readFileSync(dir+'/'+s+'.pilot','utf8')
 const currentPassword=passwordFor(slug)
 const login=(proof={},status=200)=>request(slug,'auth/login','',{username:'admin',password:currentPassword,...proof},status)
 let cookie=(await login()).cookie
+const sessions=async c=>(await request(slug,'auth/sessions',c)).data
+const other=(await login()).cookie
+const rows=await sessions(cookie)
+const mine=rows.find(x=>x.current)
+const remote=(await sessions(other)).find(x=>x.current)
+assert(mine.active&&remote.active&&remote.fresh&&mine.id!==remote.id)
+assert(!JSON.stringify(rows).includes('jti'))
+const revoke=(c,id,status)=>request(slug,'auth/sessions/revoke',c,{id},status)
+await revoke(cookie,mine.id,404)
+const beta=(await request('demo-beta','auth/login','',{username:'admin',password:passwordFor('demo-beta')})).cookie
+await request('demo-beta','auth/sessions/revoke',beta,{id:remote.id},404)
+await revoke(cookie,remote.id,200)
+await request(slug,'auth/me',other,undefined,401)
+await request(slug,'auth/sessions',other,undefined,401)
+await revoke(cookie,remote.id,404)
+assert((await sessions(cookie)).some(x=>x.id===remote.id&&!x.active))
+console.log('Device history, remote revocation, current session and tenant isolation OK')
 const settings=(body,status=200)=>request(slug,'auth/admin-otp',cookie,body,status)
 assert.equal((await settings({action:'status'})).data.enabled,false)
 await settings({action:'enable',email,currentPassword:'wrong'},400)
