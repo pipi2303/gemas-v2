@@ -29,6 +29,15 @@ module.exports=async function checkTrial(session,slug,priced,owner){
       assert.equal(await card.evaluate(el=>el.scrollWidth-el.clientWidth),0)
     }
     console.log('Trial card OK: role, term, monthly price visibility, desktop and mobile width')
+    if(!priced){
+      await card.getByRole('link',{name:/Ajukan perpanjangan/}).click()
+      await page.locator('#request').click()
+      await page.locator('#progress').getByText(/Menunggu tindak lanjut/).waitFor()
+      assert(await page.locator('#transfer').isHidden())
+      assert.match(await page.locator('#list').innerText(),/Belum ada tagihan/)
+      assert.equal(await page.locator('#request').isVisible(),false)
+      console.log('Unpriced trial renewal request recorded without invoice or payment form')
+    }
     if(process.env.GEMAS_CATALOG_UI!=='1')return
     const admin=await browser.newPage({ignoreHTTPSErrors:true,serviceWorkers:'block'})
     const split=owner.indexOf('=')

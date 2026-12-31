@@ -1,3 +1,4 @@
+import {renewalSchema} from './renewal.mjs'
 import {lookupTenant} from './registry-read.mjs'
 import {single,publicHost,tenantBase} from './deploy/runtime.mjs'
 import {trustSchema} from './trust.mjs'
@@ -54,6 +55,7 @@ await pool.query(operationsSchema)
 await pool.query(configSchema)
 await pool.query(billingSchema)
 await pool.query(paymentSchema)
+await pool.query(renewalSchema)
 await pool.query(messageSchema)
 await pool.query(supportSchema)
 await pool.query(successSchema)
@@ -148,7 +150,20 @@ app.use(async (req,res,next)=>{
   const slug=row.slug
   res.locals.scope=slug
   if (row.status!=='active') return res.sendStatus(403)
-  if (row.expired) return res.status(403).send('Masa langganan berakhir. Hubungi pengelola GEMAS.')
+  if(row.expired&&req.method==='GET'&&res.locals.prefix&&req.originalUrl.split('?')[0]===res.locals.prefix)
+    return res.redirect(302,res.locals.prefix+'/')
+  const renewalPage=req.path==='/perpanjangan'||(row.expired&&req.path==='/')
+  if(req.method==='GET'&&(renewalPage||['/perpanjangan.js','/perpanjangan.css'].includes(req.path))){
+    res.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
+      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"})
+    return res.sendFile(renewalPage?'perpanjangan.html':req.path.slice(1),{root:'platform/renewal-ui'})
+  }
+  const renewalApi=req.path==='/api/self-service/renewal'&&['GET','POST'].includes(req.method)
+  if(row.expired&&!renewalApi&&!(req.method==='POST'&&['/api/auth/login','/api/auth/logout'].includes(req.path))
+    &&!(req.method==='PUT'&&req.path==='/api/auth/change-password'))
+    return res.status(403).send('Masa akses berakhir. Buka halaman utama gereja untuk perpanjangan.')
+  if(renewalApi&&req.method==='POST'&&(!req.is('application/json')||!req.headers['content-length']||
+    Number(req.headers['content-length'])>910000))return res.sendStatus(413)
   if(await guardLogin(pool,req,res,slug))return
   // Only the local deployment probe supplies this header. Edge strips it.
   if(deployed&&req.method==='GET'&&req.path==='/api/health'&&req.headers['x-forwarded-worker-probe']==='1'&&workerStats(slug).sleeping){
@@ -183,6 +198,7 @@ app.use(async (req,res,next)=>{
   }
   delete headers['x-gemas-staff-verified']
   delete headers['x-gemas-sso-user']
+  headers['x-gemas-expired']=row.expired?'1':'0'
   headers['x-gemas-epoch']=String(row.trust_epoch)
   headers['x-gemas-minutes']=String(row.trust_minutes)
   headers['x-gemas-bind']=row.trust_device?'1':'0'

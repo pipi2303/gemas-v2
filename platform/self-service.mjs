@@ -1,3 +1,4 @@
+import {renew} from './renewal.mjs'
 import {tenantOAuth} from './oauth.mjs'
 import {marketplace} from './marketplace.mjs'
 import {choose,report} from './metering.mjs'
@@ -60,6 +61,7 @@ export async function approval(db,row,id){
 }
 
 async function handle(pool,slug,msg,usage){
+  if(msg.renewal)return renew(pool,slug,msg)
   const t=(await pool.query(`SELECT id,plan,overrides,name,recurring,grace_until::text,until::text,trial_end::text,${activeTrial} AS trial
     FROM tenants WHERE slug=$1 AND status='active' AND NOT (${expired})`,[slug])).rows[0]
   if(!t)conflict('Akses gereja tidak aktif.')

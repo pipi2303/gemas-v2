@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perpanjangan akses · GEMAS</title>
+<link rel="stylesheet" href="./perpanjangan.css">
+<script src="./perpanjangan.js" defer></script>
+</head>
+<body>
+<main>
+<header><strong>GEMAS</strong><span>Perpanjangan akses</span><button class="light" id="logout" hidden>Keluar</button></header>
+<section>
+<h1 id="heading">Perpanjangan akses</h1>
+<p id="intro">Masuk sebagai Admin gereja untuk melihat tagihan dan mengajukan perpanjangan.</p>
+<form id="login" method="post" hidden>
+<label>Nama pengguna<input id="user" autocomplete="username" required></label>
+<label>Kata sandi<input id="password" type="password" autocomplete="current-password" required></label>
+<label id="otp" hidden>Kode OTP email<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+<p id="wait"></p><button>Masuk sebagai Admin</button>
+<button class="light" type="button" id="again" hidden>Kirim ulang kode</button>
+</form>
+<form id="change" method="post" hidden>
+<h2>Ganti kata sandi awal</h2>
+<label>Kata sandi saat ini<input type="password" id="old" autocomplete="current-password" required></label>
+<label>Kata sandi baru · minimal 8 karakter<input type="password" id="next" autocomplete="new-password" minlength="8" required></label>
+<button>Simpan kata sandi</button>
+</form>
+<div id="account" hidden>
+<p id="period"></p>
+<div id="progress"></div>
+<button id="request">Ajukan perpanjangan</button>
+</div>
+</section>
+<p id="notice" role="status"></p>
+<section id="billing" hidden>
+<h2>Tagihan langganan terbuka</h2>
+<div id="list"></div>
+<form id="transfer" method="post" hidden>
+<h2>Konfirmasi transfer</h2>
+<p>Gunakan rekening yang telah dikonfirmasi pengelola GEMAS. Tutupi informasi pribadi yang tidak diperlukan pada bukti transfer.</p>
+<label>Tagihan<select id="bill" required></select></label>
+<label>Nominal ditransfer (Rp)<input id="amount" type="number" min="1" step="1" required></label>
+<label>Referensi transaksi<input id="reference" minlength="3" maxlength="80" required></label>
+<label>Bukti transfer · JPG atau PNG, maksimal 5 MB<input type="file" id="file" accept="image/jpeg,image/png" required></label>
+<label class="agree"><input type="checkbox" required> Saya sudah mentransfer nominal penuh dan setuju bukti disimpan untuk verifikasi.</label>
+<button>Kirim bukti transfer</button>
+</form>
+<p id="help"></p>
+<footer><button id="refresh" class="light">Perbarui status</button><a id="home" href="./">Kembali ke aplikasi</a></footer>
+</section>
+<noscript>Aktifkan JavaScript untuk membuka halaman ini.</noscript>
+</main>
+</body></html>

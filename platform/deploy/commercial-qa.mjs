@@ -39,6 +39,8 @@ try{
   const body={slug,plan:id,name:'QA '+id,expectedPrice:price,trialDays:0,adminPassword:randomBytes(24).toString('hex')}
   await api('tenants',{...body,expectedPrice:0},409)
   await api('tenants',body,201)
+  if(id==='starter'&&process.env.GEMAS_TRIAL_UI==='1')
+    fs.writeFileSync(dir+'/qa-starter.first',body.adminPassword,{flag:'wx',mode:0o600})
   const invoices=async()=> (await api('billing')).invoices.filter(i=>i.slug===slug)
   const list=await invoices()
   assert.equal(list.length,1)

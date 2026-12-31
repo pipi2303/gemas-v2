@@ -15,13 +15,14 @@ export function selfServiceRouter(){
     pending.res.status(msg.status||200).json(msg.error?{error:msg.error}:msg.data);
   });
   router.use(requireAuth,requireRole('Admin'));
-  router.all('/',async(req:AuthRequest,res)=>{
+  router.all(['/','/renewal'],async(req:AuthRequest,res)=>{
+    const renewal=req.path==='/renewal';
     res.set('Cache-Control','no-store');
     if(!['GET','POST'].includes(req.method))return void res.sendStatus(405);
     const user=await getOne<{role:string;username:string}>('users',req.user!.userId);
     if(user?.role!=='Admin')return void res.sendStatus(403);
     if(!process.send||!process.connected||waiting.size>=32)return void res.sendStatus(503);
-    if(req.method==='POST' && JSON.stringify(req.body??{}).length>2048)return void res.sendStatus(413);
+    if(req.method==='POST' && JSON.stringify(req.body??{}).length>(renewal?905000:2048))return void res.sendStatus(413);
     const id=randomUUID();
     const timer=setTimeout(()=>{
       waiting.delete(id);
@@ -29,7 +30,7 @@ export function selfServiceRouter(){
     },12000);
     waiting.set(id,{res,timer});
     res.on('close',()=>{clearTimeout(timer);waiting.delete(id)});
-    process.send({kind:'self-service',id,method:req.method,username:user.username,body:req.body},()=>{});
+    process.send({kind:'self-service',id,renewal,method:req.method,username:user.username,body:req.body},()=>{});
   });
   return router;
 }

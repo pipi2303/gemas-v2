@@ -55,7 +55,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     const cleanUsername = username.trim().toLowerCase();
     const user = users.find((u: any) => u.username?.toLowerCase() === cleanUsername && u.isActive !== false);
 
-    if (!user || (process.env.GEMAS_LAB_SOCKET && req.get('x-gemas-sso-required')==='1' && user.role!=='Admin')) { res.status(401).json({ error: 'Username atau password salah' }); return; }
+    if (!user || (process.env.GEMAS_LAB_SOCKET && req.get('x-gemas-expired')==='1' && user.role!=='Admin') || (process.env.GEMAS_LAB_SOCKET && req.get('x-gemas-sso-required')==='1' && user.role!=='Admin')) { res.status(401).json({ error: 'Username atau password salah' }); return; }
 
     const { valid, needsUpgrade } = await verifyPassword(password, user.password);
 
@@ -189,6 +189,7 @@ router.put('/change-password', async (req: Request, res: Response) => {
     // sesi berakhir dan otomatis clearToken()/logout paksa (lihat request() di
     // src/lib/apiClient.ts). Salah ketik password saat ini bukan kegagalan sesi,
     // jadi harus tetap 400 supaya user tidak ter-logout diam-diam saat salah ketik.
+    if(process.env.GEMAS_LAB_SOCKET&&req.get('x-gemas-expired')==='1'&&(user.role!=='Admin'||!user.mustChangePassword))return res.sendStatus(403);
     const { valid } = await verifyPassword(currentPassword, user.password);
     if (!valid) { res.status(400).json({ error: 'Password saat ini salah' }); return; }
 

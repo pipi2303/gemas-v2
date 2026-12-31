@@ -1,3 +1,4 @@
+import {tenantPath} from '../../lib/tenantPath';
 import {TenantOAuth} from './TenantOAuth';
 import TenantMarketplace from './TenantMarketplace';
 import TenantPrivacy from './TenantPrivacy';
@@ -116,6 +117,7 @@ export default function SelfService(){
           {data.trial&&data.recurring&&<p>Perpanjangan sudah diaktifkan. Periksa tagihan di bawah. Tidak ada debit otomatis.</p>}
           {data.graceUntil&&<p>Masa tenggang sampai {date(data.graceUntil)}. Lunasi tagihan sebelum akses dibatasi.</p>}
           <p>{data.trial?'Trial hingga '+date(data.trialEnd):(data.graceUntil?'Periode berbayar hingga ':'Akses hingga ')+date(data.until)}</p>
+          {data.until&&<p><a href={tenantPath+'/perpanjangan'}>Ajukan perpanjangan atau kirim bukti transfer →</a></p>}
           <details><summary>{plan.features.length} fitur tersedia</summary><p>{plan.features.join(' · ')}</p></details>
         </article>
         <article><h2>Pemakaian kuota</h2>

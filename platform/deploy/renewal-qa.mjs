@@ -20,6 +20,12 @@ try{
   assert.equal(bills.length,2)
   const bill=bills.find(b=>['open','late'].includes(b.state))
   assert.equal(bill.amount,99000)
+  await request(slug,'self-service/renewal','',undefined,401)
+  if(process.env.GEMAS_TRIAL_UI==='1'){
+    await (await import('./renewal-ui.cjs')).default(dir,bill,request)
+    assert((await tenant()).expired)
+    assert((await invoices()).find(b=>b.id===bill.id).state!=='paid')
+  }
   const pay=(amount,status)=>api('tenants/'+slug+'/billing',{action:'pay',id:bill.id,amount,reference:'QA-RENEW-001'},status)
   await pay(bill.amount-1,409)
   assert((await tenant()).expired)
