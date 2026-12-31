@@ -7,7 +7,7 @@ dir=.gemas-saas/$project
 export GEMAS_HTTPS_PORT=29443 GEMAS_ZONE=demo.gemas-v2.test GEMAS_SINGLE_DOMAIN=1
 export GEMAS_APP_IMAGE="${1:?local QA image required}" GEMAS_SAAS_KEYS="$PWD/$dir"
 ops=platform/deploy
-dc(){ docker compose --env-file /dev/null -p "$project" -f "$ops/compose.yml" "$@"; }
+dc(){ docker compose --env-file /dev/null -p "$project" -f "$ops/compose.yml" -f "$ops/qa-mail/commerce.yml" "$@"; }
 mkdir -p .gemas-saas
 bash "$ops/setup.sh" "$project"
 trap 'dc -f "$ops/qa-mail/mail.yml" down -v' EXIT

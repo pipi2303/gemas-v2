@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {inflateSync,deflateSync,crc32} from 'node:zlib'
-import {transaction} from './billing.mjs'
+import {transaction,updateBilling} from './billing.mjs'
 import {expired} from './plans.mjs'
 import {readConfig} from './config.mjs'
 
@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS subscription_requests(
  invoice bigint UNIQUE REFERENCES invoices(id), amount integer, reference text,
  proof bytea, submitted timestamptz, sender text,
  UNIQUE(slug,period_end,plan)
-);`
+);
+ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1,
+ ADD COLUMN IF NOT EXISTS decision text, ADD COLUMN IF NOT EXISTS reason text,
+ ADD COLUMN IF NOT EXISTS reviewed timestamptz, ADD COLUMN IF NOT EXISTS reviewer text;
+`
 const fail=message=>{throw Object.assign(Error(message),{billing:true})}
 const input=z.discriminatedUnion('action',[
  z.object({action:z.literal('renew'),until:z.string().max(10),plan:z.string().max(80)}).strict(),
@@ -67,7 +71,7 @@ async function summary(db,slug,lock){
  const {rows:[t]}=await db.query(`SELECT t.name,t.plan,p.title,t.until::text,t.grace_until::text, ${expired} AS expired
   FROM tenants t JOIN plans p ON p.id=t.plan WHERE slug=$1 AND status='active' ${lock?'FOR UPDATE OF t':''}`,[slug])
  if(!t)fail('Gereja tidak aktif.')
- const {rows:[request]}=await db.query(`SELECT id,created,submitted,invoice FROM subscription_requests
+ const {rows:[request]}=await db.query(`SELECT id,created,submitted,invoice,decision,reason FROM subscription_requests
    WHERE slug=$1 AND period_end=$2 AND plan=$3`,[slug,t.until,t.plan])
  const {rows:invoices}=await db.query(`SELECT i.id,i.amount,i.due::text,i.package,
   EXISTS(SELECT FROM payment_attempts a WHERE a.invoice=i.id AND state IN ('creating','pending')) AS busy
@@ -97,11 +101,58 @@ export async function renew(pool,slug,msg){
    if(t.request?.id!==v.request||t.request.submitted||!bill||bill.busy||bill.amount!==v.amount)
     fail('Periksa pengajuan, nominal dan status tagihan. Bukti hanya diterima sekali.')
    const result=await db.query(`UPDATE subscription_requests SET invoice=$1,amount=$2,reference=$3,
-     proof=$4,submitted=now(),sender=$5 WHERE id=$6 AND slug=$7 AND submitted IS NULL`,
+     proof=$4,submitted=now(),sender=$5,revision=revision+1,decision=NULL,reason=NULL,reviewed=NULL,reviewer=NULL WHERE id=$6 AND slug=$7 AND submitted IS NULL`,
      [v.invoice,v.amount,v.reference,cleanProof(v.image),msg.username,v.request,slug])
    if(!result.rowCount)fail('Pengajuan berubah. Muat ulang halaman.')
    await db.query('INSERT INTO events(slug,actor,action) VALUES($1,$2,$3)',[slug,actor,'Bukti transfer diterima · INV-'+bill.id+' · menunggu verifikasi'])
   }
   return {ok:true}
+ })
+}
+
+const identifier=z.string().regex(/^[1-9]\d{0,17}$/)
+const decision=z.object({
+ id:identifier,revision:z.number().int().positive(),action:z.enum(['approve','reject']),
+ reason:z.string().trim().max(300),confirmed:z.boolean()
+}).strict()
+
+export async function reviewQueue(db){
+ return (await db.query(`SELECT r.id,r.slug,t.name,r.plan,r.period_end::text,r.created,r.invoice,r.amount,
+   r.submitted,r.revision,r.decision,r.reason,r.reviewed,r.reviewer,r.requester
+   FROM subscription_requests r JOIN tenants t ON t.slug=r.slug
+   WHERE (t.until=r.period_end AND t.plan=r.plan) OR r.reviewed IS NOT NULL
+   ORDER BY (r.submitted IS NOT NULL AND r.decision IS NULL) DESC,r.created DESC LIMIT 200`)).rows
+}
+export async function viewProof(db,id,actor){
+ if(!identifier.safeParse(id).success)fail('Nomor permohonan tidak valid.')
+ const {rows:[row]}=await db.query(`SELECT slug,revision,invoice,amount,reference,sender,proof FROM subscription_requests
+   WHERE id=$1 AND submitted IS NOT NULL AND decision IS NULL`,[id])
+ if(!row?.proof)fail('Bukti tidak lagi menunggu keputusan.')
+ await db.query('INSERT INTO events(slug,actor,action) VALUES($1,$2,$3)',[row.slug,actor,'Bukti transfer dibuka · #'+id])
+ return {...row,proof:row.proof.toString('base64')}
+}
+export async function reviewTransfer(pool,body,actor){
+ const result=decision.safeParse(body)
+ if(!result.success)fail('Keputusan tidak valid.')
+ const {id,revision,action,reason,confirmed}=result.data
+ if(action==='approve'?!confirmed:reason.length<3)fail('Konfirmasi dana masuk atau berikan alasan penolakan.')
+ return transaction(pool,async db=>{
+  const {rows:[r]}=await db.query(`SELECT r.slug,r.amount,r.reference,r.invoice FROM subscription_requests r
+    JOIN tenants t ON t.slug=r.slug AND t.plan=r.plan AND t.until=r.period_end
+    JOIN invoices i ON i.slug=t.slug AND i.id=r.invoice AND i.amount=r.amount
+    WHERE r.id=$1 AND r.revision=$2 AND r.decision IS NULL AND r.submitted IS NOT NULL AND r.proof IS NOT NULL
+      AND t.status='active' AND t.recurring AND i.usage_detail IS NULL AND i.paid IS NULL AND i.cancelled IS NULL
+    FOR UPDATE OF r,t,i`,[id,revision])
+  if(!r)fail('Bukti, tagihan atau periode berubah. Perbarui daftar.')
+  await db.query(`UPDATE subscription_requests SET decision=$2,reason=$3,reviewed=now(),reviewer=$4,
+    proof=CASE WHEN $2='reject' THEN NULL ELSE proof END,
+    submitted=CASE WHEN $2='reject' THEN NULL ELSE submitted END WHERE id=$1`,
+    [id,action,action==='reject'?reason:'',actor])
+  if(action==='approve')await updateBilling(db,r.slug,{action:'pay',id:r.invoice,amount:r.amount,reference:r.reference})
+  const label=action==='approve'?'disetujui':'ditolak'
+  await db.query('INSERT INTO events(slug,actor,action) VALUES($1,$2,$3)',
+    [r.slug,actor,'Bukti transfer '+label+' · INV-'+r.invoice+' · #'+id+' versi '+revision])
+  const {rows:[t]}=await db.query('SELECT until::text FROM tenants WHERE slug=$1',[r.slug])
+  return {action,until:t.until}
  })
 }

@@ -50,6 +50,8 @@ function signedIn(ok) {
   $('login').hidden=ok
   $('dashboard').hidden=$('logout').hidden=!ok
   if (!ok) {
+    $('proofReview').close()
+    $('renewalRows').replaceChildren()
     clearInbox()
     resetConfig()
     resetMessages()
@@ -736,7 +738,8 @@ async function loadBilling() {
   await refresh()
   if ($('dashboard').hidden) return
   const data=await api('billing')
-  $('gatewayHint').textContent=gatewayLabel(data.gateway)+' · Pencatatan manual tersedia sebelum checkout. Tidak ada uang sungguhan.'
+  renderRenewals(data.renewals)
+  $('gatewayHint').textContent=data.gateway==='disabled'?'Pembayaran manual · Cocokkan bukti dengan mutasi rekening sebelum menyetujui.':gatewayLabel(data.gateway)+' · Pencatatan manual tersedia sebelum checkout. Tidak ada uang sungguhan.'
   bills=data.invoices
   renderUpgrades(data.upgrades)
   const pending=bills.filter(b=>['open','late'].includes(b.state)).sort((a,b)=>a.days-b.days)
@@ -1602,4 +1605,61 @@ recoveryForm.onsubmit=async e=>{
     $('recoveryClose').focus()
   }catch(error){notice.textContent=error.message}
   finally{$('recoverySend').disabled=false}
+}
+
+function renderRenewals(rows){
+  const list=$('renewalRows')
+  list.replaceChildren()
+  $('renewalQueue').hidden=!rows
+  if(!rows)return
+  if(!rows.length)list.append(element('p','Belum ada permohonan.'))
+  for(const r of rows){
+    const line=element('div','','bar')
+    const state=r.decision==='approve'?'Disetujui':r.decision==='reject'?'Menunggu perbaikan':r.submitted?'Menunggu verifikasi':'Menunggu tagihan atau bukti'
+    const info=element('div','')
+    info.append(element('b',r.name+' · '+r.slug+' · #'+r.id),
+      element('p',[r.plan,'Periode hingga '+r.period_end,state,r.invoice?'INV-'+r.invoice+' · '+money(r.amount):'',r.reason].filter(Boolean).join(' · ')))
+    line.append(info)
+    if(r.submitted&&!r.decision){
+      const button=element('button','Periksa bukti')
+      button.onclick=()=>run(button,async()=>{
+        const proof=await api('renewals/'+r.id)
+        if(proof.revision!==r.revision)throw Error('Bukti berubah. Perbarui daftar.')
+        openReview(r,proof)
+      })
+      line.append(button)
+    }
+    list.append(line)
+  }
+}
+function openReview(r,proof){
+  const modal=$('proofReview'),error=$('proofError')
+  const accept=$('acceptProof'),reject=$('rejectProof')
+  $('proofTitle').textContent=r.name+' · INV-'+proof.invoice
+  $('proofDetails').textContent=[r.slug,money(proof.amount),'Ref. '+proof.reference,proof.sender,stamp(r.submitted)].join(' · ')
+  $('proofImage').src='data:image/png;base64,'+proof.proof
+  $('proofReason').value=error.textContent=''
+  $('fundsReceived').checked=false
+  async function decide(action){
+    const reason=$('proofReason').value.trim(),confirmed=$('fundsReceived').checked
+    if(action==='approve'&&!confirmed){error.textContent='Periksa mutasi rekening dan centang konfirmasi.';return}
+    if(action==='reject'&&reason.length<3){error.textContent='Tuliskan alasan penolakan.';return}
+    accept.disabled=reject.disabled=true
+    try{
+      const response=await api('renewals',{id:r.id,revision:r.revision,action,reason:action==='reject'?reason:'',confirmed})
+      modal.close()
+      await loadBilling()
+      $('message').textContent=action==='approve'?'Pembayaran disetujui. Akses hingga '+response.until+'.':'Bukti ditolak. Admin gereja dapat mengirim ulang.'
+    }catch(e){(modal.open?error:$('message')).textContent=e.message}
+    finally{accept.disabled=reject.disabled=false}
+  }
+  accept.onclick=()=>decide('approve')
+  reject.onclick=()=>decide('reject')
+  $('closeProof').onclick=()=>modal.close()
+  modal.onclose=()=>{
+    $('proofImage').removeAttribute('src')
+    $('proofTitle').textContent=$('proofDetails').textContent=$('proofReason').value=''
+    accept.onclick=reject.onclick=null
+  }
+  modal.showModal()
 }

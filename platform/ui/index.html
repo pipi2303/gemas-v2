@@ -600,6 +600,7 @@
 <section id="billing" hidden>
 <div class="bar"><h1>Langganan &amp; tagihan</h1><button id="reloadBills" data-icon="RefreshCw">Perbarui</button></div>
 <p id="gatewayHint"></p>
+<article class="ledger" id="renewalQueue" hidden><h2>Perpanjangan dan bukti transfer</h2><div id="renewalRows"></div></article>
 <div id="metrics"></div>
 <p id="cycleSummary"></p>
 <article class="ledger" id="upgradeQueue"><div class="bar"><h2>Pengajuan upgrade</h2><p id="upgradeCount"></p></div><div id="upgradeList"></div></article>
@@ -743,6 +744,15 @@
 <p id="impact"></p><p id="planError" role="alert"></p>
 <button class="primary" id="submitPlan">Simpan paket</button>
 </form>
+</dialog>
+<dialog id="proofReview" aria-labelledby="proofTitle">
+<div class="bar"><h2 id="proofTitle">Verifikasi transfer</h2><button id="closeProof">Tutup</button></div>
+<p id="proofDetails"></p>
+<img id="proofImage" alt="Bukti transfer dari Admin gereja">
+<label><input type="checkbox" id="fundsReceived"> Saya sudah mencocokkan referensi dan nominal penuh dengan mutasi rekening.</label>
+<button id="acceptProof">Setujui dan perpanjang satu bulan</button>
+<label>Alasan penolakan untuk Admin gereja<textarea id="proofReason" maxlength="300" rows="2"></textarea></label>
+<button id="rejectProof">Tolak dan minta perbaikan</button><p id="proofError" role="alert"></p>
 </dialog>
 <dialog id="billingDialog">
 <form id="billingForm">

@@ -91,6 +91,7 @@ async function refresh(){
   $('home').hidden=t.expired
   $('progress').textContent=t.request?'Permohonan #'+t.request.id+' · '+(t.request.submitted?'Bukti INV-'+t.request.invoice+' diterima. Menunggu verifikasi pembayaran.':'Menunggu tindak lanjut pengelola.') :
     t.until?'Permohonan tidak memotong saldo atau langsung memperpanjang akses.':'Tidak perlu mengajukan perpanjangan.'
+  if(t.request?.decision==='reject')$('progress').textContent='Bukti ditolak. '+t.request.reason+' Perbaiki dan kirim ulang bukti di bawah.'
   $('request').hidden=!t.until||!!t.request
   $('list').replaceChildren()
   $('bill').replaceChildren()

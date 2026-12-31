@@ -65,6 +65,10 @@ try {
   const start=(days,status)=>owner(base+'billing',{action:'start',days},status)
   if(!conversion){
     assert.equal(trial.plan.price,0)
+    assert.equal(trial.gateway,'disabled')
+    assert.equal((await owner('tenants')).operator.gateway,'disabled')
+    await owner(base+'payment',{action:'simulate-paid',id:'1',order:'test'},409)
+    console.log('SaaS default gateway disabled and simulated settlement denied')
     await start(0,409)
     assert.equal((await portal()).invoices.length,0)
     console.log('Unpriced trial cannot be billed')

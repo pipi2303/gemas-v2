@@ -1,0 +1,4 @@
+services:
+  gateway:
+    environment:
+      GEMAS_PAYMENT_QA: "1"

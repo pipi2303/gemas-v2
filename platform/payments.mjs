@@ -107,6 +107,7 @@ export function buildGateway(config,send=fetch){
     })
   }
   async function act(pool,slug,body,actor,simulate=false){
+    if(provider==='disabled')reject(body?.action?.startsWith?.('simulate-')?'Simulasi tidak diizinkan.':'Checkout online tidak tersedia. Gunakan konfirmasi transfer manual.')
     const parsed=input.safeParse(body)
     if(!parsed.success)reject('Permintaan pembayaran tidak valid.')
     const {id,action}=parsed.data
@@ -130,7 +131,7 @@ export function buildGateway(config,send=fetch){
   }
   let scanning=false
   async function poll(pool){
-    if(scanning)return
+    if(provider==='disabled'||scanning)return
     scanning=true
     try{
       await pool.query("UPDATE payment_attempts SET state='failed' WHERE state='creating' AND created<now()-interval '2 minutes'")
@@ -150,4 +151,11 @@ export function buildGateway(config,send=fetch){
   }
   return {provider,act,poll}
 }
-export const gateway=buildGateway(env)
+// Only the isolated commercial QA stack may settle simulated orders in SaaS.
+export function runtimeGateway(config,runtime){
+  const lab=runtime.GEMAS_ZONE==='demo.gemas-v2.test'&&runtime.GEMAS_HTTPS_PORT==='29443'&&runtime.GEMAS_PAYMENT_QA==='1'
+  if((runtime.GEMAS_STACK==='saas'||runtime.NODE_ENV==='production')&&!lab)
+    return buildGateway({LAB_PAYMENT_MODE:'disabled'})
+  return buildGateway(config)
+}
+export const gateway=runtimeGateway(env,process.env)

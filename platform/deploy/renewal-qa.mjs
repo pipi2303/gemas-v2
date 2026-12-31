@@ -29,6 +29,13 @@ try{
   const pay=(amount,status)=>api('tenants/'+slug+'/billing',{action:'pay',id:bill.id,amount,reference:'QA-RENEW-001'},status)
   await pay(bill.amount-1,409)
   assert((await tenant()).expired)
+  if(process.env.GEMAS_TRIAL_UI==='1'){
+    await pay(bill.amount,409)
+    const pending=(await api('billing')).renewals.find(r=>r.slug===slug)
+    assert(pending.submitted)
+    await api('renewals',{action:'approve',id:pending.id,revision:pending.revision,confirmed:true,reason:''},403)
+    console.log('Manual bypass and approval without OTP rejected')
+  }else{
   await pay(bill.amount,204)
   const renewed=await tenant()
   assert(!renewed.expired&&renewed.recurring)
@@ -37,4 +44,5 @@ try{
   assert.equal((await invoices()).filter(b=>b.state==='paid').length,2)
   await request(slug,'auth/me','',undefined,401)
   console.log('Renewal OK: expired portal blocked, scheduler, incorrect amount, operator settlement, duplicate rejected, authentication required')
+  }
 }finally{await api('logout',{},204)}

@@ -400,3 +400,12 @@ body:not(.authenticated){min-height:100dvh;background:radial-gradient(ellipse at
 .upgradeItem input{width:100%;margin:12px 0}
 .upgradeItem h3{margin:12px 0 5px}
 .upgradeItem .actions{flex-wrap:wrap}
+#renewalQueue{margin-bottom:16px;overflow-wrap:anywhere}
+#renewalRows>.bar{flex-wrap:wrap;padding:12px 0;border-top:1px solid #d1dce5}
+#renewalRows>.bar>div{min-width:0;flex:1 1 240px}
+#proofReview{width:min(94vw,650px);max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
+#proofImage{display:block;max-width:100%;height:auto;margin:12px auto}
+#proofReview label{display:block;margin:16px 0 8px}
+#proofReview textarea{display:block;width:100%}
+#proofReview input{width:auto}
+#proofError{color:#a12d25}

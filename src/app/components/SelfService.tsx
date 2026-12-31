@@ -172,6 +172,7 @@ export default function SelfService(){
           {i.refunded>0&&<p>Refund simulasi {rupiah(i.refunded)} · Pembayaran bersih {rupiah(i.amount-i.refunded)}</p>}
           {i.meter&&<p>API {i.meter.month} · {i.meter.units} panggilan · {i.meter.packs} blok tambahan ({rupiah(i.meter.packsFee)}) · {i.meter.blocks} blok kelebihan ({rupiah(i.meter.overage)})</p>}
           {['open','late'].includes(i.state)&&<>
+            {data.gateway==='disabled'?<p>{i.meter?'Hubungi pengelola GEMAS untuk pembayaran.':'Gunakan halaman perpanjangan untuk mengirim bukti transfer.'}</p>:<>
             <p>Lingkungan uji · Tidak ada transfer uang sungguhan.</p>
             {i.checkout?.state==='creating'?<p>Checkout sedang disiapkan. Klik Perbarui beberapa saat lagi.</p>:
               i.checkout?.state==='pending'?<>
@@ -179,10 +180,11 @@ export default function SelfService(){
                   payment?.order===i.checkout.order?<a href={payment.link} target="_blank" rel="noopener noreferrer">Buka Midtrans Sandbox ↗</a>:
                   <button disabled={busy} onClick={()=>pay('checkout',i)}>Ambil tautan Sandbox</button>}
                 <button disabled={busy} onClick={()=>pay('check',i)}>Cek status pembayaran</button>
-              </>:data.gateway!=='disabled'&&<>
+              </>:<>
                 {i.checkout?.state==='failed'&&<p>Pembayaran sebelumnya gagal. Anda dapat mencoba lagi.</p>}
                 <button className="spPrimary" disabled={busy} onClick={()=>pay('checkout',i)}>{data.gateway==='local'?'Mulai simulasi pembayaran':'Bayar via Midtrans Sandbox'}</button>
               </>}
+            </>}
           </>}
           {i.paid&&<><p>Dibayar {date(i.paid)} · Referensi {i.reference}</p>{!i.meter&&<p>Periode {date(i.starts)} – {date(i.ends)}</p>}</>}
         </details>)}

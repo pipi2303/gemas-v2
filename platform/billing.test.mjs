@@ -1,3 +1,4 @@
+import {renewalSchema,reviewTransfer,reviewQueue,viewProof} from './renewal.mjs'
 import {testLoginRecovery} from './login-recovery.fixture.mjs'
 import {testOwnerAccess} from './owner-access.fixture.mjs'
 import {exhaustedOTP} from './threats.mjs'
@@ -74,7 +75,27 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
     const pay={action:'pay',id:first.id,amount:150000,reference:'TEST-A'}
     await assert.rejects(act('b',pay))
     await assert.rejects(act('a',{...pay,amount:220000}))
-    await act('a',pay)
+    await db.query(renewalSchema.replaceAll('CREATE TABLE','CREATE TEMP TABLE'))
+    const mockPool={connect:async()=>({query:db.query.bind(db),release(){}})}
+    const {rows:[review]}=await db.query(`INSERT INTO subscription_requests
+      (slug,period_end,plan,requester,invoice,amount,reference,proof,submitted)
+      SELECT slug,until,plan,'admin',$1,150000,'TEST-A','proof',now() FROM tenants WHERE slug='a' RETURNING id`,[first.id])
+    const approve={action:'approve',id:review.id,revision:1,reason:'',confirmed:true}
+    assert.equal((await reviewQueue(db))[0].invoice,first.id)
+    assert.equal((await viewProof(db,review.id,'owner')).reference,'TEST-A')
+    await assert.rejects(reviewTransfer(mockPool,{...approve,confirmed:false},'owner'))
+    await assert.rejects(reviewTransfer(mockPool,{...approve,revision:2},'owner'))
+    await reviewTransfer(mockPool,{...approve,action:'reject',reason:'Tidak cocok'},'owner')
+    await assert.rejects(reviewTransfer(mockPool,approve,'owner'))
+    assert.equal((await bills())[0].state,'open')
+    await db.query("UPDATE subscription_requests SET submitted=now(),decision=NULL,revision=2,proof='new',amount=1")
+    const corrected={...approve,revision:2}
+    await assert.rejects(reviewTransfer(mockPool,corrected,'owner'))
+    assert.equal((await reviewQueue(db))[0].decision,null)
+    await db.query('UPDATE subscription_requests SET amount=150000')
+    await reviewTransfer(mockPool,corrected,'owner')
+    await assert.rejects(reviewTransfer(mockPool,corrected,'owner'))
+    assert.equal((await reviewQueue(db))[0].decision,'approve')
     await assert.rejects(act('a',pay))
     await db.query('ALTER TABLE tenants ADD COLUMN created_at timestamptz DEFAULT now()')
     const report=await analytics(db)

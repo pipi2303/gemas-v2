@@ -1,4 +1,4 @@
-import {renewalSchema} from './renewal.mjs'
+import {renewalSchema,reviewQueue,viewProof,reviewTransfer} from './renewal.mjs'
 import {lookupTenant} from './registry-read.mjs'
 import {single,publicHost,tenantBase} from './deploy/runtime.mjs'
 import {trustSchema} from './trust.mjs'
@@ -522,8 +522,16 @@ app.post('/api/metering',async(req,res)=>{
   await transaction(pool,db=>configure(db,req.body,req.staff.user))
   res.sendStatus(204)
 })
-app.get('/api/billing',async (_req,res)=>{
-  res.json({gateway:gateway.provider,...await summary(pool),upgrades:await queue(pool)})
+app.get('/api/renewals/:id',async(req,res)=>{
+  if(req.staff.role!=='owner'||!req.account.otp_email)return res.sendStatus(403)
+  res.json(await viewProof(pool,req.params.id,req.staff.user))
+})
+app.post('/api/renewals',async(req,res)=>{
+  if(req.staff.role!=='owner'||!req.stepVerified)return res.sendStatus(403)
+  res.json(await reviewTransfer(pool,req.body,req.staff.user))
+})
+app.get('/api/billing',async (req,res)=>{
+  res.json({gateway:gateway.provider,renewals:req.staff.role==='owner'?await reviewQueue(pool):undefined,...await summary(pool),upgrades:await queue(pool)})
 })
 app.get('/api/tenants',async (req,res)=>{
   const rows = (await pool.query(`SELECT slug,name,status,plan,overrides,allow_links,created_at,until::text,short_name,brand_color,welcome,custom_domain,
@@ -640,7 +648,15 @@ app.post(['/api/tenants','/api/tenants/:slug','/api/tenants/:slug/:action'],asyn
       return res.json(await gateway.act(pool,slug,req.body,req.staff.user,true))
     }
     if (req.params.action==='billing') {
-      await transaction(pool,db=>updateBilling(db,slug,req.body))
+      await transaction(pool,async db=>{
+        if(['pay','cancel'].includes(req.body?.action)){
+          const pending=await db.query(`SELECT 1 FROM subscription_requests r JOIN invoices i ON i.id=r.invoice
+            WHERE r.slug=$1 AND r.submitted IS NOT NULL AND r.decision IS NULL AND i.paid IS NULL AND i.cancelled IS NULL
+            AND ($2::text IS NULL OR r.invoice::text=$2)`,[slug,req.body.action==='cancel'?null:String(req.body.id)])
+          if(pending.rowCount)throw Object.assign(Error('Selesaikan verifikasi bukti transfer terlebih dahulu.'),{billing:true})
+        }
+        await updateBilling(db,slug,req.body)
+      })
       return res.sendStatus(204)
     }
     const state = req.body?.status

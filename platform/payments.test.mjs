@@ -33,3 +33,19 @@ test('checkout simulasi lama tidak bisa dilunasi setelah pindah mode',async()=>{
     }
   }
 })
+
+test('Produksi menolak simulasi dan sandbox, termasuk order lama',async()=>{
+ const {runtimeGateway}=await import('./payments.mjs')
+ const local={GEMAS_STACK:'saas',GEMAS_ZONE:'demo.gemas-v2.test',GEMAS_HTTPS_PORT:'29443',GEMAS_PAYMENT_QA:'1'}
+ assert.equal(runtimeGateway({},local).provider,'local')
+ for(const runtime of [{...local,GEMAS_ZONE:'gemas.example.org'},{...local,GEMAS_HTTPS_PORT:'443'},{...local,GEMAS_PAYMENT_QA:''},{NODE_ENV:'production'}]){
+  for(const config of [{},{LAB_PAYMENT_MODE:'local'},{LAB_PAYMENT_MODE:'midtrans-sandbox',LAB_MIDTRANS_SERVER_KEY:'SB-Mid-server-test'}]){
+   const g=runtimeGateway(config,runtime)
+   assert.equal(g.provider,'disabled')
+   const pool={query:()=>assert.fail('Tidak boleh mengakses transaksi')}
+   for(const action of ['simulate-paid','simulate-failed','checkout','check'])
+    await assert.rejects(g.act(pool,'qa',{action,id:'1',order:'old'},'owner',true),/tidak diizinkan|tidak tersedia/)
+   await g.poll(pool)
+  }
+ }
+})

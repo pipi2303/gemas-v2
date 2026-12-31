@@ -46,6 +46,9 @@ await api('logout',{})
 cookie=''
 await signin()
 console.log('OTP enrollment + login OK')
+if(process.argv[3]==='--soc'&&process.env.GEMAS_TRIAL_UI==='1'){
+ await (await import('./review.cjs')).default(dir,cookie,request,otp)
+}
 await api('owner/forgot',{email},202)
 const token=await read(/#reset=([0-9a-f]{64})/)
 password=randomBytes(24).toString('hex')

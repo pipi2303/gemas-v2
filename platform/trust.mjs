@@ -60,6 +60,7 @@ export async function trustReport(db){
 
 export function sensitive(path,body){
  const p=path.toLowerCase().replace(/\/+$/,'')
+ if(p==='/renewals')return 'Keputusan bukti transfer #'+String(body?.id||'').slice(0,18)
  if(p==='/pam'&&body?.action==='approve')return 'Persetujuan akses sementara'
  if(p==='/security'&&['create','edit','password'].includes(body?.action))return 'Perubahan akun platform'
  if(/^\/tenants\/[^/]+\/restore$/.test(p))return 'Pemulihan data tenant'
