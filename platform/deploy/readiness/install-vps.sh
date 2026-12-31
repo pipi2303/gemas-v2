@@ -6,7 +6,8 @@ dir=/usr/local/lib/gemas-v2-readiness
 state=/var/lib/gemas-v2-readiness
 test -s public.pem
 test "$(docker inspect -f '{{.State.Health.Status}}' gemas-v2-gateway-1)" = healthy
-test -z "$(python3 -I /usr/local/sbin/kc74-guard)"
+guard_result=$(python3 -I /usr/local/sbin/kc74-guard --app gemas)
+test -z "$guard_result"
 install -d -m700 "$dir"
 install -d -o root -g pipi -m750 "$state"
 if test -e "$dir/public.pem"; then cmp public.pem "$dir/public.pem"; fi
