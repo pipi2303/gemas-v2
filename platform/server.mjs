@@ -39,7 +39,7 @@ import {notificationSchema,syncNotifications} from './notifications.mjs'
 import {resolve} from './ui/features.js'
 import {recoverySummary,verify,drill,schedule,scheduledBackup,startScheduler,operationsSchema,resources,audit,listSnapshots,backup,restore,record} from './operations.mjs'
 import {billingSchema,transaction,issue,summary,listInvoices,updateBilling} from './billing.mjs'
-import {planId,definition,settings,expiry,expired} from './plans.mjs'
+import {planId,definition,settings,expiry,expired,activeTrial} from './plans.mjs'
 import express from 'express'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
@@ -511,7 +511,7 @@ app.get('/api/billing',async (_req,res)=>{
 })
 app.get('/api/tenants',async (req,res)=>{
   const rows = (await pool.query(`SELECT slug,name,status,plan,overrides,allow_links,created_at,until::text,short_name,brand_color,welcome,custom_domain,
-    recurring,grace_until::text,until<(now() AT TIME ZONE 'Asia/Jakarta')::date AND grace_until>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS grace,trial_end::text,coalesce(until=trial_end AND trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date,false) AS trial,
+    recurring,grace_until::text,until<(now() AT TIME ZONE 'Asia/Jakarta')::date AND grace_until>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS grace,trial_end::text,${activeTrial} AS trial,
     logo IS NOT NULL AS has_logo,${expired} AS expired FROM tenants ORDER BY created_at DESC`)).rows
   const events = (await pool.query('SELECT slug,action,at FROM events ORDER BY id DESC LIMIT 12')).rows
   const plans=(await pool.query('SELECT * FROM plans ORDER BY archived,price,title')).rows
@@ -671,6 +671,8 @@ app.post(['/api/tenants','/api/tenants/:slug','/api/tenants/:slug/:action'],asyn
       if (req.params.action!=='plan') return res.sendStatus(404)
       const input=settings.safeParse(req.body)
       if (!input.success) return res.sendStatus(400)
+      if(input.data.expectedUntil!==undefined && input.data.expectedUntil!==row.until)
+        return res.status(409).json({error:'Tanggal akses sudah berubah. Buka kembali detail gereja sebelum menyimpan.'})
       const policy=await getPlan(input.data.plan)
       // Older clients sent allow_links without a feature map.
       if (!input.data.overrides) {

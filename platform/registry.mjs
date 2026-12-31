@@ -319,15 +319,18 @@ export async function setPlan(row,input,policy,commitUpgrade) {
         ON CONFLICT(hostname) DO UPDATE SET tenant=excluded.tenant WHERE domain_owners.tenant=excluded.tenant`,[custom_domain,row.id])
       if(!claim.rowCount)throw Object.assign(Error('Domain sudah dicadangkan untuk gereja lain.'),{domain:true})
     }
-    return db.query(`WITH changed AS (
+    const saved=await db.query(`WITH changed AS (
       UPDATE tenants SET plan=$2,allow_links=$3,until=$4,short_name=$5,logo=$6,overrides=$8,custom_domain=$9,brand_color=$10,welcome=$11
-      WHERE slug=$1 RETURNING *
+      WHERE slug=$1 AND until IS NOT DISTINCT FROM $12::date AND recurring=$13 RETURNING *
     ), recorded AS (INSERT INTO events(slug,action) SELECT slug,$7 FROM changed)
     SELECT * FROM changed`,[row.slug,plan,allow_links,until,short_name,logo,
       'Paket '+policy.title+' · '+(allow_links?'Tautan diizinkan':'Tautan dibatasi')+' · '+Object.keys(overrides).length+' pengecualian'+
+      (until!==row.until?' · Akses '+(row.until||'tanpa batas')+' → '+(until||'tanpa batas'):'')+
       (custom_domain!==row.custom_domain?' · Domain '+(custom_domain||'dilepas'):'')+
       (short_name!==row.short_name||logo!==row.logo||brand_color!==row.brand_color||welcome!==row.welcome?' · Identitas diperbarui':''),
-      overrides,custom_domain,brand_color,welcome])
+      overrides,custom_domain,brand_color,welcome,row.until,row.recurring])
+    if(!saved.rowCount)throw Object.assign(Error('Akses sudah berubah. Buka kembali detail gereja.'),{planBusy:true})
+    return saved
   })
   if(sleeping.has(row.slug))return
   stop(row.slug)

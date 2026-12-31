@@ -7,7 +7,7 @@ import {support as ticketService} from './support.mjs'
 import {inbox,saveContact} from './messages.mjs'
 import {gateway} from './payments.mjs'
 import {z} from 'zod'
-import {planId,expired} from './plans.mjs'
+import {planId,expired,activeTrial} from './plans.mjs'
 import {names,resolve} from './ui/features.js'
 import {listInvoices,transaction} from './billing.mjs'
 import {readConfig} from './config.mjs'
@@ -60,7 +60,7 @@ export async function approval(db,row,id){
 }
 
 async function handle(pool,slug,msg,usage){
-  const t=(await pool.query(`SELECT id,plan,overrides,name,recurring,grace_until::text,until::text,trial_end::text,coalesce(until=trial_end AND trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date,false) AS trial
+  const t=(await pool.query(`SELECT id,plan,overrides,name,recurring,grace_until::text,until::text,trial_end::text,${activeTrial} AS trial
     FROM tenants WHERE slug=$1 AND status='active' AND NOT (${expired})`,[slug])).rows[0]
   if(!t)conflict('Akses gereja tidak aktif.')
   if(msg.method==='POST'&&typeof msg.body?.action==='string'&&msg.body.action.startsWith('oauth-')){

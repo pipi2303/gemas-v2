@@ -40,6 +40,12 @@ Selama harga belum ditetapkan, biarkan trial berakhir sesuai tanggal yang ditamp
 6. Setelah pelunasan yang sah, pastikan hanya satu pembayaran tercatat. Untuk pembayaran saat trial, periode berbayar mulai sehari setelah trial berakhir. Cocokkan tanggal akses terbaru di kedua portal.
 7. Jika pengurus berhenti, pilih **Hentikan perpanjangan** setelah memeriksa transaksi yang masih berjalan. Pastikan masa akses yang sudah dibayar tidak berkurang. Periksa tagihan API terpisah sebelum menutup kasus.
 
+### Perubahan tanggal akses manual
+
+Di **Gereja → Detail → Paket & fitur**, periksa tanggal lama dan baru pada konfirmasi. Mengosongkan tanggal memberi akses tanpa batas waktu. Pilih **Batal** untuk mempertahankan tanggal lama. Jika aplikasi melaporkan konflik, buka kembali detail gereja dan periksa perubahan terbaru.
+
+Mengganti tanggal akhir trial dengan tanggal lain mengubah tampilan menjadi akses manual. Riwayat trial tetap tersimpan. Mengembalikan tanggal semula saat trial masih berlaku akan menampilkan kembali status trial tanpa memberikan trial kedua. Periksa riwayat aktivitas untuk melihat perubahan tanggal. Untuk langganan berulang, kelola akses dari **Tagihan**.
+
 ### Pesan sebelum akhir trial
 
 Masa uji coba [nama gereja] berakhir pada [tanggal WIB]. Akses tidak diperpanjang otomatis. Untuk membahas kelanjutan layanan, hubungi [kontak dukungan]. Anda dapat melihat rincian paket di Admin Sistem → Paket & Tagihan.

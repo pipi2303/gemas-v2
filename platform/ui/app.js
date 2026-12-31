@@ -581,6 +581,12 @@ async function openDetail(tenant,view='profile') {
         if(host&&!validHostname(host))throw Error('Nama host tidak valid atau sudah dicadangkan untuk alamat utama.')
         if(host!==(tenant.custom_domain||''))body.custom_domain=host||null
       }
+      body.expectedUntil=tenant.until
+      if(body.until!==tenant.until){
+        const end=value=>value?'hingga '+dateID(value)+' WIB':'tanpa batas waktu'
+        const note=tenant.trial?' Status uji coba akan berakhir. Riwayat uji coba tetap tersimpan.':''
+        if(!confirm('Ubah akses '+name+' dari '+end(tenant.until)+' menjadi '+end(body.until)+'?'+note))return
+      }
       await api('tenants/'+slug+'/plan',body)
       detail.close()
       await refresh()

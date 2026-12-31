@@ -66,6 +66,27 @@ try {
     await start(0,409)
     assert.equal((await portal()).invoices.length,0)
     console.log('Unpriced trial cannot be billed')
+    const tenant=async()=> (await owner('tenants')).rows.find(r=>r.slug===slug)
+    const initial=await tenant()
+    const change=(expectedUntil,until,status=204)=>owner(base+'plan',{
+      plan:initial.plan,allow_links:initial.allow_links,overrides:initial.overrides,expectedUntil,until
+    },status)
+    const later=new Date(Date.parse(trial.until)+86400000).toISOString().slice(0,10)
+    let previous=trial.until
+    for(const until of [later,null,trial.until]){
+      await change(previous,until)
+      await change(previous,previous,409)
+      const admin=await tenant()
+      const church=await portal()
+      assert.equal(admin.until,until)
+      assert.equal(church.until,until)
+      assert.equal(admin.trial,until===trial.until)
+      assert.equal(church.trial,admin.trial)
+      assert.equal(church.trialEnd,trial.until)
+      assert.equal(church.invoices.length,0)
+      previous=until
+    }
+    console.log('Manual access OK: extension, unlimited, restored trial, stale edits rejected')
   }else{
     assert.equal(days,3)
     assert.equal(trial.plan.price,99000)

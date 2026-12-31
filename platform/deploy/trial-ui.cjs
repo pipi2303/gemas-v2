@@ -48,5 +48,26 @@ module.exports=async function checkTrial(session,slug,priced,owner){
     await field.waitFor()
     assert.equal(await field.inputValue(),'')
     console.log('Super Admin catalog OK: existing and new plan price fields')
+    if(!priced){
+      await admin.locator('#dismiss').click()
+      await admin.locator('#homeTab').click()
+      await admin.locator('#search').fill(slug)
+      await admin.locator('#rows .row').filter({hasText:slug}).getByText('Detail',{exact:true}).click()
+      await admin.locator('#tenantTabs [data-view=settings]').click()
+      const end=admin.locator('#settings input[name=until]')
+      assert(await end.inputValue())
+      await end.fill('')
+      let warning='',writes=0
+      admin.on('request',r=>{if(r.url().endsWith('/tenants/'+slug+'/plan'))writes++})
+      admin.once('dialog',async dialog=>{
+        warning=dialog.message()
+        await dialog.dismiss()
+      })
+      await admin.locator('#save').click()
+      await admin.locator('#save:enabled').waitFor()
+      assert.match(warning,/Gereja QA.*tanpa batas waktu.*uji coba/)
+      assert.equal(writes,0)
+      console.log('Manual access confirmation cancelled without saving')
+    }
   }finally{await browser.close()}
 }

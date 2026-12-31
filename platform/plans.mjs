@@ -21,13 +21,14 @@ export const definition=z.object({
 }).strict()
 export const expiry=z.string().date().refine(v=>v>='2000-01-01').nullable().optional()
 export const settings=z.object({
-  overrides:flags.optional(),plan:planId,allow_links:z.boolean(),until:expiry,
+  overrides:flags.optional(),plan:planId,allow_links:z.boolean(),until:expiry,expectedUntil:expiry,
   custom_domain:z.string().trim().toLowerCase().refine(validHostname).nullable().optional(),
   brand_color:z.string().refine(darkColor).nullable().optional(),
   welcome:z.string().trim().max(80).optional(),
   short_name:z.string().trim().max(24).optional(),
   logo:z.string().max(90000).regex(/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/).refine(validLogo).nullable().optional()
 }).strict()
+export const activeTrial="coalesce(until=trial_end AND trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date,false)"
 export const expired="COALESCE(greatest(until,grace_until) < (now() AT TIME ZONE 'Asia/Jakarta')::date,false)"
 export const migration=`
   BEGIN;
