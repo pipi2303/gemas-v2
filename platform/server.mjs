@@ -2,7 +2,7 @@ import {lookupTenant} from './registry-read.mjs'
 import {single,publicHost,tenantBase} from './deploy/runtime.mjs'
 import {trustSchema} from './trust.mjs'
 import {socSchema,guard as guardLogin} from './soc.mjs'
-import {emailSchema} from './email-mfa.mjs'
+import {emailSchema,emailService} from './email-mfa.mjs'
 import {ssoSchema,cleanupSSO,ssoRequest,redeemSSO,manageSSO,ssoCenter} from './sso.mjs'
 import {oauthSchema,oauthRoutes,clients,ownerOAuth} from './oauth.mjs'
 import {catalog as marketCatalog,publish as publishApp} from './marketplace.mjs'
@@ -68,7 +68,7 @@ await pool.query(ssoSchema)
 await pool.query(emailSchema)
 await pool.query(socSchema)
 await pool.query(trustSchema)
-setInterval(()=>pool.query('DELETE FROM email_challenges WHERE expires<now()').catch(e=>console.error('OTP cleanup',e.code)),600000).unref()
+setInterval(()=>pool.query("DELETE FROM email_challenges WHERE sent<now()-interval '15 minutes'; DELETE FROM login_recovery WHERE failures[1]<now()-interval '1 day'").catch(e=>console.error('OTP cleanup',e.code)),600000).unref()
 cleanupSSO(pool)
 await pool.query(governanceSchema)
 const cleanupPrivacy=()=>redact(pool).catch(e=>console.error('Retensi privasi',e.code))
@@ -266,7 +266,7 @@ app.post('/api/public/activate',publicLimit,async(req,res)=>{
     res.json({url:tenantBase(slug)+'/'} )
   }finally{busy.delete(slug)}
 })
-partnerRoutes(app,pool)
+partnerRoutes(app,pool,emailService(pool,mfaKey))
 app.use('/api/v1',rateLimit({windowMs:60000,limit:1200}))
 publicRoutes(app,pool)
 oauthRoutes(app,pool,transaction)

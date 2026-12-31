@@ -82,6 +82,9 @@ function signedIn(ok) {
     $('againEmail').hidden=true
     $('emailNotice').textContent=''
     $('login').elements.password.value=''
+    $('loginRecovery').hidden=true
+    $('loginHistory').replaceChildren()
+    $('loginHolds').replaceChildren()
     $('readyPanel').hidden=true
     $('readySummary').textContent=''
     $('readyChecks').replaceChildren()
@@ -210,8 +213,38 @@ async function refresh() {
   render()
 }
 $('search').oninput=render
+let loginTimer
+function clearLoginClock(){
+  clearInterval(loginTimer)
+  $('loginWait').hidden=true
+  $('againEmail').hidden=true
+}
+function loginClock(result){
+  clearLoginClock()
+  const started=Date.now()
+  const tick=()=>{
+    const elapsed=Math.floor((Date.now()-started)/1000)
+    const left=Math.max(0,(result.wait||0)-elapsed)
+    const retry=Math.max(0,(result.retry||0)-elapsed)
+    const clock=n=>String(n).padStart(2,'0')
+    $('loginWait').hidden=!result.wait
+    $('loginWait').textContent=left?'Akses dibatasi · '+clock(Math.floor(left/60))+':'+clock(left%60)+(result.mandatory?' · OTP wajib tetap berlaku.':' · Tunggu atau gunakan email terverifikasi.'):'Masa tunggu selesai. Masuk kembali.'
+    $('againEmail').hidden=!result.retry
+    $('againEmail').disabled=!!retry
+    $('againEmail').textContent=retry?'Kirim ulang dalam '+retry+' detik':'Kirim ulang kode'
+    if(result.wait&&!left&&!result.mandatory){
+      $('login').elements.challenge.value=$('login').elements.code.value=''
+      $('loginCode').hidden=$('againEmail').hidden=true
+      $('emailNotice').textContent=''
+    }
+    if(!left&&!retry)clearInterval(loginTimer)
+  }
+  loginTimer=setInterval(tick,1000)
+  tick()
+}
 $('login').elements.password.oninput=$('login').elements.username.oninput=()=>{
-  $('loginCode').hidden=$('againEmail').hidden=true
+  clearLoginClock()
+  $('loginCode').hidden=true
   $('login').elements.code.value=$('login').elements.challenge.value=$('emailNotice').textContent=''
 }
 $('againEmail').onclick=()=>{
@@ -229,18 +262,16 @@ $('login').onsubmit=e=>{
       $('emailNotice').textContent='Masukkan kode autentikator lama atau kode pemulihan.'
       return
     }
-    if(result?.challenge){
-      $('loginCode').hidden=false
+    if(result?.challenge!==undefined){
+      $('loginCode').hidden=!result.challenge
       $('login').elements.challenge.value=result.challenge
       $('login').elements.code.value=''
-      $('login').elements.code.focus()
-      $('emailNotice').textContent='Kode dikirim ke '+result.masked+'. Berlaku 5 menit. Maksimal 5 percobaan.'
-      $('againEmail').hidden=false
-      $('againEmail').disabled=true
-      setTimeout(()=>{if($('login').elements.challenge.value===result.challenge)$('againEmail').disabled=false},60000)
+      if(result.challenge)$('login').elements.code.focus()
+      $('emailNotice').textContent=result.notice||'Kode dikirim ke '+result.masked+'. Berlaku 5 menit. Maksimal 5 percobaan.'
+      loginClock(result)
       return
     }
-    $('againEmail').hidden=true
+    clearLoginClock()
     $('emailNotice').textContent=''
     $('login').reset()
     $('login').elements.password.type='password'

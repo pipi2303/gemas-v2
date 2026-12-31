@@ -1,3 +1,4 @@
+import {failedLogin,loginGate,enrollAddress,recoveryAddress} from './login-recovery.mjs'
 import {z} from 'zod'
 import bcrypt from 'bcryptjs'
 import rateLimit from 'express-rate-limit'
@@ -136,7 +137,11 @@ export async function managePartner(db,body,staff){
    session_hash=CASE WHEN $1='Aktif' THEN session_hash END WHERE id=$4`,[state,v.region??p.region,v.code??p.code,p.id])
  await audit(db,p.id,staff.user,v.action+' · '+state+' · '+(v.region??p.region)+(v.code?' · '+v.code+' · Rp'+v.reward+' + Rp'+v.bonus+' setelah '+v.tier:''))
 }
-export function partnerRoutes(app,pool){
+export function partnerRoutes(app,pool,mail){
+ const principal=p=>({scope:'Mitra',staff:String(p.id),username:'Mitra #'+p.id})
+ const proof={challenge:z.string().regex(/^[0-9a-f]{64}$/).optional(),code:z.string().regex(/^[0-9]{6}$/).optional()}
+ const loginLimit=rateLimit({windowMs:600000,limit:12,skipSuccessfulRequests:true,
+  keyGenerator:req=>JSON.stringify([req.ip,typeof req.body?.email==='string'?req.body.email.trim().toLowerCase().slice(0,160):''])})
  const cookie={secure:deployed,httpOnly:true,sameSite:'strict',path:'/api/partner'}
  const maxAge=2*60*60*1000
  const limit=rateLimit({windowMs:600000,limit:12})
@@ -144,11 +149,18 @@ export function partnerRoutes(app,pool){
    await applyPartner(pool,req.body)
    res.sendStatus(204)
  })
- app.post('/api/partner/login',limit,async(req,res)=>{
-   const parsed=credentials.safeParse(req.body)
+ app.post('/api/partner/login',loginLimit,async(req,res)=>{
+   const parsed=credentials.extend(proof).safeParse(req.body)
    if(!parsed.success)return res.sendStatus(401)
    const {rows:[p]}=await pool.query('SELECT id,hash FROM partners WHERE email=$1 AND state=\'Aktif\'',[parsed.data.email])
-   if(!p||!await bcrypt.compare(parsed.data.password,p.hash))return res.sendStatus(401)
+   if(!p)return res.sendStatus(401)
+   if(!await bcrypt.compare(parsed.data.password,p.hash)){
+     await failedLogin(pool,principal(p))
+     return res.sendStatus(401)
+   }
+   const gate=await loginGate(pool,mail,principal(p),{context:[digest(p.hash),req.ip,req.get('user-agent')||''],
+    challenge:parsed.data.challenge,code:parsed.data.code})
+   if(!gate.ok)return res.json(gate)
    const token=randomBytes(32).toString('hex')
    const result=await pool.query("UPDATE partners SET session_hash=$1,expires=now()+interval '2 hours' WHERE id=$2 AND state='Aktif'",[digest(token),p.id])
    if(!result.rowCount)return res.sendStatus(401)
@@ -165,7 +177,16 @@ export function partnerRoutes(app,pool){
    if(!account)return res.sendStatus(401)
    const [row]=await partnerReport(pool,account.id)
    if(row?.state!=='Aktif')return res.sendStatus(401)
-   res.json(row)
+   res.json({...row,verifiedRecovery:!!await recoveryAddress(pool,principal(account))})
+ })
+ app.post('/api/partner/verify-email',limit,async(req,res)=>{
+   const input=z.object({password,...proof}).strict().safeParse(req.body)
+   if(!input.success)return res.sendStatus(400)
+   const {rows:[account]}=await pool.query("SELECT id,email,hash FROM partners WHERE session_hash=$1 AND expires>now() AND state='Aktif'",[key(req)])
+   if(!account)return res.sendStatus(401)
+   if(!await bcrypt.compare(input.data.password,account.hash))return res.status(403).json({error:'Periksa kata sandi.'})
+   res.json(await enrollAddress(pool,mail,principal(account),{action:'enable',email:account.email,
+    context:[key(req)],challenge:input.data.challenge,code:input.data.code}))
  })
  app.post('/api/partner/withdraw',async(req,res)=>{
    const ok=await transaction(pool,async db=>{

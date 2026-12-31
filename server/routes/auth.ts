@@ -24,6 +24,9 @@ function cookieOptions() {
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  keyGenerator:req=>JSON.stringify([req.get('x-gemas-network')&&process.env.GEMAS_LAB_SOCKET?req.get('x-gemas-network'):req.ip,
+    req.path,typeof req.body?.username==='string'?req.body.username.trim().toLowerCase().slice(0,160):'']),
+  skipSuccessfulRequests:true,
   standardHeaders: true,
   legacyHeaders: false,
   validate: false,
@@ -54,7 +57,9 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
     const { valid, needsUpgrade } = await verifyPassword(password, user.password);
 
-    if (!valid) { res.status(401).json({ error: 'Username atau password salah' }); return; }
+    if (!valid) {
+      if(!await staffEmail(res,user,{action:'failed'}))return;
+      res.status(401).json({ error: 'Username atau password salah' }); return; }
 
     // Auto-upgrade plaintext ke bcrypt
     if (needsUpgrade) {
@@ -114,7 +119,7 @@ router.post('/admin-otp',loginLimiter,async(req:Request,res:Response)=>{
     const payload=verifyToken(token);
     if(payload.jti&&isBlacklisted(payload.jti))return res.sendStatus(401);
     const user=(await getAll<any>('users')).find(u=>u.id===payload.userId&&u.isActive!==false);
-    if(!user||user.role!=='Admin'||user.mustChangePassword)return res.sendStatus(403);
+    if(!user||user.mustChangePassword)return res.sendStatus(403);
     if(!checkStaffSession(req,res,payload,user))return;
     const {action,email,currentPassword,challenge,code}=input.data;
     if(action!=='status'&&(!currentPassword||!(await verifyPassword(currentPassword,user.password)).valid)){

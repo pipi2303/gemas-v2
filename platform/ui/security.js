@@ -100,6 +100,27 @@ export function setupSecurity({api,element,run,showPanel}){
       edit('disable','Lepas autentikator lama','Konfirmasi untuk beralih ke email.',data.recovered?['current']:['current','code']):
       data.gmailSetup?edit('setup','Aktifkan OTP Gmail','Tujuan '+data.ownerEmail+'. Gunakan Sandi Aplikasi Google khusus GEMAS, bukan kata sandi utama Gmail. Setelah OTP terverifikasi, sandi aplikasi disimpan terenkripsi di database lokal.',['current','gmail']):
       edit('setup',data.email?'Nonaktifkan MFA email':'Aktifkan MFA email','Konfirmasi kata sandi untuk menerima kode email. Di lab, gunakan domain .test melalui Mailpit.',data.email?['current']:['email','current'],data.ownerEmailForSetup?{email:data.ownerEmailForSetup}:{})
+    if(data.role!=='owner'&&!data.mfa){
+      $('mfaToggle').hidden=false
+      $('mfaStatus').textContent='Email pemulihan · '+(data.verifiedRecovery?'Terverifikasi':'Belum terdaftar')
+      $('mfaInfo').textContent='Untuk membuka akses lebih awal saat login dibatasi.'
+      $('mfaToggle').textContent=data.verifiedRecovery?'Lepas email':'Verifikasi email'
+      $('mfaToggle').onclick=()=>edit('setup','Email pemulihan','Konfirmasi dengan kata sandi dan kode email.',data.verifiedRecovery?['current']:['email','current'])
+    }
+    $('loginRecovery').hidden=!data.loginRecovery
+    $('loginHolds').replaceChildren()
+    $('loginHistory').replaceChildren()
+    if(data.loginRecovery){
+      const {active,recent}=data.loginRecovery
+      const when=t=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB'
+      if(!active.length)$('loginHolds').append(element('p','Tidak ada masa tunggu aktif.'))
+      for(const r of active)$('loginHolds').append(line(r.scope+' · '+r.username,'Hingga '+when(r.until_at),'Lepas masa tunggu',b=>run(b,async()=>{
+        if(!confirm('Identitas '+r.username+' di '+r.scope+' sudah diverifikasi? Lepas masa tunggu login? OTP wajib tetap berlaku.'))return
+        await api('trust',{action:'release-login',incident:r.incident})
+        await load()
+      })))
+      for(const r of recent)$('loginHistory').append(element('p',when(r.at)+' · '+r.slug+' · '+r.actor+' · '+r.action))
+    }
     $('accountPanel').hidden=data.role!=='owner'
     $('accountList').replaceChildren(...data.accounts.map(a=>line(a.username+' · '+roles[a.role],
       (a.enabled?'Aktif':'Nonaktif')+(a.mfa?' · 2FA aktif':' · Tanpa 2FA'),a.role==='owner'?'':'Ubah',
@@ -117,6 +138,6 @@ export function setupSecurity({api,element,run,showPanel}){
   }
   $('accountAdd').onclick=()=>edit('create','Tambah akun','Nama pengguna 3–32 karakter, diawali huruf kecil. Kata sandi minimal 8 karakter dan maksimal 72 byte.',['username','role','password','current'])
   $('changePass').onclick=()=>edit('password','Ganti kata sandi',`Gunakan 8 karakter atau lebih, maksimal 72 byte. Sesi lain akan berakhir.`,['current','password'])
-  $('securityTab').onclick=$('securityRefresh').onclick=e=>run(e.currentTarget,load)
+  $('reloadRecovery').onclick=$('securityTab').onclick=$('securityRefresh').onclick=e=>run(e.currentTarget,load)
   $('securityAudit').onclick=()=>{ $('auditQuery').value='Platform';$('auditOutcome').value='';$('auditTab').click() }
 }

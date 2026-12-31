@@ -17,12 +17,20 @@
 <label>Email<input name="email" type="email" maxlength="160" autocomplete="username" required></label>
 <label>Kata sandi<input name="password" type="password" minlength="8" maxlength="72" autocomplete="current-password" placeholder="Minimal 8 karakter" required></label>
 <label id="ptConsent" hidden><input name="consent" type="checkbox" required> Saya setuju data ini dipakai untuk verifikasi dan pengelolaan kemitraan.</label>
+<p id="ptWait" hidden></p>
+<label id="ptCode" hidden>Kode email<input inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required disabled></label>
+<button type="button" id="ptAgain" hidden>Kirim ulang</button>
 <button id="ptSubmit" class="primary">Masuk</button>
 <button type="button" id="ptToggle">Daftar mitra</button>
 </form></article></div>
 <section id="ptDashboard" hidden>
 <div class="bar"><h1 id="ptName"></h1><div><button id="ptReload">Perbarui</button> <button id="ptExit">Keluar</button></div></div>
 <p id="ptRegion"></p>
+<form id="ptVerify" hidden><h2>Verifikasi email pemulihan</h2>
+<p>Konfirmasi alamat pendaftaran agar Anda dapat membuka akses lebih awal saat login dibatasi.</p>
+<label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
+<label hidden>Kode email<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required disabled></label>
+<button type="submit">Kirim kode</button><button id="ptCancel" type="button">Batal</button></form>
 <article><div id="ptBody"></div>
 <form id="ptRequest"><h2>Ajukan pencairan</h2><p>Pengajuan ditinjau pemilik platform. Transfer dana dilakukan di luar GEMAS.</p>
 <div class="bar"><label>Jumlah (Rp)<input type="number" name="amount" min="1" step="1" required></label><button class="primary">Kirim pengajuan</button></div>

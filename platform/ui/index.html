@@ -63,7 +63,7 @@
 <label class="passSlot">Kata sandi<input type="password" name="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Tampilkan kata sandi" data-icon="Eye"></button></label>
 <label id="loginCode" hidden>Kode verifikasi<input name="code" autocomplete="one-time-code" placeholder="Kode OTP email"></label>
-<input type="hidden" name="challenge"><p role="status" id="emailNotice"></p>
+<input type="hidden" name="challenge"><p id="loginWait" hidden></p><p role="status" id="emailNotice"></p>
 <button type="button" id="againEmail" hidden>Kirim ulang setelah 60 detik</button>
 <button class="primary">Masuk</button>
 <div class="loginLinks">
@@ -334,7 +334,7 @@
 <details class="ledger"><summary>Cara kerja deteksi dan pembatasan</summary>
 <p>Skor tertinggi per insiden memakai 10 poin per penolakan selama 10 menit (maksimal 90), tambahan 10 untuk lima penolakan dalam satu menit dan 10 untuk tiga penolakan OTP. Skor dibatasi 100. Login berhasil setelah lima penolakan mendapat skor 100 untuk diperiksa Owner.</p>
 <p>Pada skor 80, respons pertama dicatat satu kali per insiden. Dalam mode otomatis, IP publik pada tenant diblokir selama 15 menit. Login berhasil memicu tinjauan dan tidak memicu blokir baru. IP yang berhasil masuk Super Admin dalam dua jam terakhir dilindungi dari blokir otomatis.</p>
-<p>Lima kode salah membatalkan tantangan OTP. Pengguna biasa tidak menerima OTP login.</p>
+<p>Lima kode salah membatalkan tantangan OTP. OTP pemulihan hanya dikirim setelah kata sandi benar ke email yang sudah diverifikasi.</p>
 <p>Lima penolakan dalam 10 menit dari IP dan lingkup yang sama membuka satu insiden. Permintaan OTP dan pembatasan laju dihitung terpisah. Insiden tetap terbuka sampai ditutup Owner.</p>
 <p>Blokir hanya berlaku untuk login baru pada lingkup terkait. Periksa kemungkinan IP bersama sebelum memblokir. Alamat internal, loopback dan IP Anda dilindungi. Sesi yang masih aktif tidak berakhir saat IP diblokir.</p>
 <p>Email hanya dikirim untuk insiden baru saat fitur aktif. Maksimal satu pengiriman per menit, hingga tiga percobaan. Riwayat login disimpan 30 hari dan insiden selesai 90 hari.</p></details>
@@ -346,6 +346,11 @@
 <article class="ledger">
 <div class="bar"><h2>Perlindungan akun</h2><button id="changePass">Ganti kata sandi</button></div>
 <div class="bar secLine"><div><b id="mfaStatus"></b><p id="mfaInfo"></p></div><button id="mfaToggle"></button></div>
+</article>
+<article class="ledger" id="loginRecovery" hidden>
+<div class="bar"><h2>Pemulihan akses akun</h2><button id="reloadRecovery">Perbarui</button></div>
+<p>Setelah lima kegagalan kata sandi dalam 15 menit, pengguna dapat menunggu 15 menit sejak kegagalan terakhir atau memakai kode email. OTP wajib tetap berlaku. Verifikasi identitas sebelum melepas masa tunggu.</p>
+<div id="loginHolds"></div><details><summary>Riwayat pemulihan terbaru</summary><div id="loginHistory"></div></details>
 </article>
 <article class="ledger" id="readyPanel" hidden>
 <div class="bar"><h2>Kesiapan produksi SaaS</h2><button id="readyRefresh">Periksa ulang</button></div>

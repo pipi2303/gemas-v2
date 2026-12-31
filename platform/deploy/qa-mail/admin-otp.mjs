@@ -46,3 +46,50 @@ assert.ok((await request('demo-beta','auth/login','',{username:'admin',password:
 await change('disable')
 assert.ok((await login()).cookie)
 console.log('Admin OTP verified including revocation, wrong code, replay and independent Beta login')
+
+// The same source can still log into Beta during an Alpha account restriction.
+for(let i=0;i<5;i++)await login({password:'synthetic-wrong'},401)
+const held=await login()
+assert(!held.cookie&&held.data.wait>850&&!held.data.challenge)
+assert.ok((await request('demo-beta','auth/login','',{username:'admin',password:passwordFor('demo-beta')})).cookie)
+const owner=(await request('','login','',{username:'owner',password:fs.readFileSync(dir+'/owner','utf8').trim()},204)).cookie
+const security=async()=> (await request('','security',owner)).data
+const active=(await security()).loginRecovery.active
+assert.equal(active.length,1)
+assert.equal(active[0].scope,slug)
+const release={action:'release-login',incident:active[0].incident}
+await request('','trust',owner,release,403)
+await request('','security',owner,{action:'setup',email:'owner@example.test',current:fs.readFileSync(dir+'/owner','utf8').trim()})
+await request('','security',owner,{action:'enable',code:await otp()},204)
+const step=await request('','trust',owner,release,428)
+await request('','trust',owner,release,200,'POST',{challenge:step.data.challenge,code:await otp()})
+assert.equal((await security()).loginRecovery.active.length,0)
+assert((await login()).cookie)
+console.log('Alpha held without verified email, Beta unaffected, owner OTP release OK')
+
+const partner={email:'mitra@example.test',password:currentPassword}
+await request('','partner/apply','',{...partner,name:'Mitra QA',kind:'Mitra',region:'Jakarta',consent:true},204)
+const [record]=(await request('','partners',owner)).data
+await request('','partners',owner,{action:'approve',id:record.id,revision:1,existing:false,code:'qa-ref',reward:0,tier:1,bonus:0,region:'Jakarta'},204)
+const session=(await request('','partner/login','',partner,204)).cookie
+const verify=body=>request('','partner/verify-email',session,{password:currentPassword,...body})
+const enrollment=(await verify({})).data
+assert((await verify({challenge:enrollment.challenge,code:await otp()})).data.changed)
+await request('','partner/logout',session,{},204)
+async function recover(path,credentials){
+ for(let i=0;i<5;i++)await request('',path,'',{...credentials,password:'synthetic-wrong'},401)
+ const gate=await request('',path,'',credentials)
+ assert(!gate.cookie&&gate.data.wait>850&&gate.data.challenge)
+ assert((await request('',path,'',{...credentials,challenge:gate.data.challenge,code:await otp()},204)).cookie)
+}
+await recover('partner/login',partner)
+const viewer={username:'reviewer',password:currentPassword}
+const createViewer={action:'create',...viewer,role:'viewer',current:fs.readFileSync(dir+'/owner','utf8').trim()}
+const authStep=await request('','security',owner,createViewer,428)
+await request('','security',owner,createViewer,204,'POST',{challenge:authStep.data.challenge,code:await otp()})
+const viewerSession=(await request('','login','',viewer,204)).cookie
+await request('','security',viewerSession,{action:'setup',email:'viewer@example.test',current:currentPassword})
+await request('','security',viewerSession,{action:'enable',code:await otp()},204)
+await request('','logout',viewerSession,{},204)
+await recover('login',viewer)
+console.log('Partner and viewer email recovery OK')

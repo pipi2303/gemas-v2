@@ -1,3 +1,4 @@
+import {testLoginRecovery} from './login-recovery.fixture.mjs'
 import {testOwnerAccess} from './owner-access.fixture.mjs'
 import {exhaustedOTP} from './threats.mjs'
 import {testPam} from './pam.fixture.mjs'
@@ -542,12 +543,16 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
       await db.query("UPDATE tenants SET status='active',until=current_date+30")
       await testSOC(db)
       await testSSO(db)
+      await db.query("ALTER TABLE events ADD COLUMN IF NOT EXISTS outcome text DEFAULT 'success',ADD COLUMN IF NOT EXISTS at timestamptz DEFAULT now(),ADD COLUMN IF NOT EXISTS id bigserial")
       await db.query(emailSchema.replaceAll('CREATE TABLE','CREATE TEMP TABLE'))
       await db.query('SAVEPOINT owner_fixture')
       await testOwnerAccess(db)
       await db.query('ROLLBACK TO owner_fixture')
       await testTrust(db)
       await testPam(db)
+      await db.query("SAVEPOINT recovery_fixture")
+      await testLoginRecovery(db)
+      await db.query("ROLLBACK TO recovery_fixture")
       let codeSent=''
       const otp=emailService(db,'fixture',async(_,code)=>{codeSent=code})
       // Even an existing owner enrollment cannot trigger tenant email OTP.

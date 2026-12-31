@@ -1,6 +1,6 @@
 import { tenantFetch, storagePrefix, tenantPath } from '../../lib/tenantPath';
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, type LoginPrompt } from '../context/AppContext';
 import { useAppConfig } from '../../lib/appConfig';
 import { Eye, EyeOff, Lock, User, ShieldCheck, Sparkles } from 'lucide-react';
 
@@ -11,7 +11,22 @@ export function LoginPage() {
   const { church,plan } = useAppConfig();
   const brand = church.brandName || 'GEMAS';
   const [username, setUsername] = useState('');
-  const [pending,setPending] = useState<{challenge:string;masked:string}>();
+  const [pending,setPending] = useState<LoginPrompt>();
+  const [elapsed,setElapsed]=useState(0);
+  const remaining=Math.max(0,(pending?.wait||0)-elapsed);
+  const retry=Math.max(0,(pending?.retry||0)-elapsed);
+  const expired=!!pending?.wait&&!remaining&&!pending.mandatory;
+  const clock=(seconds:number)=>[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+  React.useEffect(()=>{
+    if(!pending)return;
+    const start=Date.now();
+    const timer=setInterval(()=>{
+      const age=Math.floor((Date.now()-start)/1000);
+      setElapsed(age);
+      if(age>=Math.max(pending.retry||0,pending.wait||0))clearInterval(timer);
+    },1000);
+    return ()=>clearInterval(timer);
+  },[pending]);
   const [code,setCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -36,8 +51,8 @@ export function LoginPage() {
     }else setError(/^#sso=pending-[a-f0-9]{12}$/.test(state)?'Kode pencocokan '+state.slice(-12)+'. Berikan hanya kepada Owner melalui jalur tepercaya. Masuk kembali setelah disetujui.':'SSO gagal atau kedaluwarsa. Silakan ulangi.');
   },[plan,login]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError('');
     if (!username.trim() || !password) {
       setError('Username dan password wajib diisi.');
@@ -45,9 +60,9 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      const next=await login(username.trim(),password,false,pending?{challenge:pending.challenge,code}:undefined);
+      const next=await login(username.trim(),password,false,e&&pending?.challenge&&!expired?{challenge:pending.challenge,code}:undefined);
       setCode('');
-      if(next){setPending(next);return;}
+      if(next){setElapsed(0);setPending(next);return;}
       setPending(undefined);
       setPassword('');
     } catch (err: any) {
@@ -338,10 +353,13 @@ export function LoginPage() {
               )}
 
                {pending && <div className="space-y-2 text-sm">
-                <label>Kode email untuk {pending.masked}
+                {!!pending.wait && <p className="font-semibold">{remaining?'Akses dibatasi · '+clock(remaining):'Masa tunggu selesai.'} {pending.mandatory?'OTP wajib tetap berlaku.':remaining?'Tunggu atau gunakan email terverifikasi.':'Masuk kembali dengan kata sandi.'}</p>}
+                {pending.notice&&!expired&&<p role="status">{pending.notice}</p>}
+                {pending.challenge&&!expired&&<label>Kode email untuk {pending.masked} · berlaku 5 menit
                   <input autoFocus className="w-full border rounded-lg p-3" value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6}/>
-                </label>
-                <button type="button" disabled={loading} onClick={()=>{setPending(undefined);setCode('');setError('');}}>Kembali untuk meminta kode baru</button>
+                </label>}
+                {!!pending.retry&&!expired&&<button type="button" disabled={loading||retry>0} className="block underline" onClick={()=>void handleSubmit()}>{retry?'Kirim ulang dalam '+retry+' detik':'Kirim ulang kode'}</button>}
+                <button type="button" disabled={loading} onClick={()=>{setPending(undefined);setCode('');setError('');}}>Ganti akun</button>
               </div>}
               <div className="fade-up-3 pt-1">
                 <button
@@ -362,7 +380,7 @@ export function LoginPage() {
                   ) : (
                     <>
                       <Lock className="w-4 h-4" />
-                      {pending?'Verifikasi kode':'Masuk ke '+brand}
+                      {pending?.challenge&&!expired?'Verifikasi kode':'Masuk ke '+brand}
                     </>
                   )}
                 </button>

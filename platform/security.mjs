@@ -1,3 +1,5 @@
+import {failedLogin,loginGate,finishLogin,recoveryReport,recoveryAddress,enrollAddress,event} from './login-recovery.mjs'
+const principal=username=>({scope:'Platform',staff:username,username})
 import {platformMfaSql} from './platform-mfa.mjs'
 import {pamSchema,pamAction,pamReport} from './pam.mjs'
 import {stepUp,changeTrust,trustReport} from './trust.mjs'
@@ -88,7 +90,8 @@ export async function installSecurity(app,pool,bootstrap,key){
     await record('Platform','Kata sandi dipulihkan, seluruh sesi dicabut','success','owner')
     res.sendStatus(204)
   })
-  app.post('/api/login',limiter(),async(req,res)=>{
+  app.post('/api/login',rateLimit({windowMs:600000,limit:12,skipSuccessfulRequests:true,
+    keyGenerator:req=>JSON.stringify([req.ip,typeof req.body?.username==='string'?req.body.username.toLowerCase().trim().slice(0,160):''])}),async(req,res)=>{
     const input=z.object({username:z.union([user,z.string().trim().toLowerCase().email().max(160)]).default('owner'),password:z.string().max(72),code:z.string().trim().max(32).default('')}).safeParse(req.body)
     const identifier=input.success?input.data.username:''
     const byEmail=identifier.includes('@')
@@ -99,13 +102,22 @@ export async function installSecurity(app,pool,bootstrap,key){
     }
     const hash=u?.hash||(await account('owner')).hash
     const match=await bcrypt.compare(input.success?input.data.password:'',hash)
-    if(!match||!loginAllowed(u,identifier)||Buffer.byteLength(input.data.password)>72)return deny()
+    if(!match||!loginAllowed(u,identifier)||Buffer.byteLength(input.data.password)>72){
+      if(!match&&loginAllowed(u,identifier))await failedLogin(pool,principal(u.username))
+      return deny()
+    }
+    const identity=principal(u.username)
+    if(!u.secret||u.role==='owner'&&u.otp_email){
+      const result=await loginGate(pool,u.owner_smtp?gmailService(u.owner_smtp):email,identity,{
+        requiredEmail:u.role==='owner'?u.otp_email:null,
+        context:[u.version,req.ip,req.get('user-agent')||'',identifier],
+        challenge:req.body.challenge,code:input.data.code
+      })
+      if(!result.ok&&req.body.challenge&&result.notice&&!result.wait)return fail(res,result.notice,409)
+      if(!result.ok)return res.json(result)
+    }
     let recovered=false
     if(u.role==='owner'&&u.otp_email){
-      const id='platform:'+u.username
-      const context=[u.version,req.ip,req.get('user-agent')||'',identifier]
-      if(!req.body.challenge)return res.json(await (u.owner_smtp?gmailService(u.owner_smtp):email).begin(id,u.otp_email,context))
-      if(!await email.verify(id,u.otp_email,context,req.body.challenge,input.data.code))return fail(res,'Kode email salah, sudah digunakan atau kedaluwarsa.',409)
       if(byEmail&&!u.email_login_at){
         const version=await confirmEmailLogin(pool,u)
         if(!version)return deny()
@@ -121,6 +133,7 @@ export async function installSecurity(app,pool,bootstrap,key){
         ? await pool.query('UPDATE platform_accounts SET last_step=$2 WHERE username=$1 AND version=$3 AND (last_step IS NULL OR last_step<$2)',[u.username,counter,u.version])
         : await pool.query('UPDATE platform_accounts SET recovery=NULL WHERE username=$1 AND recovery=$2 AND version=$3',[u.username,digest(code),u.version])
       if(!result.rowCount)return deny()
+      await finishLogin(pool,identity,true)
       recovered=counter===null
       if(recovered)await record('Platform','Kode pemulihan digunakan','success',u.username)
     }
@@ -165,6 +178,19 @@ export async function installSecurity(app,pool,bootstrap,key){
   })
   app.post('/api/trust',limiter(),async(req,res)=>{
     if(req.staff.role!=='owner')return res.sendStatus(403)
+    if(req.body?.action==='release-login'){
+      if(!req.stepVerified||!req.account.otp_email)return fail(res,'OTP pemilik wajib.',403)
+      const id=z.string().uuid().safeParse(req.body.incident)
+      if(!id.success)return fail(res,'Periksa pembatasan.')
+      const ok=await transaction(pool,async db=>{
+        const {rows:[row]}=await db.query('DELETE FROM login_recovery WHERE incident=$1 AND until_at>now() RETURNING scope,username',[id.data])
+        if(!row)return false
+        await event(db,{scope:row.scope,username:req.staff.user},'Masa tunggu dilepas untuk '+row.username)
+        return true
+      })
+      if(!ok)return fail(res,'Pembatasan telah berubah. Perbarui daftar.',409)
+      return res.json({ok})
+    }
     res.json(await transaction(pool,db=>changeTrust(db,req.body,req.staff.user)))
   })
   app.get('/api/soc',async(req,res)=>{
@@ -185,7 +211,7 @@ export async function installSecurity(app,pool,bootstrap,key){
     const s=req.staff,owner=s.role==='owner'
     const accounts=owner?(await pool.query(`SELECT username,role,enabled,${platformMfaSql} AS mfa FROM platform_accounts ORDER BY username`)).rows:[]
     const active=[...sessions.values()].filter(v=>owner||v.user===s.user).map(v=>({id:v.id,user:v.user,created:v.created,expires:deadline(v),agent:v.agent,current:v.id===s.id}))
-    res.json({emailOnly:owner&&!!req.account.email_login_at,ownerEmail:owner?(req.account.otp_email||ownerEmail):undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
+    res.json({loginRecovery:owner?await recoveryReport(pool):undefined,verifiedRecovery:!owner&&!!await recoveryAddress(pool,principal(s.user)),emailOnly:owner&&!!req.account.email_login_at,ownerEmail:owner?(req.account.otp_email||ownerEmail):undefined,gmailSetup:owner&&gmailOwner&&!req.account.otp_email&&!req.account.secret,ownerEmailForSetup:owner&&deployed&&!req.account.otp_email?ownerEmail:undefined,username:s.user,role:s.role,email:owner&&!!req.account.otp_email,mfa:!!(req.account.secret||(owner&&req.account.otp_email)),recovery:!!req.account.recovery,recovered:!!s.recovered,accounts,active})
   })
   app.post('/api/security',limiter(),async(req,res)=>{
     const s=req.staff,u=req.account
@@ -201,7 +227,7 @@ export async function installSecurity(app,pool,bootstrap,key){
     if(!parsed.success)return bad('Periksa isian, panjang kata sandi dan nama pengguna.')
     const v=parsed.data
     if(['create','edit'].includes(v.action)&&(s.role!=='owner'||v.username==='owner'))return bad('Hanya pemilik dapat mengatur akun tambahan.',403)
-    if(['setup','enable'].includes(v.action)&&s.role!=='owner')return bad('OTP email hanya untuk Super Admin.',403)
+
     if(u.email_login_at&&['setup','enable','disable'].includes(v.action))
       return bad('OTP wajib untuk login email Super Admin.',403)
     if(v.action==='revoke'){
@@ -216,6 +242,21 @@ export async function installSecurity(app,pool,bootstrap,key){
       if(typeof current!=='string'||Buffer.byteLength(current)>72||!await bcrypt.compare(current,u.hash))return bad('Kata sandi saat ini salah.',403)
     }
     if(sessions.get(cookieKey(req))!==s)return res.sendStatus(401)
+    if(s.role!=='owner'&&['setup','enable'].includes(v.action)){
+      if(u.secret)return bad('Autentikator wajib tetap berlaku.')
+      const a=principal(s.user)
+      if(v.action==='setup'){
+        const action=await recoveryAddress(pool,a)?'disable':'enable'
+        const context=[s.id,u.version]
+        const result=await enrollAddress(pool,email,a,{action,context,email:v.email})
+        s.addressPending={action,context,email:v.email,challenge:result.challenge}
+        return res.json({masked:result.masked})
+      }
+      if(!s.addressPending||s.addressPending.context[1]!==u.version)return bad('Mulai ulang verifikasi.')
+      await enrollAddress(pool,email,a,{...s.addressPending,code:v.code})
+      delete s.addressPending
+      return res.sendStatus(204)
+    }
     if(v.action==='create'){
       const result=await pool.query('INSERT INTO platform_accounts(username,role,hash) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[v.username,v.role,await bcrypt.hash(v.password,12)])
       if(!result.rowCount)return bad('Nama pengguna telah digunakan.',409)

@@ -1,3 +1,4 @@
+export type LoginPrompt={challenge:string;masked:string;wait?:number;mandatory?:boolean;retry?:number;notice?:string};
 import { tenantPath } from '../../lib/tenantPath';
 
 import { collectionEnabled, useAppConfig } from '../../lib/appConfig';
@@ -42,7 +43,7 @@ interface AppContextType {
   censusStatus: 'loading' | 'ready' | 'error';
   // Auth
   currentUser: User | null;
-  login: (username: string, password: string, sso?: boolean, proof?: {challenge:string;code:string}) => Promise<void | {challenge:string;masked:string}>;
+  login: (username: string, password: string, sso?: boolean, proof?: {challenge:string;code:string}) => Promise<void | LoginPrompt>;
   logout: () => Promise<void>;
   
   // Existing Data
@@ -949,9 +950,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // siapa pun yang tahu kredensial di atas (terlihat jelas di bundle JS)
   // bisa "login" sebagai Admin tanpa pernah tersentuh backend auth.
   // Dihapus total; login sekarang murni bergantung pada /api/auth/login.
-  const login = async (username: string, password: string, sso=false, proof?: {challenge:string;code:string}): Promise<void | {challenge:string;masked:string}> => {
+  const login = async (username: string, password: string, sso=false, proof?: {challenge:string;code:string}): Promise<void | LoginPrompt> => {
     try {
-      const result=await api.post<{user:User} | {challenge:string;masked:string}>(
+      const result=await api.post<{user:User} | LoginPrompt>(
         sso?'/api/auth/sso/finish':'/api/auth/login',
         sso?{}:{ username, password, ...proof }
       );
