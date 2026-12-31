@@ -111,7 +111,9 @@ export default function SelfService(){
     {data&&plan&&<>
       <div className="spGrid">
         <article className="spHero"><p>{data.trial?'Masa uji coba':data.recurring?'Langganan bulanan':'Akses manual'}</p>
-          <h2>{plan.title}</h2><b>{rupiah(plan.price)} / bulan</b>
+          <h2>{plan.title}</h2>{plan.price>0&&<b>{rupiah(plan.price)} / bulan</b>}
+          {data.trial&&!data.recurring&&<p>Akses berakhir tanpa perpanjangan otomatis. Hubungi {data.support?<a href={'mailto:'+data.support}>{data.support}</a>:'pengelola GEMAS'} untuk melanjutkan langganan.</p>}
+          {data.trial&&data.recurring&&<p>Perpanjangan sudah diaktifkan. Periksa tagihan di bawah. Tidak ada debit otomatis.</p>}
           {data.graceUntil&&<p>Masa tenggang sampai {date(data.graceUntil)}. Lunasi tagihan sebelum akses dibatasi.</p>}
           <p>{data.trial?'Trial hingga '+date(data.trialEnd):(data.graceUntil?'Periode berbayar hingga ':'Akses hingga ')+date(data.until)}</p>
           <details><summary>{plan.features.length} fitur tersedia</summary><p>{plan.features.join(' · ')}</p></details>

@@ -45,7 +45,7 @@ async function start(){
      token=null
      const link=document.createElement('a')
      link.href=tenant.url;link.textContent='Masuk ke gereja →'
-     status.replaceChildren('Trial aktif. Gunakan akun admin. ',link)
+     status.replaceChildren('Trial aktif selama '+data.days+' hari. Masuk sebagai admin dan ikuti petunjuk penggantian sandi. ',link)
    })
    return
  }

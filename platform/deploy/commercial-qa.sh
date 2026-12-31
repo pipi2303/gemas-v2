@@ -13,6 +13,7 @@ bash "$ops/setup.sh" "$project"
 trap 'dc -f "$ops/qa-mail/mail.yml" down -v' EXIT
 dc up --no-build --pull never -d --wait --wait-timeout 180
 node "$ops/commercial-qa.mjs" ".gemas-saas/$project"
+node "$ops/onboarding-qa.mjs" "$dir" --conversion
 mkdir "$dir/test-mail"
 cp "$dir/cert.pem" "$dir/key.pem" "$ops/qa-mail/smtp.mjs" "$dir/test-mail/"
 dc -f "$ops/qa-mail/mail.yml" up --no-build --pull never -d --no-deps --wait --wait-timeout 120 mailtest gateway

@@ -272,7 +272,7 @@ function setupWizard(){
   function pricing(){
     const p=plan()
     const unlimited=value=>value??'tanpa batas'
-    $('planCost').textContent=p.price?money(p.price)+' / bulan':'Gratis'
+    $('planCost').textContent=p.price?money(p.price)+' / bulan':''
     $('onQuota').textContent='Jemaat '+unlimited(p.members)+' · Pengurus '+unlimited(p.users)
     const access=resolve(p,changes)
     $('onCount').textContent=ids.filter(id=>access[id]).length+' dari '+ids.length+' fitur · '+Object.keys(changes).length+' pengecualian'
@@ -301,7 +301,7 @@ function setupWizard(){
     if(index===3){
       const rows=[
         ['Gereja',f.name.value],['Alamat',$('preview').textContent],
-        ['Paket',plan().title+' · '+$('planCost').textContent],
+        ['Paket',[plan().title,$('planCost').textContent].filter(Boolean).join(' · ')],
         ['Akses',$('onCount').textContent],
         ['Penagihan',monthly()?'Bulanan · '+f.days.value+' hari uji coba':'Manual · '+(f.until.value?'hingga '+dateID(f.until.value):'tanpa batas waktu')],
         ['Administrator',f.adminName.value+' (admin)']
@@ -310,7 +310,7 @@ function setupWizard(){
       $('onSummary').textContent=monthly()?$('onTerms').textContent
         :f.until.value?'Akses berakhir pada '+dateID(f.until.value)+'. Tidak ada invoice otomatis.'
         :plan().price?'Akses manual tanpa tanggal akhir dan tanpa invoice otomatis.'
-        :'Gereja ini mendapat akses gratis tanpa tanggal akhir. Kembali ke langkah paket untuk membatasi masa akses.'
+        :'Harga belum ditetapkan. Akses manual ini tidak memiliki tanggal akhir. Kembali ke langkah paket untuk membatasi masa akses.'
     }
     dialog.scrollTop=0
     $('stepTitle').focus()
@@ -398,7 +398,7 @@ function permissions() {
   $('domainForm').hidden=!allowed['custom-domain']
   if(secureStack)fields.custom_domain.disabled=true
   $('domainHelp').textContent=secureStack?'Gunakan alamat HTTPS bawaan. Domain tambahan belum diaktifkan pada stack ini.':allowed['custom-domain']?'Gunakan portal.nama.localhost atau domain dalam daftar izin lab. Alamat utama tetap berlaku.':'Aktifkan Domain khusus di paket atau pengecualian gereja.'
-  const info=[money(policy.price)+' / bulan']
+  const info=policy.price?[money(policy.price)+' / bulan']:[]
   for (const [key,label] of [['members','Jemaat'],['users','Pengurus']]) {
     info.push(label+' '+(usage?.[key]??'—')+' / '+(policy[key]??'tanpa batas'))
     if (policy[key] && usage?.[key]>=policy[key]) info.push('Kuota tercapai. Penambahan baru diblokir.')
@@ -419,9 +419,9 @@ for(const button of $('tenantTabs').children) button.onclick=()=>tenantView(butt
 function renderTenant(t,data){
   const plan=plans.find(p=>p.id===t.plan)
   const allowed=resolve(plan,t.overrides)
-  const state=!t.recurring?'Manual':t.trial?'Uji coba':t.expired?'Menunggu pembayaran':'Bulanan'
+  const state=t.expired?'Akses dibatasi':t.trial?'Uji coba':t.recurring?'Bulanan':'Manual'
   const end=t.until?'Hingga '+dateID(t.until):'Tanpa batas waktu'
-  const price=money(plan.price)+' / bulan'
+  const price=plan.price?money(plan.price)+' / bulan':''
   const due=data.invoices.find(b=>['open','late'].includes(b.state))
   const latest=data.snapshots[0]
   function tile(title,value,note){
@@ -462,7 +462,7 @@ function renderTenant(t,data){
   $('staffQuery').oninput=searchStaff
   searchStaff()
   $('subState').textContent=state+' · '+end
-  $('subPrice').textContent=plan.title+' · '+price
+  $('subPrice').textContent=[plan.title,price].filter(Boolean).join(' · ')
   $('tenantSub').textContent=t.recurring?'Hentikan perpanjangan':'Mulai langganan'
   $('tenantSub').hidden=!rights.billing
   $('tenantSub').disabled=!t.recurring && (!plan.price||t.status!=='active')
@@ -631,7 +631,7 @@ function catalog() {
     const button=element('button','Ubah paket')
     button.onclick=()=>editPlan(policy,count)
     card.append(element('h2',title),element('p',id+' · '+count+' gereja'),
-      element('h3',money(price)+' / bulan'),
+      ...(price?[element('h3',money(price)+' / bulan')]:[]),
       element('p',(members??'Tanpa batas')+' jemaat · '+(users??'Tanpa batas')+' pengurus'),
       element('p','API '+(policy.fair?.rpm??'tanpa batas paket')+' / menit · '+(policy.fair?.parallel??32)+' serentak'),
       element('p',Object.values(resolve(policy)).filter(Boolean).length+' dari '+ids.length+' fitur tersedia'),
@@ -650,8 +650,10 @@ function editPlan(policy,count=0) {
   $('archiveOption').hidden=!policy
   $('impact').textContent=count?'Perubahan berlaku untuk '+count+' gereja. Perubahan pool, kuota jemaat, pengurus atau fitur memulai ulang worker yang berjalan. Data lama tetap tersimpan.':''
   f.id.readOnly=!!policy
+  f.price.required=!!policy?.price
+  f.price.value=policy?.price||''
   if (policy) {
-    for(const key of ['title','id','price','members','users']) f[key].value=policy[key]??''
+    for(const key of ['title','id','members','users']) f[key].value=policy[key]??''
     for(const key of ['links','branding','archived']) f[key].checked=policy[key]
   }
   let features={...policy?.features}
@@ -705,7 +707,7 @@ async function loadBilling() {
   const metrics=[
     ['Masuk bulan ini',money(data.months.at(-1).revenue)],
     ['Belum dibayar',money(pending.reduce((sum,b)=>sum+b.amount,0))],
-    ['Langganan aktif',active.length],['Dalam uji coba',active.filter(t=>t.trial).length]
+    ['Langganan aktif',active.length],['Dalam uji coba',tenants.filter(t=>t.status==='active'&&!t.expired&&t.trial).length]
   ]
   $('metrics').replaceChildren(...metrics.map(([label,value])=>{
     const card=element('article','')
@@ -808,12 +810,12 @@ function renderSubscriptions() {
     const plan=plans.find(p=>p.id===t.plan)
     const row=element('div','','row')
     const title=element('div','')
-    title.append(element('b',t.name),element('p',plan.title+' · '+money(plan.price)+'/bulan · '+(t.until?'Akses hingga '+dateID(t.until):'Tanpa batas waktu')))
+    title.append(element('b',t.name),element('p',plan.title+(plan.price?' · '+money(plan.price)+'/bulan':'')+' · '+(t.until?'Akses hingga '+dateID(t.until):'Tanpa batas waktu')))
     const button=element('button',t.recurring?'Hentikan perpanjangan':'Mulai langganan')
     button.hidden=!rights.billing
     button.disabled=!plan.price && !t.recurring
     button.onclick=()=>subscribe(t,plan)
-    const state=!t.recurring?'Manual':t.status!=='active'?'Nonaktif':t.expired?'Akses dibatasi':t.grace?'Tenggang hingga '+dateID(t.grace_until):t.trial?'Uji coba hingga '+dateID(t.trial_end):'Berlangganan'
+    const state=t.status!=='active'?'Nonaktif':t.expired?'Akses dibatasi':t.grace?'Tenggang hingga '+dateID(t.grace_until):t.trial?'Uji coba hingga '+dateID(t.trial_end):t.recurring?'Berlangganan':'Manual'
     row.append(title,element('span',state),button)
     list.append(row)
   }
@@ -864,7 +866,7 @@ function subscribe(t,plan) {
   days.value=days.disabled?0:policy.trialDays
   const note=element('p','')
   days.oninput=()=>{
-    note.textContent=existing?'Akses tetap berlaku hingga '+dateID(t.until)+'.':
+    note.textContent=t.trial?'Sisa uji coba tetap berlaku hingga '+dateID(t.trial_end)+'. Pastikan pengurus sudah menyetujui harga dan perpanjangan.':existing?'Akses tetap berlaku hingga '+dateID(t.until)+'.':
       Number(days.value)?'Hari ini dihitung sebagai hari pertama. Akses tanpa batas waktu akan diganti dengan masa uji coba.':
       'Tanpa uji coba, akses diblokir segera hingga pembayaran dicatat.'
   }
@@ -1016,7 +1018,7 @@ async function overview() {
     ['Belum dibayar',money(sum(unpaid,'amount'))]
   ]
   $('stamp').textContent='Diperbarui '+stamp(Date.now())
-  const details=[tenants.length+' gereja terdaftar',active.filter(t=>t.trial&&t.recurring).length+' dalam uji coba','Pembayaran tercatat',unpaid.length+' invoice terbuka']
+  const details=[tenants.length+' gereja terdaftar',active.filter(t=>t.trial).length+' dalam uji coba','Pembayaran tercatat',unpaid.length+' invoice terbuka']
   $('overviewStats').replaceChildren(...counts.map(([key,val],i)=>{
     const item=element('article','')
     const badge=element('div','','badge')

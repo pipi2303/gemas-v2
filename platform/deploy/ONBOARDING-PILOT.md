@@ -27,3 +27,19 @@ Gunakan panduan ini untuk pilot terbatas. Biarkan harga publik kosong. Jangan me
 ## Pesan untuk admin gereja
 
 Selamat datang di GEMAS. Undangan untuk [nama gereja] berlaku sampai [tanggal dan jam WIB]. Buka [tautan privat] sekali untuk membuat akun admin. Simpan alamat gereja setelah aktivasi. Kami tidak akan meminta kata sandi atau kode OTP. Sesi pendampingan dijadwalkan [tanggal dan jam WIB]. Hubungi [kontak dukungan] bila tautan kedaluwarsa.
+
+## Dari trial ke langganan
+
+Selama harga belum ditetapkan, biarkan trial berakhir sesuai tanggal yang ditampilkan. Jangan menjanjikan perpanjangan atau menyebut nilai nol sebagai tarif permanen.
+
+1. Buka **Admin Sistem → Paket & Tagihan** bersama admin gereja. Cocokkan nama gereja, paket, kuota dan tanggal akhir uji coba. Trial undangan tidak memperpanjang akses secara otomatis.
+2. Sebelum mengaktifkan langganan, catat persetujuan tertulis pengurus atas paket, tarif, tanggal mulai dan cara pembayaran. Simpan referensinya di CRM. Pastikan pemilik telah mengesahkan tarif dan bagian keuangan siap mencocokkan pembayaran. Jangan memakai simulasi untuk melunasi transaksi nyata.
+3. Di Super Admin, pilih gereja yang sesuai dan **Mulai langganan**. Jangan memberikan masa trial kedua. Periksa bahwa sisa waktu trial tetap utuh. Jika tombol tidak aktif, periksa harga dan status gereja.
+4. Invoice diterbitkan mengikuti jadwal platform. Jangan menerbitkan tagihan pengganti hanya karena tanggal penerbitan belum tiba. Saat invoice tersedia, cocokkan ID, paket, nominal, jatuh tempo dan penerima dengan persetujuan.
+5. Bila pembayaran gagal, cek status transaksi sebelumnya. Gunakan invoice yang sama untuk percobaan berikutnya. Bila transaksi masih menunggu, selesaikan pencocokan sebelum mencoba lagi, membatalkan, atau mengganti mode pembayaran.
+6. Setelah pelunasan yang sah, pastikan hanya satu pembayaran tercatat. Untuk pembayaran saat trial, periode berbayar mulai sehari setelah trial berakhir. Cocokkan tanggal akses terbaru di kedua portal.
+7. Jika pengurus berhenti, pilih **Hentikan perpanjangan** setelah memeriksa transaksi yang masih berjalan. Pastikan masa akses yang sudah dibayar tidak berkurang. Periksa tagihan API terpisah sebelum menutup kasus.
+
+### Pesan sebelum akhir trial
+
+Masa uji coba [nama gereja] berakhir pada [tanggal WIB]. Akses tidak diperpanjang otomatis. Untuk membahas kelanjutan layanan, hubungi [kontak dukungan]. Anda dapat melihat rincian paket di Admin Sistem → Paket & Tagihan.

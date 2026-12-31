@@ -511,7 +511,7 @@ app.get('/api/billing',async (_req,res)=>{
 })
 app.get('/api/tenants',async (req,res)=>{
   const rows = (await pool.query(`SELECT slug,name,status,plan,overrides,allow_links,created_at,until::text,short_name,brand_color,welcome,custom_domain,
-    recurring,grace_until::text,until<(now() AT TIME ZONE 'Asia/Jakarta')::date AND grace_until>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS grace,trial_end::text,trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS trial,
+    recurring,grace_until::text,until<(now() AT TIME ZONE 'Asia/Jakarta')::date AND grace_until>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS grace,trial_end::text,coalesce(until=trial_end AND trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date,false) AS trial,
     logo IS NOT NULL AS has_logo,${expired} AS expired FROM tenants ORDER BY created_at DESC`)).rows
   const events = (await pool.query('SELECT slug,action,at FROM events ORDER BY id DESC LIMIT 12')).rows
   const plans=(await pool.query('SELECT * FROM plans ORDER BY archived,price,title')).rows

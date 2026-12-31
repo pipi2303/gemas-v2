@@ -60,7 +60,7 @@ export async function approval(db,row,id){
 }
 
 async function handle(pool,slug,msg,usage){
-  const t=(await pool.query(`SELECT id,plan,overrides,name,recurring,grace_until::text,until::text,trial_end::text,trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date AS trial
+  const t=(await pool.query(`SELECT id,plan,overrides,name,recurring,grace_until::text,until::text,trial_end::text,coalesce(until=trial_end AND trial_end>=(now() AT TIME ZONE 'Asia/Jakarta')::date,false) AS trial
     FROM tenants WHERE slug=$1 AND status='active' AND NOT (${expired})`,[slug])).rows[0]
   if(!t)conflict('Akses gereja tidak aktif.')
   if(msg.method==='POST'&&typeof msg.body?.action==='string'&&msg.body.action.startsWith('oauth-')){
@@ -90,7 +90,7 @@ async function handle(pool,slug,msg,usage){
       FROM upgrade_requests WHERE slug=$1 ORDER BY id DESC LIMIT 30`,[slug])).rows
     const invoices=await listInvoices(pool,slug)
     const {support}=(await readConfig(pool)).settings
-    return {...await inbox(pool,slug),gateway:gateway.provider,name:t.name,recurring:t.recurring,until:t.until,graceUntil:t.grace_until,trial:t.recurring&&t.trial,trialEnd:t.trial_end,
+    return {...await inbox(pool,slug),gateway:gateway.provider,name:t.name,recurring:t.recurring,until:t.until,graceUntil:t.grace_until,trial:t.trial,trialEnd:t.trial_end,
       meter:(await report(pool,slug))[0],apiUsage:trafficMeter.read(slug).rpm,plan:offer(current,t.overrides),options,history,invoices,usage:await usage(t.id,true),support}
   }
   const parsed=submission.safeParse(msg.body)
