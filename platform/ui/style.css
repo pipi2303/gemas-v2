@@ -321,6 +321,18 @@ summary{cursor:pointer;font-weight:600}
 #marketing .bookScroll tr:last-child{font-weight:inherit;background:inherit}
 #marketing .bookScroll td,#marketing .bookScroll th{text-align:left}
 #marketing .bookScroll button{padding:6px 10px;margin-right:6px}
+@media(max-width:760px){
+ #marketing .bookScroll{max-height:none;overflow:visible}
+ #marketing .bookScroll :is(table,tbody,tr){display:block;white-space:normal}
+ #marketing .bookScroll tr:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #marketing .bookScroll tr+tr{border:1px solid #dce6e7;border-radius:12px;margin-top:12px}
+ #marketing .bookScroll td{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 12px;overflow-wrap:anywhere}
+ #marketing .bookScroll td::before{content:attr(data-label);color:#45616b;font-size:12px;font-weight:600;flex:0 0 38%}
+ #marketing .bookScroll td:first-child{background:#eff5f6;border-radius:12px 12px 0 0;font-weight:700}
+ #marketing .bookScroll td:last-child{border-bottom:0}
+ #marketing .bookScroll td:has(button)::before{flex-basis:100%}
+ #marketing .bookScroll button{max-width:100%;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere}
+}
 #grInfo{margin-top:16px}
 #grDialog,#grLink{width:min(94vw,490px);max-height:90vh;overflow:auto}
 #grDialog fieldset{border:0;padding:0;margin:0;min-width:0}

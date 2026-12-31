@@ -19,10 +19,14 @@ export function setupGrowth({api,element,showPanel,money}){
  function table(id,heads,rows){
    const wrap=element('div','','bookScroll'),grid=element('table','')
    const title=grid.insertRow()
-   for(const h of heads)title.append(element('th',h))
+   for(const h of heads)title.append(Object.assign(element('th',h),{scope:'col'}))
    for(const row of rows){
      const tr=grid.insertRow()
-     for(const cell of row)tr.insertCell().append(...(Array.isArray(cell)?cell:[cell]))
+     row.forEach((cell,index)=>{
+       const td=tr.insertCell()
+       td.dataset.label=heads[index]
+       td.append(...(Array.isArray(cell)?cell:[cell]))
+     })
    }
    wrap.append(grid)
    $(id).replaceChildren(rows.length?wrap:element('p','Belum ada data.'))

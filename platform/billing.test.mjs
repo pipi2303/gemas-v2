@@ -22,7 +22,7 @@ import {financeReport,postFinance} from './finance.mjs'
 import {configure,choose,report as meterReport,countCall} from './metering.mjs'
 import {messageSchema,compose,center,inbox,saveContact,processMessages} from './messages.mjs'
 import {deliver,invoicePdf} from './lifecycle.mjs'
-import {expired} from './plans.mjs'
+import {expired,activeTrial} from './plans.mjs'
 import {paymentSchema,buildGateway} from './payments.mjs'
 import {configSchema,defaults,readConfig,saveConfig} from './config.mjs'
 import {analytics} from './analytics.mjs'
@@ -360,6 +360,20 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
     await db.query("UPDATE tenants SET status='active' WHERE slug='growthqa'")
     const trialTenant=(await db.query("SELECT recurring,trial_end=until AS bounded FROM tenants WHERE slug='growthqa'")).rows[0]
     assert.deepEqual(trialTenant,{recurring:false,bounded:true})
+    const trialState=async()=> (await db.query(`SELECT ${activeTrial} AS trial, ${expired} AS blocked,
+      until-${today}+1 AS days, recurring,
+      (SELECT count(*)::int FROM invoices WHERE slug='growthqa') AS bills
+      FROM tenants WHERE slug='growthqa'`)).rows[0]
+    assert.deepEqual(await trialState(),{trial:true,blocked:false,days:trial.days,recurring:false,bills:0})
+    await db.query('BEGIN')
+    try {
+      for(const days of [1,0]){
+        await db.query(`UPDATE tenants SET trial_end=${today}+$1::int-1,until=${today}+$1::int-1 WHERE slug='growthqa'`,[days])
+        await issue(db)
+        assert.deepEqual(await trialState(),{trial:days===1,blocked:days===0,days,recurring:false,bills:0})
+      }
+      await assert.rejects(updateBilling(db,'growthqa',{action:'start',days:trial.days}),/Uji coba hanya tersedia sekali/)
+    } finally { await db.query('ROLLBACK') }
     assert.equal((await growth(db,ownerStaff)).campaigns.find(c=>c.code==='mitra').trials,1)
     await db.query('BEGIN')
     const payment=await db.query(`INSERT INTO invoices(slug,church,package,amount,issued,due,paid,reference,adjustment)
