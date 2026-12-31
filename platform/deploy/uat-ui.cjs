@@ -104,11 +104,15 @@ async function main(){
       assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth))
       await dialog.getByRole('button',{name:'Tutup'}).click()
       const api=origin+'/g/'+slug+'/api/auth/'
-      const headers={origin}
-      const login=await page.request.post(api+'login',{headers,data:{username:'admin',password:fs.readFileSync(dir+'/'+slug+'.pilot','utf8')}})
-      assert.equal(login.status(),200)
-      const devices=await (await page.request.get(api+'sessions',{headers})).json()
-      assert.equal(devices.find(s=>s.current).fresh,false)
+      // Use Chromium's local host mapping and its actual browser cookie jar.
+      const returning=await page.evaluate(async({api,password})=>{
+        const login=await fetch(api+'login',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({username:'admin',password})})
+        if(!login.ok)return false
+        const response=await fetch(api+'sessions')
+        return response.ok&&(await response.json()).some(s=>s.current&&s.fresh===false)
+      },{api,password:fs.readFileSync(dir+'/'+slug+'.pilot','utf8')})
+      assert.equal(returning,true)
       console.log('Session panel desktop, mobile and returning browser OK')
       await page.close()
     }

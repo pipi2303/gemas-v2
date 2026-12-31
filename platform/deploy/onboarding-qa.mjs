@@ -27,7 +27,9 @@ try {
   assert(days>0)
   await growth({action:'launch',code,title:'QA onboarding',kind:'Kampanye',partner:'',reward:0,spend:0})
   const body={name:'Gereja QA',contact:'Admin QA',email:'trial@example.test',intent:'Trial',plan:'starter',code,consent:true,website:''}
-  await pub('register',body,204)
+  const ui=process.env.GEMAS_TRIAL_UI==='1'?(await import('./public-trial-ui.cjs')).default:null
+  if(ui)await ui(dir,body)
+  else await pub('register',body,204)
   await pub('register',body,204)
   const leads=(await growth()).requests.filter(r=>r.code===code)
   assert.equal(leads.length,1)
@@ -38,7 +40,7 @@ try {
   await action('revoke')
   await activate(first.token,409)
   const {token}=await action('invite')
-  const {url}=await activate(token,200)
+  const {url}=ui?await ui(dir,{token,slug,password}):await activate(token,200)
   assert.equal(new URL(url).pathname,'/g/'+slug+'/')
   await activate(token,409)
   const login=await request(slug,'auth/login','',{username:'admin',password})

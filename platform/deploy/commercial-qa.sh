@@ -14,6 +14,10 @@ trap 'dc -f "$ops/qa-mail/mail.yml" down -v' EXIT
 dc up --no-build --pull never -d --wait --wait-timeout 180
 node "$ops/commercial-qa.mjs" ".gemas-saas/$project"
 node "$ops/onboarding-qa.mjs" "$dir" --conversion
+# Advance only the disposable Starter fixture beyond the grace period.
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U gemas_bootstrap -d gemas_saas -c \
+ "UPDATE tenants SET until=(now() AT TIME ZONE 'Asia/Jakarta')::date-35, grace_until=NULL WHERE slug='qa-starter' AND recurring"
+node "$ops/renewal-qa.mjs" "$dir"
 mkdir "$dir/test-mail"
 cp "$dir/cert.pem" "$dir/key.pem" "$ops/qa-mail/smtp.mjs" "$dir/test-mail/"
 dc -f "$ops/qa-mail/mail.yml" up --no-build --pull never -d --no-deps --wait --wait-timeout 120 mailtest gateway
