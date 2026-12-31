@@ -15,3 +15,11 @@ Jika perlu kembali ke versi lama, hentikan sementara penulisan acuan, ambil kunc
 Gunakan release.py dari paket rilis tepercaya dengan direktori rilis milik root berisi old.id dan new.id yang telah dicocokkan dengan artefak. Setelah lima layanan baru sehat, jalankan `python3 -I release.py commit DIREKTORI_RILIS`, lalu periksa guard GEMAS. Jika perlu rollback, pulihkan layanan lama dahulu, jalankan `python3 -I release.py rollback DIREKTORI_RILIS` dan periksa ulang. Jangan menyalin seluruh guard.json lama untuk rollback aplikasi.
 
 Semua penulis acuan harus mengambil kunci eksklusif /run/lock/kc74-guard.lock saat membaca, membandingkan dan mengganti acuan. Skrip ini hanya mengubah broker, workers, gateway, edge dan smtp GEMAS. Database dan aplikasi lain dipertahankan. Jangan simpan guard.json, cadangan atau kredensial di Git.
+
+## Surat
+
+Setelah migrasi, gunakan `sudo python3 -I /usr/local/sbin/kc74-guard --app surat` untuk memeriksa `dev-app.surat` dan `dev-app.surat-db`. Kedua image berada dalam cakupan Surat. Pemeriksaan integritas Caddyfile, inventaris layanan, komponen bersama dan kontrol keamanan tetap berlaku bagi semua aplikasi. Pemeriksaan global tetap menampilkan perubahan di aplikasi lain.
+
+`register_surat.py` adalah migrasi satu kali dari versi guard yang diperiksa. Jalankan dari direktori privat root dengan `install.py` dan berkas JSON privat berisi kunci `caddy` (SHA-256 isi Caddyfile tanpa awalan) serta nama kedua container (ID image lengkap berawalan `sha256:`). Cocokkan perubahan rute dengan versi lama dan verifikasi asal image sebelum menetapkan nilai tersebut. Jangan mengisi acuan secara otomatis dari kondisi VPS atau menyimpan berkas JSON di Git.
+
+Migrasi memeriksa identitas proyek Compose, kesehatan, port aplikasi di loopback dan database tanpa port publik. Migrasi menahan kunci guard dan membuat cadangan di /root sebelum menulis. Bila pemeriksaan gagal setelah penulisan, skrip memulihkan acuan dan kode sebelumnya. Skrip rilis GEMAS tetap khusus untuk lima layanan GEMAS. Jangan gunakan skrip itu untuk memperbarui image Surat.
