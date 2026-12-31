@@ -34,7 +34,7 @@ const $ = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
 const detail=$('detail')
 const editor=$('editor')
-let plans=[]
+let plans=[],panelRevision=0
 const money=value=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(value)
 const labels = {expired:'Kedaluwarsa',plus:'Plus · Tautan diizinkan',limited:'Plus · Tautan dibatasi',starter:'Starter',active:'Aktif',suspended:'Nonaktif',failed:'Gagal',creating:'Menyiapkan',offline:'Terputus'}
 let tenants = [], recentEvents=[]
@@ -596,6 +596,7 @@ async function openDetail(tenant,view='profile') {
 }
 
 function showPanel(name) {
+  panelRevision++
   if(name!=='monitor')monitoring.stop()
   if(name!=='config')$('cfgForm').elements.current.value=''
   menu(false)
@@ -1012,6 +1013,7 @@ function onClick(ids,fn) {
 }
 onClick(['overviewTab','refreshOverview'],overview)
 async function overview() {
+  const requestedAt=panelRevision
   await refresh()
   if ($('dashboard').hidden) return
   const [finance,resource]=await Promise.all([api('billing'),api('resources')])
@@ -1079,7 +1081,8 @@ async function overview() {
     render()
     tab(false)
   })
-  showPanel('overview')
+  // Loading the initial summary must not undo a later menu selection.
+  if(requestedAt===panelRevision)showPanel('overview')
 }
 
 let machines=[],checking=false

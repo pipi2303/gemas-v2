@@ -35,8 +35,19 @@ module.exports=async function checkTrial(session,slug,priced,owner){
     assert(split>0)
     await admin.context().addCookies([{name:owner.slice(0,split),value:owner.slice(split+1),domain:host,path:'/',secure:true,httpOnly:true}])
     await admin.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
-    await admin.goto(origin+'/admin')
-    await admin.locator('#plansTab').click()
+    let resume
+    const pending=new Promise(resolve=>{resume=resolve})
+    await admin.route('**/api/resources',async route=>{
+      await pending
+      await route.fallback()
+    },{times:1})
+    try{
+      await admin.goto(origin+'/admin')
+      await admin.locator('#plansTab').click()
+    }finally{resume()}
+    await admin.waitForFunction(()=>document.querySelector('#stamp')?.textContent)
+    assert.equal(await admin.locator('#plansTab').getAttribute('aria-pressed'),'true')
+    console.log('Late overview response preserved plan selection')
     await admin.locator('#cards article button').first().click()
     const field=admin.locator('#planForm input[name=price]')
     await field.waitFor()
