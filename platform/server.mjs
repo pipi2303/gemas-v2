@@ -648,6 +648,7 @@ app.post(['/api/tenants','/api/tenants/:slug','/api/tenants/:slug/:action'],asyn
       return res.json(await gateway.act(pool,slug,req.body,req.staff.user,true))
     }
     if (req.params.action==='billing') {
+      if(req.body?.renewal && req.staff.role!=='owner')return res.sendStatus(403)
       await transaction(pool,async db=>{
         if(['pay','cancel'].includes(req.body?.action)){
           const pending=await db.query(`SELECT 1 FROM subscription_requests r JOIN invoices i ON i.id=r.invoice

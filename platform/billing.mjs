@@ -72,7 +72,8 @@ export async function transaction(pool,operation) {
 }
 
 const actions=z.discriminatedUnion('action',[
-  z.object({action:z.literal('start'),days:z.number().int().min(0).max(90)}),
+  z.object({action:z.literal('start'),days:z.number().int().min(0).max(90),
+    renewal:z.object({id:z.string().regex(/^[1-9][0-9]{0,17}$/),price:z.number().int().positive()}).optional()}),
   z.object({action:z.literal('cancel')}),
   z.object({action:z.literal('pay'),id:z.string().regex(/^[1-9][0-9]{0,17}$/),
     reference:z.string().trim().min(3).max(80).toUpperCase(),amount:z.number().int().positive()})
@@ -99,13 +100,23 @@ export async function updateBilling(db,slug,body,verifiedOrder=null) {
   }
   let event
   if (data.action==='start') {
+    if(data.renewal){
+      const request=await db.query(`SELECT r.id FROM subscription_requests r
+        JOIN tenants t ON t.slug=r.slug AND t.plan=r.plan AND t.until=r.period_end
+        JOIN plans p ON p.id=t.plan
+        WHERE r.id=$1 AND r.slug=$2 AND r.submitted IS NULL AND r.decision IS NULL AND p.price=$3
+        AND NOT EXISTS(SELECT FROM invoices WHERE slug=r.slug AND usage_detail IS NULL AND ${open})
+        FOR UPDATE OF r FOR SHARE OF p`,[data.renewal.id,slug,data.renewal.price])
+      if(data.days||!request.rowCount)reject('Permohonan, harga atau tagihan berubah. Muat ulang daftar.')
+    }
     if(data.days>(await readConfig(db)).settings.maxTrial)reject('Masa uji coba melebihi batas platform.')
     if (tenant.status!=='active' || tenant.recurring || !tenant.price) reject('Pilih gereja aktif dengan paket berbayar dan tanpa langganan berjalan.')
     if (data.days && (tenant.current || tenant.tried)) reject('Uji coba hanya tersedia sekali dan tidak dapat menimpa masa akses aktif.')
     await db.query(`UPDATE tenants SET recurring=true,
-      until=greatest(until,${today}+$2::integer-1),
+      until=CASE WHEN $2::integer=0 AND until IS NOT NULL THEN until ELSE greatest(until,${today}+$2::integer-1) END,
       trial_end=CASE WHEN $2>0 THEN ${today}+$2-1 ELSE trial_end END WHERE slug=$1`,[slug,data.days])
     event=data.days?'Uji coba '+data.days+' hari':'Langganan dimulai'
+    if(data.renewal)event+=' · permohonan #'+data.renewal.id
   } else if (data.action==='cancel') {
     if (!tenant.recurring) reject('Langganan sudah berhenti.')
     await db.query('UPDATE tenants SET recurring=false,grace_until=NULL WHERE slug=$1',[slug])

@@ -892,7 +892,7 @@ function field(label,type) {
   billBody.append(wrap)
   return input
 }
-function subscribe(t,plan) {
+function subscribe(t,plan,renewal) {
   $('printBill').hidden=true
   billBody.replaceChildren(element('h3',t.name),element('p',plan.title+' · '+money(plan.price)+' per bulan'))
   if(t.recurring) {
@@ -903,17 +903,17 @@ function subscribe(t,plan) {
   const days=field('Uji coba (0–'+policy.maxTrial+' hari)','number')
   days.min=0
   days.max=policy.maxTrial
-  days.disabled=!!(existing||t.trial_end)
+  days.disabled=!!(renewal||existing||t.trial_end)
   days.value=days.disabled?0:policy.trialDays
   const note=element('p','')
   days.oninput=()=>{
-    note.textContent=t.trial?'Sisa uji coba tetap berlaku hingga '+dateID(t.trial_end)+'. Pastikan pengurus sudah menyetujui harga dan perpanjangan.':existing?'Akses tetap berlaku hingga '+dateID(t.until)+'.':
+    note.textContent=renewal?'Permohonan #'+renewal.id+' · Pastikan pengurus menyetujui harga dan langganan bulanan. Akses yang sudah berakhir tetap dibatasi sampai pembayaran diverifikasi.':t.trial?'Sisa uji coba tetap berlaku hingga '+dateID(t.trial_end)+'. Pastikan pengurus sudah menyetujui harga dan perpanjangan.':existing?'Akses tetap berlaku hingga '+dateID(t.until)+'.':
       Number(days.value)?'Hari ini dihitung sebagai hari pertama. Akses tanpa batas waktu akan diganti dengan masa uji coba.':
       'Tanpa uji coba, akses diblokir segera hingga pembayaran dicatat.'
   }
   days.oninput()
   billBody.append(note,element('p','Invoice terbit mulai H-'+policy.invoiceDays+'. Tidak ada debit otomatis.'))
-  showBill('Mulai langganan','Mulai langganan',t.slug,()=>({action:'start',days:days.valueAsNumber}))
+  showBill('Mulai langganan','Mulai langganan',t.slug,()=>({action:'start',days:days.valueAsNumber,renewal}))
 }
 
 function gatewayLabel(mode){
@@ -1615,11 +1615,26 @@ function renderRenewals(rows){
   if(!rows.length)list.append(element('p','Belum ada permohonan.'))
   for(const r of rows){
     const line=element('div','','bar')
-    const state=r.decision==='approve'?'Disetujui':r.decision==='reject'?'Menunggu perbaikan':r.submitted?'Menunggu verifikasi':'Menunggu tagihan atau bukti'
+    const tenant=tenants.find(t=>t.slug===r.slug)
+    const plan=plans.find(p=>p.id===r.plan)
+    const current=tenant?.status==='active'&&tenant.plan===r.plan&&tenant.until===r.period_end
+    let state
+    if(r.decision==='approve')state='Disetujui'
+    else if(r.decision==='reject')state='Menunggu perbaikan'
+    else if(r.submitted)state='Menunggu verifikasi'
+    else if(!current)state='Periksa status gereja'
+    else if(r.open_invoice)state='Menunggu bukti · INV-'+r.open_invoice
+    else if(tenant.recurring)state='Menunggu jadwal penerbitan tagihan'
+    else state=plan?.price?'Menunggu persetujuan langganan':'Harga paket belum ditetapkan'
     const info=element('div','')
     info.append(element('b',r.name+' · '+r.slug+' · #'+r.id),
       element('p',[r.plan,'Periode hingga '+r.period_end,state,r.invoice?'INV-'+r.invoice+' · '+money(r.amount):'',r.reason].filter(Boolean).join(' · ')))
     line.append(info)
+    if(current&&rights.billing&&!tenant.recurring&&plan?.price&&!r.open_invoice&&!r.submitted&&!r.decision){
+      const start=element('button','Tinjau langganan')
+      start.onclick=()=>subscribe(tenant,plan,{id:r.id,price:plan.price})
+      line.append(start)
+    }
     if(r.submitted&&!r.decision){
       const button=element('button','Periksa bukti')
       button.onclick=()=>run(button,async()=>{

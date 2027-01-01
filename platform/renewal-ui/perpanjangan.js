@@ -89,7 +89,7 @@ async function refresh(){
   $('intro').textContent=t.name+' · '+t.title
   $('period').textContent=t.until?'Akhir periode '+date(t.until)+(t.grace_until?' · Tenggang hingga '+date(t.grace_until):''):'Akses tanpa batas'
   $('home').hidden=t.expired
-  $('progress').textContent=t.request?'Permohonan #'+t.request.id+' · '+(t.request.submitted?'Bukti INV-'+t.request.invoice+' diterima. Menunggu verifikasi pembayaran.':'Menunggu tindak lanjut pengelola.') :
+  $('progress').textContent=t.request?'Permohonan #'+t.request.id+' · '+(t.request.submitted?'Bukti INV-'+t.request.invoice+' diterima. Menunggu verifikasi pembayaran.':t.invoices.length?'Tagihan tersedia. Periksa status pembayaran di bawah.':'Menunggu tindak lanjut pengelola.') :
     t.until?'Permohonan tidak memotong saldo atau langsung memperpanjang akses.':'Tidak perlu mengajukan perpanjangan.'
   if(t.request?.decision==='reject')$('progress').textContent='Bukti ditolak. '+t.request.reason+' Perbaiki dan kirim ulang bukti di bawah.'
   $('request').hidden=!t.until||!!t.request

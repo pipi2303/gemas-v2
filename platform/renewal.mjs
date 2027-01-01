@@ -118,7 +118,9 @@ const decision=z.object({
 
 export async function reviewQueue(db){
  return (await db.query(`SELECT r.id,r.slug,t.name,r.plan,r.period_end::text,r.created,r.invoice,r.amount,
-   r.submitted,r.revision,r.decision,r.reason,r.reviewed,r.reviewer,r.requester
+   r.submitted,r.revision,r.decision,r.reason,r.reviewed,r.reviewer,r.requester,
+   (SELECT i.id FROM invoices i WHERE i.slug=r.slug AND i.usage_detail IS NULL
+     AND i.paid IS NULL AND i.cancelled IS NULL ORDER BY i.id DESC LIMIT 1) AS open_invoice
    FROM subscription_requests r JOIN tenants t ON t.slug=r.slug
    WHERE (t.until=r.period_end AND t.plan=r.plan) OR r.reviewed IS NOT NULL
    ORDER BY (r.submitted IS NOT NULL AND r.decision IS NULL) DESC,r.created DESC LIMIT 200`)).rows
