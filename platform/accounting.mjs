@@ -45,11 +45,11 @@ export const movementsSQL=`WITH refunds AS (
     FROM finance_entries e JOIN invoices i ON i.id=e.invoice WHERE e.kind='refund'
   ), movements AS (
     SELECT paid AS ts,'INV-'||id AS source,reference,'income' AS kind,amount,
-      coalesce((adjustment->>'tax')::int,0) AS vat, usage_detail IS NOT NULL AS usage,slug,package
+      coalesce((adjustment->>'tax')::int,0) AS vat, usage_detail IS NOT NULL AS usage,slug,package,id AS invoice_id
       FROM invoices WHERE paid IS NOT NULL
     UNION ALL SELECT created,'RF-'||id||' / INV-'||invoice,reference,kind,amount,
-      (round(tax*used/total)-round(tax*(used-amount)/total))::int,usage,slug,package FROM refunds
-    UNION ALL SELECT created,'EXP-'||id,reference,kind,amount,0,false,NULL,NULL FROM finance_entries WHERE kind='expense'
+      (round(tax*used/total)-round(tax*(used-amount)/total))::int,usage,slug,package,invoice FROM refunds
+    UNION ALL SELECT created,'EXP-'||id,reference,kind,amount,0,false,NULL,NULL,NULL FROM finance_entries WHERE kind='expense'
   ), dated AS (
     SELECT *, (ts AT TIME ZONE 'Asia/Jakarta')::date AS d FROM movements
   )`

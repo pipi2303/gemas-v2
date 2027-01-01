@@ -1,4 +1,4 @@
-import {accounting} from './accounting.mjs'
+import {accounting,movementsSQL} from './accounting.mjs'
 import {z} from 'zod'
 export const financeSchema=`
  CREATE TABLE IF NOT EXISTS finance_budgets(month text PRIMARY KEY, amount bigint NOT NULL CHECK(amount>=0), revision int NOT NULL DEFAULT 1, actor text NOT NULL, updated timestamptz NOT NULL DEFAULT now());
@@ -59,6 +59,8 @@ export async function postFinance(db,input,staff){
    if(v.id&&(!bill||bill.cancelled))reject('Invoice tidak ditemukan atau dibatalkan.')
    if(bill)slug=bill.slug
    if(v.action==='adjust'){
+     if((await db.query('SELECT FROM subscription_requests WHERE invoice=$1 AND submitted IS NOT NULL AND decision IS NULL',[v.id])).rowCount)
+       reject('Bukti transfer masih menunggu pemeriksaan.')
      if(bill.paid||bill.adjustment||bill.amount!==v.expected||bill.usage_detail)
        reject('Hanya invoice langganan terbuka yang belum disesuaikan dapat diubah.')
      if((await db.query("SELECT FROM payment_attempts WHERE invoice=$1 AND state IN ('creating','pending','paid')",[v.id])).rowCount)
@@ -119,12 +121,31 @@ export async function financeReport(db,month){
     FROM finance_entries e LEFT JOIN invoices i ON i.id=e.invoice,bounds WHERE e.kind!='match' AND e.created>=lo AND e.created<hi
     ORDER BY at DESC`,[month+'-01'])
  const {rows:open}=await db.query(`SELECT i.id,i.church,i.slug,i.package,i.amount,i.due::text,${today}-i.due AS late,
-   (i.adjustment IS NULL AND i.usage_detail IS NULL AND NOT EXISTS(SELECT FROM payment_attempts p WHERE p.invoice=i.id AND p.state IN ('pending','creating','paid'))) AS editable
+   (i.adjustment IS NULL AND i.usage_detail IS NULL AND NOT EXISTS(
+     SELECT FROM subscription_requests WHERE invoice=i.id AND submitted IS NOT NULL AND decision IS NULL
+   ) AND NOT EXISTS(SELECT FROM payment_attempts p WHERE p.invoice=i.id AND p.state IN ('pending','creating','paid'))) AS editable
    FROM invoices i WHERE paid IS NULL AND cancelled IS NULL ORDER BY i.due,i.id`)
  const {rows:paid}=await db.query(`SELECT i.id,i.church,i.slug,i.package,i.amount,i.reference,i.paid,
+   to_char(i.paid AT TIME ZONE 'Asia/Jakarta','YYYY-MM') AS period,
+   coalesce(i.reference ~ '^(SIM|MID)-GV2-',false) AS simulation,
    coalesce(sum(e.amount) FILTER (WHERE kind='refund'),0)::float8 AS refunded,
    max(e.created) FILTER (WHERE kind='match') AS matched,max(e.actor) FILTER (WHERE kind='match') AS reviewer
    FROM invoices i LEFT JOIN finance_entries e ON e.invoice=i.id WHERE i.paid IS NOT NULL GROUP BY i.id ORDER BY paid DESC`)
  const {rows:vouchers}=await db.query(`SELECT code,amount,expires::text,invoice,expires<${today} AS expired FROM finance_vouchers ORDER BY created DESC`)
- return {books:await accounting(db,month),month,current,entries,open,paid,vouchers,summary:summarize(entries,open)}
+ const {rows:revenue}=await db.query(`${movementsSQL}
+   SELECT m.slug,i.church,m.package,coalesce(i.reference ~ '^(SIM|MID)-GV2-',false) AS simulation,
+     sum(CASE WHEN m.kind='income' AND NOT m.usage THEN m.amount-m.vat ELSE 0 END)::float8 AS subscription,
+     sum(CASE WHEN m.kind='income' AND m.usage THEN m.amount-m.vat ELSE 0 END)::float8 AS usage,
+     sum(CASE WHEN m.kind='refund' THEN m.amount-m.vat ELSE 0 END)::float8 AS refunds
+   FROM dated m JOIN invoices i ON i.id=m.invoice_id
+   WHERE m.d >= $1::date AND m.d < $1::date + interval '1 month'
+   GROUP BY 1,2,3,4 ORDER BY 2,1,3,4`,[month+'-01'])
+ for(const r of revenue)r.net=r.subscription+r.usage-r.refunds
+ const {rows:[proofs]}=await db.query(`SELECT
+   count(*) FILTER(WHERE r.decision IS NULL)::int AS pending,
+   count(*) FILTER(WHERE r.decision='approve' AND e.id IS NULL)::int AS unmatched,
+   count(*) FILTER(WHERE r.decision='approve' AND e.id IS NOT NULL)::int AS matched
+   FROM subscription_requests r LEFT JOIN finance_entries e ON e.invoice=r.invoice AND e.kind='match'
+   WHERE r.proof IS NOT NULL`)
+ return {revenue,proofs,books:await accounting(db,month),month,current,entries,open,paid,vouchers,summary:summarize(entries,open)}
 }

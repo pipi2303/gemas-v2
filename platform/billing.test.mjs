@@ -93,6 +93,7 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
     await assert.rejects(reviewTransfer(mockPool,corrected,'owner'))
     assert.equal((await reviewQueue(db))[0].decision,null)
     await db.query('UPDATE subscription_requests SET amount=150000')
+    await assert.rejects(postFinance(db,{action:'adjust',id:first.id,expected:150000,discount:1000,bps:0,code:null,note:'Uji penguncian'},{role:'owner',user:'owner'}),/menunggu pemeriksaan/)
     await reviewTransfer(mockPool,corrected,'owner')
     await assert.rejects(reviewTransfer(mockPool,corrected,'owner'))
     assert.equal((await reviewQueue(db))[0].decision,'approve')
@@ -296,6 +297,10 @@ test('trial, penerbitan, pembayaran, perpanjangan dan pembatalan',async()=>{
     await op({...refund,amount:500,reference:'RF-002'})
     await op({action:'expense',amount:200,reference:'EXP-001',note:'Biaya simulasi'})
     const report1=await financeReport(db)
+    assert.ok(report1.proofs.unmatched>=1)
+    assert.ok(report1.revenue.some(r=>r.simulation))
+    assert.equal(report1.revenue.reduce((sum,r)=>sum+r.refunds,0)-report0.revenue.reduce((sum,r)=>sum+r.refunds,0),800)
+    assert.equal(report1.revenue.reduce((sum,r)=>sum+r.net,0),-report1.books.balances[4100]-report1.books.balances[4200]-report1.books.balances[4300])
     const ownerStaff={user:'owner',role:'owner'}
     assert.equal(report1.books.received-report1.books.returned-report1.books.spent,report1.summary.net)
     assert.equal(report1.books.debit,report1.books.credit)

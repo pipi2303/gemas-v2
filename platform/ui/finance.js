@@ -57,19 +57,7 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
      }
      rows.push(['','Total periode','','',debit,credit,...(ledger?[a[account]]:[])])
    }
-   const wrap=element('div','','bookScroll'),table=element('table','')
-   rows.forEach((row,i)=>{
-     const tr=table.insertRow()
-     for(const cell of row)tr.append(element(i?'td':'th',typeof cell==='number'?money(cell||0):cell))
-   })
-   wrap.append(table);root.append(wrap)
-   tools.append(button('Ekspor laporan',()=>{
-     const csv=rows.map(row=>row.map(x=>typeof x==='number'?x:quote(x)).join(',')).join('\r\n')
-     const link=element('a','')
-     link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
-     link.download='GEMAS-'+tab+(ledger?'-'+account:'')+'-'+period+'.csv'
-     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
-   }))
+   reportTable(root,tools,rows,'Ekspor laporan',tab+(ledger?'-'+account:'')+'-'+period)
    if(data.owner&&!b.closed&&period<data.current){
      const close=button('Tutup buku',async()=>{
        if(!confirm('Simpan laporan '+period+' secara permanen? Periode tidak dapat dibuka kembali.'))return
@@ -83,7 +71,52 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
      tools.append(close)
    }
  }
+ function reportTable(root,tools,rows,label,filename){
+   const wrap=element('div','','bookScroll'),table=element('table','')
+   rows.forEach((row,i)=>{
+     const tr=table.insertRow()
+     for(const cell of row)tr.append(element(i?'td':'th',typeof cell==='number'?money(cell||0):cell))
+   })
+   wrap.append(table);root.append(wrap)
+   tools.append(button(label,()=>{
+     const csv=rows.map(row=>row.map(x=>typeof x==='number'?x:quote(x)).join(',')).join('\r\n')
+     const link=element('a','')
+     link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
+     link.download='GEMAS-'+filename+'.csv'
+     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+   }))
+ }
+ function commercial(r){return !r.simulation&&r.period===data.month}
+ function monthly(){
+   const {proofs:p,month:period,revenue}=data
+   const paid=data.paid.filter(commercial)
+   const pending=paid.filter(r=>!r.matched)
+   const total=rows=>rows.reduce((n,r)=>n+r.amount,0)
+   $('finRecon').replaceChildren(element('h2','Rekonsiliasi · '+period+' WIB'),
+     element('p','Pembayaran komersial bruto menurut bulan bayar dan status terkini.'),
+     line('Sudah cocok ('+(paid.length-pending.length)+')',total(paid)-total(pending)),
+     line('Belum cocok ('+pending.length+')',total(pending)),
+     button('Tinjau yang belum cocok',()=>{
+       kind='paid';find.value='';$('finPending').checked=$('finCommercial').checked=true
+       list();$('finTabs').scrollIntoView({block:'center'})
+     }))
+   $('finProofs').replaceChildren(element('h2','Bukti transfer · semua periode'),
+     element('p',p.pending+' menunggu pemeriksaan · '+p.unmatched+' disetujui dan belum cocok · '+p.matched+' sudah cocok'),
+     element('p','Gambar bukti yang disetujui tetap disimpan. Penghapusan otomatis belum aktif.'))
+   const root=$('finRevenue'),heading=element('div','','bar')
+   const live=revenue.filter(r=>!r.simulation)
+   const net=rows=>rows.reduce((n,r)=>n+r.net,0)
+   heading.append(element('h2','Pendapatan komersial · '+period+' WIB'))
+   root.replaceChildren(heading,element('p','Basis kas setelah diskon dan refund, di luar pajak. Simulasi yang dikecualikan sebesar '+money(net(revenue)-net(live))+'.'),
+     line('Pendapatan bersih sebelum beban',net(live)))
+   if(!live.length)return root.append(element('p','Tidak ada transaksi komersial pada bulan ini.'))
+   const rows=[['Gereja','ID gereja','Paket','Langganan','Pemakaian','Refund','Bersih'],
+     ...live.map(r=>[r.church,r.slug,r.package,r.subscription,r.usage,r.refunds,r.net])]
+   rows.push(['Total','','',...['subscription','usage','refunds','net'].map(key=>live.reduce((n,r)=>n+r[key],0))])
+   reportTable(root,heading,rows,'Unduh CSV pendapatan','Pendapatan-'+period)
+ }
  function render(){
+   monthly()
    reports()
    const s=data.summary
    $('finCards').replaceChildren(...[['Penerimaan bruto',s.income],['Refund',s.refund],['Pengeluaran',s.expense],['Arus kas bersih',s.net],['Piutang saat ini',s.receivable]].map(([label,n])=>{
@@ -114,13 +147,13 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
  function list(){
    if(!data)return
    for(const b of $('finTabs').children)b.setAttribute('aria-pressed',String(b.dataset.kind===kind))
-   $('finPendingWrap').hidden=kind!=='paid'
+   $('finCommercialWrap').hidden=$('finPendingWrap').hidden=kind!=='paid'
    const root=$('finList')
    root.replaceChildren()
    const q=find.value.trim().toLowerCase()
-   const rows=data[kind].filter(r=>(kind!=='paid'||!$('finPending').checked||!r.matched)&&
+   const rows=data[kind].filter(r=>(kind!=='paid'||((!$('finPending').checked||!r.matched)&&(!$('finCommercial').checked||commercial(r))))&&
      [r.church,r.slug,r.reference,r.note,r.code,r.package,'INV-'+(r.id||r.invoice||'')].join(' ').toLowerCase().includes(q))
-   $('finScope').textContent=rows.length+' hasil · '+(kind==='entries'?data.month+' WIB':'Semua periode hingga sekarang')
+   $('finScope').textContent=rows.length+' hasil · '+(kind==='entries'||(kind==='paid'&&$('finCommercial').checked)?data.month+' WIB':'Semua periode hingga sekarang')
    for(const r of rows){
      const box=element('div','','row'),body=element('div','')
      const tools=element('div','','finTools')
@@ -137,7 +170,7 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
          detail='Jatuh tempo '+r.due+' · '+(r.late>0?'Terlambat '+r.late+' hari':'Belum lewat tempo')
          if(data.owner&&r.editable)tools.append(button('Sesuaikan',()=>edit('adjust',r)))
        }else{
-         detail=stamp(r.paid)+' · '+(r.matched?'Dicocokkan oleh '+r.reviewer+' · '+stamp(r.matched):'Belum dicocokkan')+' · Refund '+money(r.refunded)
+         detail=(r.simulation?'Simulasi · ':'')+stamp(r.paid)+' · '+(r.matched?'Dicocokkan oleh '+r.reviewer+' · '+stamp(r.matched):'Belum dicocokkan')+' · Refund '+money(r.refunded)
          if(!r.matched)tools.append(button('Cocokkan',()=>edit('match',r)))
          if(data.owner&&r.refunded<r.amount)tools.append(button('Refund',()=>edit('refund',r)))
        }
@@ -160,7 +193,7 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
      month.max=data.current;month.value=data.month
      $('finCsv').disabled=false
      render()
-     status.textContent=message+'Simulasi · '+data.month+' WIB · '+data.paid.filter(r=>!r.matched).length+' pembayaran belum dicocokkan di semua periode.'
+     status.textContent=message+'Semua kanal · '+data.month+' WIB · '+data.paid.filter(r=>!r.matched).length+' pembayaran belum dicocokkan di semua periode.'
    }catch(e){if(v===version){status.textContent=e.message;month.value=data?.month||''}}
  }
  function edit(action,bill){
@@ -238,7 +271,7 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
  $('finVoucher').onclick=()=>edit('voucher')
  $('finExpense').onclick=()=>edit('expense')
  for(const b of $('finTabs').children)b.onclick=()=>{kind=b.dataset.kind;find.value='';list()}
- $('finPending').onchange=find.oninput=list
+ $('finCommercial').onchange=$('finPending').onchange=find.oninput=list
  month.onchange=()=>{if(month.validity.valid)void load()}
  $('financeTab').onclick=$('finReload').onclick=()=>{showPanel('finance');void load()}
  $('finCsv').onclick=()=>{
@@ -252,8 +285,8 @@ export function setupFinance({api,element,showPanel,money,stamp,invoice}){
  }
  return {reset(){
    version++;tab='Laba rugi';account='1100';data=null;kind='entries';dialog.close()
-   form.onsubmit=null;month.value=find.value='';$('finPending').checked=false
+   form.onsubmit=null;month.value=find.value='';$('finCommercial').checked=$('finPending').checked=false
    $('financeTab').hidden=true
-   for(const id of ['bookPanel','finCards','finFlow','finAging','finScope','finStatus','finList','finFields','finError','finDescription','finPreview'])$(id).replaceChildren()
+   for(const id of ['finRevenue','finRecon','finProofs','bookPanel','finCards','finFlow','finAging','finScope','finStatus','finList','finFields','finError','finDescription','finPreview'])$(id).replaceChildren()
  }}
 }

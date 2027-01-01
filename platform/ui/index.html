@@ -567,6 +567,8 @@
 <div class="bar"><h1>Keuangan SaaS</h1><div class="finTools"><input id="finMonth" type="month" aria-label="Bulan arus kas" min="2000-01"><button id="finReload" data-icon="RefreshCw">Perbarui</button><button id="finCsv" disabled>Unduh CSV</button></div></div>
 <p id="finStatus" role="status"></p>
 <div id="finCards"></div>
+<div class="msgGrid"><article id="finRecon"></article><article id="finProofs"></article></div>
+<article id="finRevenue"></article>
 <article id="bookPanel"></article>
 <div class="msgGrid">
 <article><h2>Arus kas bulan pilihan</h2><div id="finFlow"></div></article>
@@ -574,7 +576,7 @@
 </div>
 <article><div class="bar"><h2>Operasi keuangan</h2><div class="finTools"><button id="finVoucher">Buat voucher</button><button id="finExpense" class="primary">Catat pengeluaran</button></div></div>
 <div class="finTools" id="finTabs"><button data-kind="entries">Arus kas</button><button data-kind="open">Piutang</button><button data-kind="paid">Rekonsiliasi &amp; refund</button><button data-kind="vouchers">Voucher</button></div>
-<div class="bar"><input type="search" id="finFind" aria-label="Cari transaksi" placeholder="Gereja, invoice, referensi"><label id="finPendingWrap" hidden><input type="checkbox" id="finPending"> Belum dicocokkan</label></div>
+<div class="bar"><input type="search" id="finFind" aria-label="Cari transaksi" placeholder="Gereja, invoice, referensi"><label id="finPendingWrap" hidden><input type="checkbox" id="finPending"> Belum dicocokkan</label><label id="finCommercialWrap" hidden><input type="checkbox" id="finCommercial"> Komersial bulan terpilih</label></div>
 <p id="finScope"></p><div id="finList"></div>
 </article>
 </section>
